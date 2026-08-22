@@ -7,4 +7,5 @@ edition = "2024"
 arcstr = { version = "1.2.0", features = ["std"] }
 ct-regex = { git = "https://github.com/Inferno214221/compile-time-regex.git", version = "0.1.0" }
 derive_more = { version = "2.1.1", features = ["deref"] }
+diesel = { version = "2.3.12", features = ["returning_clauses_for_sqlite_3_35", "sqlite"] }
 metaflac = "0.2.8"

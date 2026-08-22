@@ -31,19 +31,32 @@
           cargo = toolchain;
           rustc = toolchain;
         };
-        buildInputs = with pkgs; [];
-        nativeBuildInputs = with pkgs; [
+        inputsRun = with pkgs; [
+          openssl
+          sqlite
+        ];
+        inputsCompile = with pkgs; [
           toolchain
           pkg-config
           gcc
+          makeWrapper
+        ] ++ inputsRun;
+        inputsDev = with pkgs; [
           cargo-expand
           cargo-public-api
+          # rust-analyzer-nightly
           cargo-llvm-cov
-        ] ++ buildInputs;
+          diesel-cli
+        ] ++ inputsCompile;
+        LD_LIBRARY_PATH = nixpkgs.lib.makeLibraryPath inputsRun;
       in with pkgs; rec
       {
         devShells.default = mkShell {
-          inherit nativeBuildInputs;
+          inherit LD_LIBRARY_PATH;
+
+          nativeBuildInputs = inputsDev;
+
+          DATABASE_URL = "/home/inferno214221/projects/owned/music-player/main.sqlite";
         };
       }
     );

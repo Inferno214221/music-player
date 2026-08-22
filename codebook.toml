@@ -1,0 +1,16 @@
+words = [
+    "ALBUMARTIST",
+    "ALBUMARTISTID",
+    "ALBUMARTISTSORT",
+    "ALBUMID",
+    "DISCNUMBER",
+    "DISCTOTAL",
+    "MUSICBRAINZ",
+    "ORIGINALDATE",
+    "RELEASETYPE",
+    "TOTALDISCS",
+    "TRACKID",
+    "TRACKNUMBER",
+    "TRACKTOTAL",
+    "vorbis",
+]
