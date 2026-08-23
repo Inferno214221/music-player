@@ -3,7 +3,7 @@ use std::cmp::Ordering;
 use arcstr::ArcStr;
 use metaflac::block::VorbisComment;
 
-use crate::metadata::{Date, util};
+use crate::metadata::util;
 
 pub trait FromFlacMeta: Sized {
     fn from_vorbis_comment(vorbis: &VorbisComment) -> Option<Self>;
