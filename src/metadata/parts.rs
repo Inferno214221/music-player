@@ -1,4 +1,4 @@
-use std::cmp::Ordering ;
+use std::cmp::Ordering;
 
 use arcstr::ArcStr;
 use metaflac::block::VorbisComment;
@@ -14,6 +14,7 @@ pub struct TrackMetadata {
     title: ArcStr,
     album: ArcStr,
     album_artist: ArcStr,
+    artists_joined: ArcStr,
     artists: Vec<ArcStr>,
 
     track_num: Option<u16>,
@@ -34,7 +35,11 @@ impl TrackMetadata {
         &self.album_artist
     }
 
-    pub fn all_artist(&self) -> impl Iterator<Item = &ArcStr> {
+    pub fn all_artists(&self) -> &ArcStr {
+        &self.artists_joined
+    }
+
+    pub fn all_artists_iter(&self) -> impl Iterator<Item = &ArcStr> {
         self.artists.iter()
     }
 }
@@ -49,6 +54,9 @@ impl FromFlacMeta for TrackMetadata {
                 .and_then(util::vec_as_one)?
                 .into(),
             album_artist: vorbis.get("ALBUMARTIST")
+                .and_then(util::vec_as_one)?
+                .into(),
+            artists_joined: vorbis.get("ARTIST")
                 .and_then(util::vec_as_one)?
                 .into(),
             artists: vorbis.get("ARTISTS")?
