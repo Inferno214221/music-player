@@ -1,10 +1,10 @@
-use std::path::Path;
+use std::{cmp::Ordering, path::Path};
 
 use diesel::{HasQuery, associations::{Associations, Identifiable}, deserialize::QueryableByName};
 
 use crate::model::{artist::AlbumArtist, new_types::{ArcStr, Duration, OptionU16Wrapper, PathBuf}, release::Release, schema};
 
-#[derive(Debug, Clone, HasQuery, Identifiable, Associations, QueryableByName)]
+#[derive(Debug, Clone, PartialEq, Eq, HasQuery, Identifiable, Associations, QueryableByName)]
 #[diesel(table_name = schema::track)]
 #[diesel(primary_key(file))]
 #[diesel(belongs_to(Release, foreign_key = album))]
@@ -54,4 +54,24 @@ impl Track {
     // pub fn all_artists_iter(&self) -> impl Iterator<Item = &ArcStr> {
     //     self.artists.iter()
     // }
+}
+
+impl PartialOrd for Track {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Track {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.album_artist.cmp(&other.album_artist)
+            .then(self.album.cmp(&other.album))
+            .then(self.disc_num.cmp(&other.disc_num))
+            .then(self.track_num.cmp(&other.track_num))
+            .then(self.title.cmp(&other.title))
+            .then(self.artists_joined.cmp(&other.artists_joined))
+            .then(self.duration.cmp(&other.duration))
+            .then(self.file.cmp(&other.file))
+            .then(self.mb_id.cmp(&other.mb_id))
+    }
 }

@@ -4,7 +4,7 @@ diesel::table! {
     album_artist (name) {
         name -> Text,
         sort_name -> Nullable<Text>,
-        dir -> Nullable<Text>,
+        dir -> Text,
         mb_id -> Nullable<Text>,
     }
 }

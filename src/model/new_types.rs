@@ -5,7 +5,7 @@ use diesel::{backend::Backend, deserialize::{self, FromSql, FromSqlRow}, sql_typ
 
 use crate::util;
 
-#[derive(Debug, Clone, Deref, Hash, PartialEq, Eq, From, Into, FromSqlRow)]
+#[derive(Debug, Clone, Deref, Hash, PartialEq, Eq, PartialOrd, Ord, From, Into, FromSqlRow)]
 pub struct ArcStr(arcstr::ArcStr);
 
 impl FromSql<Text, Sqlite> for ArcStr {
@@ -17,7 +17,7 @@ impl FromSql<Text, Sqlite> for ArcStr {
     }
 }
 
-#[derive(Debug, Clone, Deref, Hash, PartialEq, Eq, From, Into, FromSqlRow)]
+#[derive(Debug, Clone, Deref, Hash, PartialEq, Eq, PartialOrd, Ord, From, Into, FromSqlRow)]
 pub struct PathBuf(path::PathBuf);
 
 impl FromSql<Text, Sqlite> for PathBuf {
@@ -29,7 +29,7 @@ impl FromSql<Text, Sqlite> for PathBuf {
     }
 }
 
-#[derive(Debug, Clone, Deref, Hash, PartialEq, Eq, From, Into, FromSqlRow)]
+#[derive(Debug, Clone, Deref, Hash, PartialEq, Eq, PartialOrd, Ord, From, Into, FromSqlRow)]
 pub struct Duration(time::Duration);
 
 impl FromSql<Integer, Sqlite> for Duration {
@@ -41,7 +41,7 @@ impl FromSql<Integer, Sqlite> for Duration {
     }
 }
 
-#[derive(Debug, Clone, Deref, Hash, PartialEq, Eq, From, Into, FromSqlRow)]
+#[derive(Debug, Clone, Deref, Hash, PartialEq, Eq, PartialOrd, Ord, From, Into, FromSqlRow)]
 pub struct OptionU16Wrapper(Option<u16>);
 
 impl FromSql<Nullable<Integer>, Sqlite> for OptionU16Wrapper {

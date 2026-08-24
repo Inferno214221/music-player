@@ -2,7 +2,7 @@
 CREATE TABLE album_artist (
     name            TEXT PRIMARY KEY    NOT NULL,
     sort_name       TEXT,
-    dir             TEXT,
+    dir             TEXT                NOT NULL,
     mb_id           TEXT
 );
 
