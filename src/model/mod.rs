@@ -1,3 +1,4 @@
+pub mod artist;
 pub mod date;
 pub mod deserialize;
 pub mod new_types;
@@ -9,45 +10,6 @@ use std::path::Path;
 
 #[derive(Debug, Clone)]
 pub struct Tracklist;
-
-// #[derive(Debug, Clone, Deref)]
-// pub struct Artist {
-//     #[deref]
-//     meta: ArtistMetadata,
-//     dir: PathBuf,
-// }
-
-// impl Artist {
-//     pub fn meta(&self) -> &ArtistMetadata {
-//         &self.meta
-//     }
-
-//     pub fn dir(&self) -> &Path {
-//         &self.dir
-//     }
-
-//     pub fn icon(&self) -> Option<File> {
-//         File::open(self.dir.join("icon.png"))
-//             .ok()
-//             .or_else(|| File::open(self.dir.join("text.png")).ok())
-//     }
-
-//     pub fn text(&self) -> Option<File> {
-//         File::open(self.dir.join("text.png"))
-//             .ok()
-//             .or_else(|| File::open(self.dir.join("icon.png")).ok())
-//     }
-
-//     pub fn mug(&self) -> Option<File> {
-//         File::open(self.dir.join("mug.jpg"))
-//             .ok()
-//             .or_else(|| self.icon())
-//     }
-
-//     pub fn bg(&self) -> Option<File> {
-//         File::open(self.dir.join("bg.jpg")).ok()
-//     }
-// }
 
 // Owns all tracks, albums and artists
 #[derive(Debug, Clone)]
