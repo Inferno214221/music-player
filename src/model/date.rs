@@ -1,8 +1,10 @@
-use std::{error::Error, num::NonZero, str::FromStr};
+use std::{num::NonZero, str::FromStr};
 
 use ct_regex::{AnonRegex, regex};
 use derive_more::{Display, Error};
 use diesel::{backend::Backend, deserialize::{self, FromSql}, sql_types::{self, Text}, sqlite::Sqlite};
+
+use crate::util;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct MonthAndDay {
@@ -59,6 +61,6 @@ impl FromSql<sql_types::Date, Sqlite> for Date {
                 .as_ref_unchecked()
         };
         slice.parse()
-            .map_err(|e| Box::new(e) as Box<dyn Error + Send + Sync>)
+            .map_err(util::into_boxed_error)
     }
 }
