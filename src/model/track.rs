@@ -1,13 +1,14 @@
 use std::path::Path;
 
-use diesel::{HasQuery, associations::{Associations, Identifiable}};
+use diesel::{HasQuery, associations::{Associations, Identifiable}, deserialize::QueryableByName};
 
-use crate::model::{new_types::{ArcStr, Duration, OptionU16Wrapper, PathBuf}, release::Release, schema};
+use crate::model::{artist::AlbumArtist, new_types::{ArcStr, Duration, OptionU16Wrapper, PathBuf}, release::Release, schema};
 
-#[derive(Debug, Clone, HasQuery, Identifiable, Associations)]
+#[derive(Debug, Clone, HasQuery, Identifiable, Associations, QueryableByName)]
 #[diesel(table_name = schema::track)]
 #[diesel(primary_key(file))]
 #[diesel(belongs_to(Release, foreign_key = album))]
+#[diesel(belongs_to(AlbumArtist, foreign_key = album_artist))]
 pub struct Track {
     file: PathBuf,
     duration: Duration,

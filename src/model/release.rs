@@ -1,12 +1,13 @@
 use std::{fs::File, path::Path};
 
-use diesel::{HasQuery, associations::Identifiable};
+use diesel::{HasQuery, associations::{Associations, Identifiable}, deserialize::QueryableByName};
 
-use crate::model::{date::Date, new_types::{ArcStr, OptionU16Wrapper, PathBuf}, schema};
+use crate::model::{artist::AlbumArtist, date::Date, new_types::{ArcStr, OptionU16Wrapper, PathBuf}, schema};
 
-#[derive(Debug, Clone, HasQuery, Identifiable)]
+#[derive(Debug, Clone, HasQuery, Identifiable, Associations, QueryableByName)]
 #[diesel(table_name = schema::release)]
 #[diesel(primary_key(title, artist))]
+#[diesel(belongs_to(AlbumArtist, foreign_key = artist))]
 pub struct Release {
     title: ArcStr,
     artist: ArcStr,
