@@ -1,6 +1,5 @@
-use std::{env, fs::{self, File}, io::Read};
+use std::{env, fs::{self, File}};
 
-use ct_regex::{AnonRegex, regex};
 use diesel::{Connection, Insertable, RunQueryDsl, SqliteConnection};
 use metaflac::Tag;
 use music_player::model::{parse_metadata::{FromFlacMeta, calculate_duration}, schema::track::dsl::track, track::{Track, TrackMetadata}};
@@ -14,12 +13,17 @@ fn main() {
     let mut conn = SqliteConnection::establish(&db_url)
         .unwrap_or_else(|_| panic!("Error connecting to {}", db_url));
 
+    // Need to enable foreign key checks for the session every time.
+    diesel::sql_query("PRAGMA foreign_keys = ON")
+        .execute(&mut conn)
+        .expect("Unable to enable foreign keys for database session");
+
     for entry in fs::read_dir(dir).unwrap() {
         let entry = entry.unwrap();
         let entry_path = entry.path();
         if entry_path.extension().is_some_and(|s| s.eq_ignore_ascii_case("flac")) {
             let mut file = File::open(entry.path()).unwrap();
-            let tag = Tag::read_from(&mut file as &mut dyn Read).unwrap();
+            let tag = Tag::read_from(&mut file).unwrap();
             let metadata = TrackMetadata::from_vorbis_comment(
                 tag.vorbis_comments().unwrap()
             ).unwrap();
