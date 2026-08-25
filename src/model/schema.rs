@@ -35,11 +35,11 @@ diesel::table! {
 diesel::table! {
     track (file) {
         file -> Text,
-        duration -> Integer,
+        duration -> BigInt,
         title -> Text,
         album -> Text,
         album_artist -> Text,
-        artists_joined -> Nullable<Text>,
+        artists_joined -> Text,
         track_num -> Nullable<Integer>,
         disc_num -> Nullable<Integer>,
         mb_id -> Nullable<Text>,

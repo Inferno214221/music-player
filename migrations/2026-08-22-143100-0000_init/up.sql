@@ -32,12 +32,12 @@ CREATE TABLE release (
 
 CREATE TABLE track (
     file            TEXT PRIMARY KEY    NOT NULL,
-    duration        INT                 NOT NULL,
+    duration        BIGINT              NOT NULL,
 
     title           TEXT                NOT NULL,
     album           TEXT                NOT NULL,
     album_artist    TEXT                NOT NULL,
-    artists_joined  TEXT,
+    artists_joined  TEXT                NOT NULL,
 
     track_num       INT,
     disc_num        INT,

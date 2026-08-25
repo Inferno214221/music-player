@@ -2,7 +2,7 @@ use std::{cmp::Ordering, fs::File, path::Path};
 
 use diesel::{HasQuery, associations::{Associations, Identifiable}, deserialize::QueryableByName};
 
-use crate::model::{artist::AlbumArtist, date::Date, new_types::{ArcStr, OptionU16Wrapper, PathBuf}, schema};
+use crate::model::{artist::AlbumArtist, date::Date, new_types::{ArcStr, OptionU16, PathBuf}, schema};
 
 #[derive(Debug, Clone, PartialEq, Eq, HasQuery, Identifiable, Associations, QueryableByName)]
 #[diesel(table_name = schema::release)]
@@ -18,10 +18,8 @@ pub struct Release {
     rel_type: Option<ArcStr>,
     media: Option<ArcStr>,
 
-    #[diesel(deserialize_as = OptionU16Wrapper)]
-    track_count: Option<u16>,
-    #[diesel(deserialize_as = OptionU16Wrapper)]
-    disc_count: Option<u16>,
+    track_count: OptionU16,
+    disc_count: OptionU16,
     mb_id: Option<ArcStr>,
 
     // tracklists: Vec<Tracklist>,
