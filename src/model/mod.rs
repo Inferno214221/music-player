@@ -2,6 +2,7 @@ pub mod artist;
 pub mod date;
 pub mod deserialize;
 pub mod new_types;
+pub mod parse_metadata;
 pub mod release;
 pub mod schema;
 pub mod track;
