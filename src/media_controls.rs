@@ -1,0 +1,306 @@
+//! Media keys and other desktop controls, through MPRIS.
+
+use std::{sync::Arc, time::Duration};
+
+use mpris_server::{LoopStatus, Metadata, PlaybackRate, PlaybackStatus, PlayerInterface, Property, RootInterface, Server, Signal, Time, TrackId, Volume, zbus::{Result, fdo}};
+use tokio::sync::{Notify, watch};
+
+use crate::{model::Track, player::{Command, Commands, Player, PlayerState}};
+
+/// Serves the controls of a player on D-Bus.
+pub struct MediaControls {
+    server: Server<Remote>,
+    state: watch::Receiver<PlayerState>,
+    position: watch::Receiver<Duration>,
+}
+
+struct Remote {
+    commands: Commands,
+    state: watch::Receiver<PlayerState>,
+    position: watch::Receiver<Duration>,
+    quit: Arc<Notify>,
+}
+
+impl MediaControls {
+    const BUS_NAME_SUFFIX: &str = "music_player";
+
+    /// Connects to D-Bus. `quit` is notified when a control asks to quit.
+    pub async fn connect(player: &Player, quit: Arc<Notify>) -> Result<Self> {
+        let (state, position) = (player.state(), player.position());
+        let server = Server::new(Self::BUS_NAME_SUFFIX, Remote {
+            commands: player.commands().clone(),
+            state: state.clone(),
+            position: position.clone(),
+            quit,
+        }).await?;
+        Ok(MediaControls { server, state, position })
+    }
+
+    /// Publishes changes until the player stops.
+    pub async fn run(mut self) -> Result<()> {
+        let published = self.state.borrow_and_update().clone();
+        let mut status = published.playback_status();
+        let mut metadata = published.metadata();
+        let mut seeks = published.seeks;
+
+        while self.state.changed().await.is_ok() {
+            let current = self.state.borrow_and_update().clone();
+            let mut properties = Vec::new();
+            let new_status = current.playback_status();
+            if new_status != status {
+                status = new_status;
+                properties.push(Property::PlaybackStatus(new_status));
+            }
+            let new_metadata = current.metadata();
+            if new_metadata != metadata {
+                metadata = new_metadata.clone();
+                properties.push(Property::Metadata(new_metadata));
+            }
+            if !properties.is_empty() {
+                self.server.properties_changed(properties).await?;
+            }
+            if current.seeks != seeks {
+                seeks = current.seeks;
+                let position = as_time(*self.position.borrow());
+                self.server.emit(Signal::Seeked { position }).await?;
+            }
+        }
+        self.server.release_bus_name().await?;
+        Ok(())
+    }
+}
+
+fn as_time(duration: Duration) -> Time {
+    Time::from_micros(duration.as_micros().try_into().unwrap_or(i64::MAX))
+}
+
+fn as_duration(time: Time) -> Duration {
+    Duration::from_micros(time.as_micros().try_into().unwrap_or(0))
+}
+
+impl PlayerState {
+    fn playback_status(&self) -> PlaybackStatus {
+        match (self.current_track(), self.paused) {
+            (None, _) => PlaybackStatus::Stopped,
+            (Some(_), true) => PlaybackStatus::Paused,
+            (Some(_), false) => PlaybackStatus::Playing,
+        }
+    }
+
+    /// Identifies the current place in the queue, rather than its track, which can be repeated.
+    fn track_id(&self) -> TrackId {
+        match self.queue.current_entry() {
+            Some(entry) => {
+                let path = format!("/music_player/entry/{}/{}", entry.id().number(), entry.cursor());
+                TrackId::try_from(path).expect("numbers are valid in an object path")
+            },
+            None => TrackId::NO_TRACK,
+        }
+    }
+
+    fn metadata(&self) -> Metadata {
+        let mut metadata = Metadata::new();
+        let Some(track) = self.current_track() else { return metadata };
+        metadata.set_trackid(Some(self.track_id()));
+        metadata.set_title(Some(track.title().as_str()));
+        metadata.set_artist(Some([track.artist_text().as_str()]));
+        metadata.set_length(Some(as_time(*track.duration())));
+        metadata.set_track_number(track.track_number().map(i32::from));
+        metadata.set_disc_number(track.disc_number().map(i32::from));
+        metadata
+    }
+}
+
+impl Remote {
+    fn send(&self, command: Command) -> fdo::Result<()> {
+        self.commands.send(command).map_err(|error| fdo::Error::Failed(error.to_string()))
+    }
+
+    fn unsupported<T>() -> fdo::Result<T> {
+        Err(fdo::Error::NotSupported("not supported".to_owned()))
+    }
+
+    fn current_duration(&self) -> Option<Duration> {
+        self.state.borrow().current_track().map(|track: &Arc<Track>| *track.duration())
+    }
+}
+
+impl RootInterface for Remote {
+    async fn raise(&self) -> fdo::Result<()> {
+        Self::unsupported()
+    }
+
+    async fn quit(&self) -> fdo::Result<()> {
+        self.quit.notify_one();
+        Ok(())
+    }
+
+    async fn can_quit(&self) -> fdo::Result<bool> {
+        Ok(true)
+    }
+
+    async fn fullscreen(&self) -> fdo::Result<bool> {
+        Ok(false)
+    }
+
+    async fn set_fullscreen(&self, _: bool) -> Result<()> {
+        Ok(())
+    }
+
+    async fn can_set_fullscreen(&self) -> fdo::Result<bool> {
+        Ok(false)
+    }
+
+    async fn can_raise(&self) -> fdo::Result<bool> {
+        Ok(false)
+    }
+
+    async fn has_track_list(&self) -> fdo::Result<bool> {
+        Ok(false)
+    }
+
+    async fn identity(&self) -> fdo::Result<String> {
+        Ok("Music Player".to_owned())
+    }
+
+    async fn desktop_entry(&self) -> fdo::Result<String> {
+        Ok(String::new())
+    }
+
+    async fn supported_uri_schemes(&self) -> fdo::Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    async fn supported_mime_types(&self) -> fdo::Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+}
+
+impl PlayerInterface for Remote {
+    async fn next(&self) -> fdo::Result<()> {
+        self.send(Command::Next)
+    }
+
+    async fn previous(&self) -> fdo::Result<()> {
+        self.send(Command::Previous)
+    }
+
+    async fn pause(&self) -> fdo::Result<()> {
+        self.send(Command::Pause)
+    }
+
+    async fn play_pause(&self) -> fdo::Result<()> {
+        self.send(Command::PlayPause)
+    }
+
+    async fn stop(&self) -> fdo::Result<()> {
+        self.send(Command::Stop)
+    }
+
+    async fn play(&self) -> fdo::Result<()> {
+        self.send(Command::Play)
+    }
+
+    /// Moves by an offset. MPRIS asks for seeking past the end to act like `next`.
+    async fn seek(&self, offset: Time) -> fdo::Result<()> {
+        let Some(duration) = self.current_duration() else { return Ok(()) };
+        let position = as_time(*self.position.borrow()).saturating_add(offset);
+        if position > as_time(duration) {
+            self.send(Command::Next)
+        } else {
+            self.send(Command::Seek(as_duration(position)))
+        }
+    }
+
+    /// MPRIS asks for this to be ignored for another track, or outside of the current one.
+    async fn set_position(&self, track: TrackId, position: Time) -> fdo::Result<()> {
+        let is_current = self.state.borrow().track_id() == track;
+        let in_range = self.current_duration().is_some_and(|duration| {
+            !position.is_negative() && position <= as_time(duration)
+        });
+        if is_current && in_range {
+            self.send(Command::Seek(as_duration(position)))?;
+        }
+        Ok(())
+    }
+
+    async fn open_uri(&self, _: String) -> fdo::Result<()> {
+        Self::unsupported()
+    }
+
+    async fn playback_status(&self) -> fdo::Result<PlaybackStatus> {
+        Ok(self.state.borrow().playback_status())
+    }
+
+    async fn loop_status(&self) -> fdo::Result<LoopStatus> {
+        Ok(LoopStatus::None)
+    }
+
+    async fn set_loop_status(&self, _: LoopStatus) -> Result<()> {
+        Ok(())
+    }
+
+    async fn rate(&self) -> fdo::Result<PlaybackRate> {
+        Ok(1.0)
+    }
+
+    async fn set_rate(&self, _: PlaybackRate) -> Result<()> {
+        Ok(())
+    }
+
+    async fn shuffle(&self) -> fdo::Result<bool> {
+        Ok(false)
+    }
+
+    async fn set_shuffle(&self, _: bool) -> Result<()> {
+        Ok(())
+    }
+
+    async fn metadata(&self) -> fdo::Result<Metadata> {
+        Ok(self.state.borrow().metadata())
+    }
+
+    async fn volume(&self) -> fdo::Result<Volume> {
+        Ok(1.0)
+    }
+
+    async fn set_volume(&self, _: Volume) -> Result<()> {
+        Ok(())
+    }
+
+    async fn position(&self) -> fdo::Result<Time> {
+        Ok(as_time(*self.position.borrow()))
+    }
+
+    async fn minimum_rate(&self) -> fdo::Result<PlaybackRate> {
+        Ok(1.0)
+    }
+
+    async fn maximum_rate(&self) -> fdo::Result<PlaybackRate> {
+        Ok(1.0)
+    }
+
+    async fn can_go_next(&self) -> fdo::Result<bool> {
+        Ok(true)
+    }
+
+    async fn can_go_previous(&self) -> fdo::Result<bool> {
+        Ok(true)
+    }
+
+    async fn can_play(&self) -> fdo::Result<bool> {
+        Ok(true)
+    }
+
+    async fn can_pause(&self) -> fdo::Result<bool> {
+        Ok(true)
+    }
+
+    async fn can_seek(&self) -> fdo::Result<bool> {
+        Ok(true)
+    }
+
+    async fn can_control(&self) -> fdo::Result<bool> {
+        Ok(true)
+    }
+}

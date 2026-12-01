@@ -14,6 +14,10 @@ impl EntryId {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         EntryId(NEXT.fetch_add(1, Ordering::Relaxed))
     }
+
+    pub fn number(self) -> u64 {
+        self.0
+    }
 }
 
 /// An item with the tracks it yielded when it was queued, and a cursor over them. Never empty.

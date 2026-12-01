@@ -186,13 +186,14 @@ impl Player {
                     next_tick = Instant::now() + Self::TICK;
                 },
             }
-            if core.take_changed() {
-                state.send_replace(core.state());
-            }
+            // Comes first, so that it is up to date for anything that awaits the state.
             position.send_if_modified(|current| {
                 let new = core.position();
                 std::mem::replace(current, new) != new
             });
+            if core.take_changed() {
+                state.send_replace(core.state());
+            }
         }
         core.save_progress();
     }

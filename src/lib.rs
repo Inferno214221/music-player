@@ -3,6 +3,7 @@ pub mod audio;
 mod fixture;
 pub mod history;
 pub mod library;
+pub mod media_controls;
 pub mod model;
 pub mod player;
 pub mod queue;
