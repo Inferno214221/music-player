@@ -25,7 +25,7 @@
         };
         toolchain = fenix.packages.${system}.fromToolchainFile {
           file = ./rust-toolchain.toml;
-          sha256 = "sha256-dyB9BstJde3dBftePhxGENy4P0+eshXFo9UCgUSKHrE=";
+          sha256 = "sha256-Y7Q5o/eN4OOuwJ9W8XbLXVXkJEMxJg6RZz99pEEe8jg=";
         };
         naersk = pkgs.callPackage naersk-pkg {
           cargo = toolchain;
@@ -34,12 +34,25 @@
         inputsRun = with pkgs; [
           openssl
           sqlite
+
+          alsa-lib
+
+          # Don't add glibc: in LD_LIBRARY_PATH, it crashes programs built with any other version.
+          cairo
+          gdk-pixbuf
+          glib
+          gtk3
+          libsoup_3
+          webkitgtk_4_1
+          xdotool
         ];
         inputsCompile = with pkgs; [
           toolchain
           pkg-config
           gcc
           makeWrapper
+          git
+          cmake
         ] ++ inputsRun;
         inputsDev = with pkgs; [
           cargo-expand
@@ -47,6 +60,7 @@
           # rust-analyzer-nightly
           cargo-llvm-cov
           diesel-cli
+          dioxus-cli
         ] ++ inputsCompile;
         LD_LIBRARY_PATH = nixpkgs.lib.makeLibraryPath inputsRun;
       in with pkgs; rec
