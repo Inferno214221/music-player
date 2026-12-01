@@ -28,6 +28,34 @@ impl Audio {
     }
 }
 
+/// How much samples are multiplied by, from 0 to 1.
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
+pub struct Volume(f32);
+
+impl Volume {
+    /// Leaves samples unchanged.
+    pub const FULL: Volume = Volume(1.0);
+
+    /// Limits a multiplier to the valid range, with NaN as silence.
+    pub fn new(multiplier: f64) -> Self {
+        Volume(if multiplier.is_nan() { 0.0 } else { multiplier.clamp(0.0, 1.0) as f32 })
+    }
+
+    pub fn from_percent(percent: u8) -> Option<Self> {
+        (percent <= 100).then(|| Self::new(f64::from(percent) / 100.0))
+    }
+
+    pub fn multiplier(self) -> f32 {
+        self.0
+    }
+}
+
+impl Default for Volume {
+    fn default() -> Self {
+        Self::FULL
+    }
+}
+
 /// Identifies a piece of audio that was given to an output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SourceId(pub u64);
@@ -71,6 +99,9 @@ pub trait Output {
     fn take_next(&mut self) -> bool;
 
     fn set_paused(&mut self, paused: bool);
+
+    /// Applies to whatever is playing, and whatever is played later.
+    fn set_volume(&mut self, volume: Volume);
 
     fn stop(&mut self);
 

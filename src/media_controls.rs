@@ -2,10 +2,10 @@
 
 use std::{sync::Arc, time::Duration};
 
-use mpris_server::{LoopStatus, Metadata, PlaybackRate, PlaybackStatus, PlayerInterface, Property, RootInterface, Server, Signal, Time, TrackId, Volume, zbus::{Result, fdo}};
+use mpris_server::{LoopStatus, Metadata, PlaybackRate, PlaybackStatus, PlayerInterface, Property, RootInterface, Server, Signal, Time, TrackId, zbus::{Result, fdo}};
 use tokio::sync::{Notify, watch};
 
-use crate::{model::Track, player::{Command, Commands, Player, PlayerState}};
+use crate::{audio::Volume, model::Track, player::{Command, Commands, Player, PlayerState}};
 
 /// Serves the controls of a player on D-Bus.
 pub struct MediaControls {
@@ -41,6 +41,7 @@ impl MediaControls {
         let published = self.state.borrow_and_update().clone();
         let mut status = published.playback_status();
         let mut metadata = published.metadata();
+        let mut volume = published.volume;
         let mut seeks = published.seeks;
 
         while self.state.changed().await.is_ok() {
@@ -55,6 +56,10 @@ impl MediaControls {
             if new_metadata != metadata {
                 metadata = new_metadata.clone();
                 properties.push(Property::Metadata(new_metadata));
+            }
+            if current.volume != volume {
+                volume = current.volume;
+                properties.push(Property::Volume(volume.multiplier().into()));
             }
             if !properties.is_empty() {
                 self.server.properties_changed(properties).await?;
@@ -260,12 +265,12 @@ impl PlayerInterface for Remote {
         Ok(self.state.borrow().metadata())
     }
 
-    async fn volume(&self) -> fdo::Result<Volume> {
-        Ok(1.0)
+    async fn volume(&self) -> fdo::Result<f64> {
+        Ok(self.state.borrow().volume.multiplier().into())
     }
 
-    async fn set_volume(&self, _: Volume) -> Result<()> {
-        Ok(())
+    async fn set_volume(&self, volume: f64) -> Result<()> {
+        Ok(self.send(Command::SetVolume(Volume::new(volume)))?)
     }
 
     async fn position(&self) -> fdo::Result<Time> {

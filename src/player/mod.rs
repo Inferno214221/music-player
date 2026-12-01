@@ -8,7 +8,7 @@ use std::{path::PathBuf, sync::{Arc, mpsc::{self, RecvTimeoutError}}, thread::{s
 use derive_more::{Display, Error};
 use tokio::sync::{mpsc as async_mpsc, watch};
 
-use crate::{audio::{AudioEvent, AudioEvents, Output, OutputError}, history::History, model::{Track, TrackPath}, queue::{Entry, EntryId, Queue}, state::{Saved, State}};
+use crate::{audio::{AudioEvent, AudioEvents, Output, OutputError, Volume}, history::History, model::{Track, TrackPath}, queue::{Entry, EntryId, Queue}, state::{Saved, State}};
 
 use self::core::Core;
 
@@ -18,6 +18,8 @@ pub struct Config {
     pub history_threshold: Duration,
     /// How often the playback position is saved while playing.
     pub save_interval: Duration,
+    /// The volume to start at.
+    pub volume: Volume,
 }
 
 impl Default for Config {
@@ -25,6 +27,7 @@ impl Default for Config {
         Config {
             history_threshold: Duration::from_secs(30),
             save_interval: Duration::from_secs(5),
+            volume: Volume::FULL,
         }
     }
 }
@@ -36,6 +39,7 @@ pub enum Command {
     PlayPause,
     /// Pauses at the start of the current track.
     Stop,
+    SetVolume(Volume),
     Next,
     Previous,
     /// Moves to a position in the current track.
@@ -73,6 +77,7 @@ pub enum Notice {
 pub struct PlayerState {
     pub queue: Arc<Queue>,
     pub paused: bool,
+    pub volume: Volume,
     /// Increases whenever the position changes by other than playing the current track.
     pub seeks: u64,
 }

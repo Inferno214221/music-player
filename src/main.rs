@@ -1,27 +1,34 @@
 //! A headless player, controlled by media keys, until there is a GUI.
 //!
-//! `music-player [--clear] [--shuffle] [path]...` adds each path to the queue, where a path is an
-//! artist, album, track or tracklist, relative to the library.
+//! `music-player [--volume <percent>] [--clear] [--shuffle] [path]...` adds each path to the queue,
+//! where a path is an artist, album, track or tracklist, relative to the library.
 
 use std::{env, error::Error, path::Path, sync::Arc};
 
-use music_player::{audio::RodioOutput, history::History, library::Library, media_controls::MediaControls, player::{Command, Config, Player}, queue::{Enqueue, Entry}, state::State};
+use music_player::{audio::{RodioOutput, Volume}, history::History, library::Library, media_controls::MediaControls, player::{Command, Config, Player}, queue::{Enqueue, Entry}, state::State};
 use tokio::{signal, sync::Notify};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 #[derive(Default)]
 struct Args {
+    volume: Volume,
     clear: bool,
     shuffle: bool,
     items: Vec<Enqueue>,
 }
 
 impl Args {
-    fn parse(args: impl Iterator<Item = String>) -> Result<Self> {
+    fn parse(mut args: impl Iterator<Item = String>) -> Result<Self> {
         let mut parsed = Args::default();
-        for arg in args {
+        while let Some(arg) = args.next() {
             match arg.as_str() {
+                "--volume" => {
+                    parsed.volume = args.next()
+                        .and_then(|percent| percent.parse().ok())
+                        .and_then(Volume::from_percent)
+                        .ok_or("--volume needs a percentage, from 0 to 100")?;
+                },
                 "--clear" => parsed.clear = true,
                 "--shuffle" => parsed.shuffle = true,
                 flag if flag.starts_with("--") => return Err(format!("unknown: {flag}").into()),
@@ -106,7 +113,8 @@ async fn main() -> Result<()> {
     let saved = state.load(&mut library)?;
     let history = History::open(library.data_dir())?;
     let root = library.root().to_owned();
-    let player = Player::spawn(root, Config::default(), history, state, saved, RodioOutput::open)?;
+    let config = Config { volume: args.volume, ..Config::default() };
+    let player = Player::spawn(root, config, history, state, saved, RodioOutput::open)?;
     args.apply(&player, &mut library)?;
     run(player).await
 }

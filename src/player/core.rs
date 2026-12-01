@@ -3,7 +3,7 @@ use std::{mem, path::PathBuf, sync::Arc, time::{Duration, Instant}};
 use diesel::QueryResult;
 
 use super::{Command, Config, Notice, PlayerState};
-use crate::{audio::{Audio, AudioEvent, Output, SourceId}, history::History, model::TrackPath, queue::{Queue, Slot}, state::{Progress, Saved, State}};
+use crate::{audio::{Audio, AudioEvent, Output, SourceId, Volume}, history::History, model::TrackPath, queue::{Queue, Slot}, state::{Progress, Saved, State}};
 
 /// What will follow the current track. Doesn't outlive an edit to the queue.
 struct Upcoming {
@@ -43,6 +43,7 @@ pub(super) struct Core<O> {
 
     queue: Queue,
     paused: bool,
+    volume: Volume,
     seeks: u64,
     /// The position is only up to date while nothing is playing.
     progress: Progress,
@@ -61,12 +62,14 @@ impl<O: Output> Core<O> {
     pub fn new(
         root: PathBuf,
         config: Config,
-        output: O,
+        mut output: O,
         history: History,
         state: State,
         saved: Saved,
         notify: impl Fn(Notice) + Send + 'static,
     ) -> Self {
+        let volume = config.volume;
+        output.set_volume(volume);
         let restored_all = saved.missing.is_empty();
         for track in saved.missing {
             notify(Notice::Missing { track });
@@ -80,6 +83,7 @@ impl<O: Output> Core<O> {
             notify: Box::new(notify),
             queue: saved.queue,
             paused: true,
+            volume,
             seeks: 0,
             progress: saved.progress,
             playing: None,
@@ -100,6 +104,7 @@ impl<O: Output> Core<O> {
         PlayerState {
             queue: Arc::new(self.queue.clone()),
             paused: self.paused,
+            volume: self.volume,
             seeks: self.seeks,
         }
     }
@@ -117,7 +122,11 @@ impl<O: Output> Core<O> {
     }
 
     pub fn command(&mut self, command: Command) {
-        if !matches!(command, Command::Play | Command::Pause | Command::PlayPause) {
+        let keeps_upcoming = matches!(
+            command,
+            Command::Play | Command::Pause | Command::PlayPause | Command::SetVolume(_)
+        );
+        if !keeps_upcoming {
             // Afterwards, anything upcoming hasn't started, so the queue's current track is the
             // one that is playing.
             self.withdraw_upcoming();
@@ -129,6 +138,10 @@ impl<O: Output> Core<O> {
             Command::Stop => {
                 self.set_paused(true);
                 self.seek(Duration::ZERO);
+            },
+            Command::SetVolume(volume) => {
+                self.volume = volume;
+                self.output.set_volume(volume);
             },
             Command::Next => self.go(Direction::Forward, Queue::advance),
             Command::Previous => self.go(Direction::Back, Queue::back),

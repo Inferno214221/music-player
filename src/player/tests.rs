@@ -1,7 +1,7 @@
 use std::{cell::RefCell, collections::VecDeque, fs, rc::Rc, sync::{Arc, Mutex}, time::Duration};
 
 use super::{Command, Config, Notice, core::Core};
-use crate::{audio::{Audio, AudioEvent, Output, OutputError, SourceId}, fixture::Fixture, history::History, library::Library, queue::{Enqueue, Entry, EntryId}, state::State};
+use crate::{audio::{Audio, AudioEvent, Output, OutputError, SourceId, Volume}, fixture::Fixture, history::History, library::Library, queue::{Enqueue, Entry, EntryId}, state::State};
 
 /// Audio in the fake output, named by its file's title tag.
 #[derive(Debug, Clone)]
@@ -16,6 +16,7 @@ struct FakeState {
     playing: Option<FakeSource>,
     next: Option<FakeSource>,
     paused: bool,
+    volume: Volume,
     position: Duration,
     /// Sent to the core when the test says so.
     events: VecDeque<AudioEvent>,
@@ -92,6 +93,10 @@ impl Output for FakeOutput {
 
     fn set_paused(&mut self, paused: bool) {
         self.0.borrow_mut().paused = paused;
+    }
+
+    fn set_volume(&mut self, volume: Volume) {
+        self.0.borrow_mut().volume = volume;
     }
 
     fn stop(&mut self) {
@@ -310,6 +315,17 @@ fn pausing_keeps_what_is_next() {
     assert!(player.output.0.borrow().paused);
     assert_eq!(player.output.next().as_deref(), Some("X2"));
     player.send(Command::Play);
+    player.assert_playing("X1", Some("X2"));
+}
+
+#[test]
+fn volume_changes_without_affecting_what_is_next() {
+    let mut player = Player::playing();
+    assert_eq!(player.output.0.borrow().volume, Volume::FULL);
+    let volume = Volume::new(0.5);
+    player.send(Command::SetVolume(volume));
+    assert_eq!(player.output.0.borrow().volume, volume);
+    assert_eq!(player.core.state().volume, volume);
     player.assert_playing("X1", Some("X2"));
 }
 

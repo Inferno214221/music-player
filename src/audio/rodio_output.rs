@@ -1,8 +1,8 @@
-use std::{io::Cursor, mem, sync::{Arc, atomic::{AtomicBool, AtomicU64, Ordering}}, time::Duration};
+use std::{io::Cursor, mem, sync::{Arc, atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering}}, time::Duration};
 
 use rodio::{ChannelCount, Decoder, DeviceSinkBuilder, MixerDeviceSink, Sample, SampleRate, Source, mixer::Mixer, nz, queue::{self, SourcesQueueInput, SourcesQueueOutput}, source::{SeekError, UniformSourceIterator}};
 
-use super::{Audio, AudioEvent, AudioEvents, Output, OutputError, SourceId};
+use super::{Audio, AudioEvent, AudioEvents, Output, OutputError, SourceId, Volume};
 
 const CHANNELS: ChannelCount = nz!(2);
 /// The CD rate. Audio at other rates is resampled.
@@ -13,6 +13,7 @@ pub struct RodioOutput {
     mixer: Mixer,
     events: AudioEvents,
     session: Option<Session>,
+    volume: Arc<SharedVolume>,
     next_id: u64,
     /// Keeps the device open.
     _device: Option<MixerDeviceSink>,
@@ -30,6 +31,23 @@ struct Controls {
     stopped: AtomicBool,
     /// How many frames of the current audio come before the one playing.
     frames: AtomicU64,
+}
+
+/// Shared with the audio thread, by every session. Holds the bits of the multiplier.
+struct SharedVolume(AtomicU32);
+
+impl SharedVolume {
+    fn new(volume: Volume) -> Self {
+        SharedVolume(AtomicU32::new(volume.multiplier().to_bits()))
+    }
+
+    fn set(&self, volume: Volume) {
+        self.0.store(volume.multiplier().to_bits(), Ordering::Relaxed);
+    }
+
+    fn multiplier(&self) -> f32 {
+        f32::from_bits(self.0.load(Ordering::Relaxed))
+    }
 }
 
 impl Drop for Session {
@@ -56,7 +74,8 @@ impl RodioOutput {
     }
 
     fn with_mixer(mixer: Mixer, events: AudioEvents) -> Self {
-        RodioOutput { mixer, events, session: None, next_id: 0, _device: None }
+        let volume = Arc::new(SharedVolume::new(Volume::FULL));
+        RodioOutput { mixer, events, session: None, volume, next_id: 0, _device: None }
     }
 
     fn source(
@@ -116,8 +135,10 @@ impl Output for RodioOutput {
         self.mixer.add(SessionSource {
             queue: output,
             controls: Arc::clone(&controls),
+            volume: Arc::clone(&self.volume),
             mid_frame: false,
             silent: false,
+            multiplier: 1.0,
         });
         self.session = Some(Session { queue, controls });
         Ok(id)
@@ -144,6 +165,10 @@ impl Output for RodioOutput {
         if let Some(session) = &self.session {
             session.controls.paused.store(paused, Ordering::Relaxed);
         }
+    }
+
+    fn set_volume(&mut self, volume: Volume) {
+        self.volume.set(volume);
     }
 
     fn stop(&mut self) {
@@ -253,13 +278,15 @@ impl Source for Tracked {
     }
 }
 
-/// A queue that can be paused and stopped. Either only happens between frames, so that the
-/// channels stay in order.
+/// A queue that can be paused and stopped, and has a volume. These only change between frames, so
+/// that the channels stay in order and match.
 struct SessionSource {
     queue: SourcesQueueOutput,
     controls: Arc<Controls>,
+    volume: Arc<SharedVolume>,
     mid_frame: bool,
     silent: bool,
+    multiplier: f32,
 }
 
 impl Iterator for SessionSource {
@@ -271,9 +298,14 @@ impl Iterator for SessionSource {
                 return None;
             }
             self.silent = self.controls.paused.load(Ordering::Relaxed);
+            self.multiplier = self.volume.multiplier();
         }
         self.mid_frame = !self.mid_frame;
-        if self.silent { Some(0.0) } else { self.queue.next() }
+        if self.silent {
+            Some(0.0)
+        } else {
+            self.queue.next().map(|sample| sample * self.multiplier)
+        }
     }
 }
 
@@ -432,6 +464,30 @@ mod tests {
         assert_eq!(fixture.play(100), [0; 100]);
         fixture.output.set_paused(false);
         assert_eq!(fixture.play(100), (101..=200).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn volume_applies_now_and_later() {
+        let mut fixture = Fixture::new();
+        fixture.output.start(&wav(44100, 1001, 1000), Duration::ZERO, false).unwrap();
+        fixture.play(1);
+        fixture.output.set_volume(Volume::new(0.5));
+        assert_eq!(fixture.play(3), [501, 502, 502]);
+        fixture.output.start(&wav(44100, 2000, 1000), Duration::ZERO, false).unwrap();
+        assert_eq!(fixture.play(1), [1000]);
+        fixture.output.set_volume(Volume::new(0.0));
+        assert_eq!(fixture.play(1), [0]);
+        fixture.output.set_volume(Volume::FULL);
+        assert_eq!(fixture.play(1), [2002]);
+    }
+
+    #[test]
+    fn volume_is_limited() {
+        for (multiplier, limited) in [(-1.0, 0.0), (0.25, 0.25), (2.0, 1.0), (f64::NAN, 0.0)] {
+            assert_eq!(Volume::new(multiplier).multiplier(), limited);
+        }
+        assert_eq!(Volume::from_percent(100), Some(Volume::FULL));
+        assert_eq!(Volume::from_percent(101), None);
     }
 
     #[test]
