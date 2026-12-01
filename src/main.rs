@@ -1,6 +1,6 @@
 use std::{path::Path, time::Instant};
 
-use music_player::library::{Error, Library};
+use music_player::{library::Library, storage::Error};
 
 fn main() -> Result<(), Error> {
     let mut library = Library::open("./music", Path::new("./data"))?;

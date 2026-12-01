@@ -2,8 +2,8 @@ use std::{fs, io, path::{Path, PathBuf}};
 
 use diesel::{connection::SimpleConnection, dsl::sql, prelude::*, sql_types::{Integer, Nullable, Text}};
 
-use super::{Error, scanner::Scan, schema};
-use crate::model::{Album, AlbumDir, AlbumType, ArcStr, Artist, ArtistDir, PathToStrError, Track, TrackArtist, TrackPath, TrackPerformer, Tracklist, TracklistPath, TracklistTrack};
+use super::{scanner::Scan, schema};
+use crate::{model::{Album, AlbumDir, AlbumType, ArcStr, Artist, ArtistDir, Track, TrackArtist, TrackPath, TrackPerformer, Tracklist, TracklistPath, TracklistTrack}, storage::{self, Error}};
 
 #[diesel::declare_sql_function]
 extern "SQL" {
@@ -32,21 +32,14 @@ impl Database {
     }
 
     pub fn open(path: &Path) -> Result<Self, Error> {
-        let mut conn = Self::connect(path)?;
+        let mut conn = storage::connect(path)?;
         if Self::version(&mut conn)? != Self::VERSION {
             drop(conn);
             Self::remove(path)?;
-            conn = Self::connect(path)?;
+            conn = storage::connect(path)?;
             Self::create(&mut conn)?;
         }
         Ok(Database(conn))
-    }
-
-    fn connect(path: &Path) -> Result<SqliteConnection, Error> {
-        let mut conn = SqliteConnection::establish(path.to_str().ok_or(PathToStrError)?)?;
-        // Foreign keys need to be enabled for each connection.
-        conn.batch_execute("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")?;
-        Ok(conn)
     }
 
     fn version(conn: &mut SqliteConnection) -> QueryResult<i32> {

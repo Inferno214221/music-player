@@ -8,11 +8,11 @@ mod tags;
 #[cfg(test)]
 mod tests;
 
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{fs, path::{Path, PathBuf}};
 
-use derive_more::{Deref, DerefMut, Display, Error, From};
+use derive_more::{Deref, DerefMut};
 
-use crate::model::PathToStrError;
+use crate::storage::Error;
 
 pub use database::Database;
 pub use report::{Problem, ScanReport};
@@ -20,24 +20,11 @@ pub use tags::{Field, IgnoredTag, TagError};
 
 use scanner::Scan;
 
-#[derive(Debug, Display, Error, From)]
-pub enum Error {
-    #[display("{_0}")]
-    Io(io::Error),
-    #[display("{_0}")]
-    Connection(diesel::ConnectionError),
-    #[display("{_0}")]
-    Database(diesel::result::Error),
-    #[display("{_0}")]
-    Path(PathToStrError),
-    #[display("the library's directory has no name")]
-    NoName,
-}
-
 /// All the music in a directory, with the database built from it.
 #[derive(Deref, DerefMut)]
 pub struct Library {
     root: PathBuf,
+    data_dir: PathBuf,
     #[deref]
     #[deref_mut]
     database: Database,
@@ -48,10 +35,15 @@ impl Library {
     /// `data_dir`. This doesn't scan it.
     pub fn open(root: impl Into<PathBuf>, data_dir: &Path) -> Result<Self, Error> {
         let root = root.into();
-        let dir = data_dir.join(root.file_name().ok_or(Error::NoName)?);
-        fs::create_dir_all(&dir)?;
-        let database = Database::open(&dir.join("library.sqlite"))?;
-        Ok(Library { root, database })
+        let data_dir = data_dir.join(root.file_name().ok_or(Error::NoName)?);
+        fs::create_dir_all(&data_dir)?;
+        let database = Database::open(&data_dir.join("library.sqlite"))?;
+        Ok(Library { root, data_dir, database })
+    }
+
+    /// The directory of this library's own files, which is never within its root.
+    pub fn data_dir(&self) -> &Path {
+        &self.data_dir
     }
 
     pub fn root(&self) -> &Path {
