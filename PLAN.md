@@ -1,6 +1,6 @@
 # Music Player: Plan
 
-A fully offline, personal music player in Rust for a local, CD-ripped collection. It favours control over ease of use. The existing code is a technology experiment. The project will start again from scratch, reusing what is listed under [Reuse from the prototype](#reuse-from-the-prototype).
+A fully offline, personal music player in Rust for a local, CD-ripped collection. It favours control over ease of use. It replaces an earlier prototype, which is only in the git history. See [Reuse from the prototype](#reuse-from-the-prototype).
 
 Items marked **(proposed)** are suggestions that have not been explicitly confirmed.
 
@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory.
-- Only planning and the spikes have been approved so far. Implementation hasn't.
+- Milestones 1 and 2 have been approved so far, and are done. Later ones haven't been approved.
 
 ## Library
 
@@ -29,25 +29,38 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 - Track number 0 is valid, and is used for hidden tracks.
 - `DATE` may be missing. It is left empty rather than filled from `ORIGINALDATE`, which is the date of the original release.
 - Tags must allow multiple values (`RELEASETYPE`, `ARTISTS`) and dates of `YYYY`, `YYYY-MM`, `YYYY-MM-DD` or none.
-- FLAC tags are read as Vorbis comments, not through lofty's generic `Tag`, which merges `ORIGINALDATE` and `ORIGINALYEAR`.
+- FLAC tags are read as Vorbis comments, not through lofty's generic `Tag`, which merges `ORIGINALDATE` and `ORIGINALYEAR`. MP3s use the generic `Tag`.
+
+### Scan problems
+
+Problems are reported without stopping the scan. Only an unreadable library root or a database error fails it, leaving the previous rows.
+
+- A track is skipped if it can't be read, or doesn't have exactly one title, album, Album Artist and artist.
+- Any other single-valued tag is left empty if its value can't be used.
+- If tracks disagree on the details of their album or artist, the first track by path is used.
+- A tracklist entry that isn't a track in the album is skipped.
+- Directories without tracks, missing default tracklists, misplaced files and directories, unreadable paths and names that aren't UTF-8 are also reported.
 
 ### Tracklists
 
 - Each album may have several `.m3u` tracklists. The default has the same name as the album's directory, not its release title.
+- Entries are the names of files in the album's directory.
 - The default may omit tracks, such as bonus or hidden tracks. Those tracks are still in the library.
 - Artists and other overarching modes use each album's default tracklist.
 
 ### Order
 
-1. Artists alphabetically, by sort name if present.
+1. Artists alphabetically, by sort name if present, ignoring the case of ASCII letters.
 2. Albums chronologically: original date, else release date. Ties by title.
 3. Tracks by disc, then track number.
 
-This replaces the prototype's `Ord`, which sorts artists by name and a track's albums by title.
+Missing dates and numbers come first, and any remaining ties are by path. Ordering is done in SQL.
 
 ### Artwork
 
-- Album covers, plus artist mugs, backgrounds and stylised names, all from local files.
+- Album covers, plus artist mugs, backgrounds stylised names and icons, all from local files.
+- The files are `cover.jpg` for albums, and `mug.jpg`, `bg.jpg`, `text.png` and `icon.png` for artists. `logo.png` isn't used.
+- Stylised name and icon fall back to each other, and mug falls back to icon, before the placeholder.
 - Any image can be missing, wherever it is used, and gets a placeholder for now.
 - Images are served to the webview by a Dioxus asset handler. It runs on the UI thread, so files are read with `spawn_blocking`.
 - Paths leaving the library are refused by looking at the path alone, because canonicalising would break symlinked albums.
@@ -67,6 +80,7 @@ One directory per library, outside the music directory:
 ```
 
 - To begin with, the data directory is `./data/`, ignored by git.
+- `<library>` is the name of the library's directory, such as `music`.
 - Playlists, sets, queries and history belong to a specific library.
 - Playlist and set entries are relative to the library root.
 - History refers to tracks by path only. Identifiers must therefore survive `library.sqlite` being rebuilt.
@@ -75,7 +89,7 @@ One directory per library, outside the music directory:
 
 ### SQL model
 
-The schema is in `schema/`, as `library.sql` and `history.sql`.
+The schema is in `schema/`, as `library.sql` and `history.sql`. Only `library.sql` is in use so far.
 
 - As simple as possible, because users query it directly. Most queries should need zero to two joins.
 - Three primary tables: `track`, `album` and `artist`. Each holds as much of its own information as possible.
@@ -92,9 +106,9 @@ The schema is in `schema/`, as `library.sql` and `history.sql`.
 
 ### Database creation
 
-- `library.sqlite` has no migrations. It is created from `library.sql`, included at compile time, and recreated if its `PRAGMA user_version` differs. A rescan deletes and reinserts every row in one transaction.
+- `library.sqlite` has no migrations. It is created from `library.sql`, included at compile time, and recreated if its `PRAGMA user_version` differs. The version is a hash of `library.sql`, calculated at compile time, so any edit to it counts. A rescan deletes and reinserts every row in one transaction.
 - `history.sqlite` uses Diesel migrations, embedded at compile time and run at startup.
-- The `table!` definitions come from `diesel print-schema`, run on each database. `duration_ms` and `is_default` need their types overridden, as `BigInt` and `Bool`, and joins between the two databases are declared by hand.
+- The `table!` definitions come from `diesel print-schema`, run on each database. `duration_ms` and `is_default` have their types overridden, as `BigInt` and `Bool`, by `schema/library.patch`. The commands are in `diesel.toml`. Joins between the two databases are declared by hand.
 
 ## Playback model
 
@@ -180,7 +194,7 @@ The schema is in `schema/`, as `library.sql` and `history.sql`.
 | --- | --- | --- |
 | GUI | Dioxus desktop 0.7 (webview) | Confirmed, with images outside the bundle |
 | Audio | rodio 0.23, decoding with Symphonia | Confirmed. Gapless, with exact seeking. FLAC output is sample-exact |
-| Database | Diesel 2.4 (SQLite) | Confirmed. 2.4 is required for the authorizer, and the prototype uses 2.3 |
+| Database | Diesel 2.4 (SQLite) | Confirmed. 2.4 is required for the authorizer |
 | Tags | `lofty` 0.25 | Confirmed. Reads every file. FLAC values match `metaflac`, but MP3 values were only looked over |
 | Media keys | `mpris-server` 0.11, with its `tokio` feature | Confirmed with real keys. Use `Server`, as `Player` is not `Send` |
 | Async runtime | Tokio, through Dioxus | Enabled by default in Dioxus desktop 0.7.10 |
@@ -189,27 +203,31 @@ The native Dioxus renderer is not proposed because Blitz, which it uses, is pre-
 
 ## Reuse from the prototype
 
-Reuse, with changes:
+The prototype was removed in milestone 2, along with the `metaflac` submodule and its migration. It can be read at commit `3a4d571`.
 
-- **`ArcStr`, `PathBuf`, `Duration` and `OptionU16` newtypes**: the conversions to and from SQL. Remove the `dbg!` from `Duration`. The existing `unsafe` code is fine to keep.
-- **`Date`**: a year with an optional rest, ordered by its fields, and parsed with `ct-regex`. Add `YYYY-MM`, which is currently rejected, and conversion to SQL.
-- **`slice_as_one` and `into_boxed_error`**: `slice_as_one` only for tags with a single value. It discards every `RELEASETYPE` of an album with several.
+Reused, with changes:
+
+- **`ArcStr`, `PathBuf`, `Duration` and `OptionU16` newtypes**: the conversions to and from SQL. The existing `unsafe` code is fine to keep. `OptionU16` overrides `from_nullable_sql`, as otherwise Diesel rejects nulls before it sees them.
+- **`Date`**: a year with an optional rest, ordered by its fields, and parsed with `ct-regex`. `YYYY-MM` and conversion to SQL were added.
+- **`slice_as_one` and `into_boxed_error`**: `slice_as_one` only for tags with a single value.
 - **Sort name falling back to name**, and original date falling back to date.
-- **Artwork fallbacks**: stylised name and icon fall back to each other, and mug falls back to icon, before the placeholder.
-- **Setup**: `diesel.toml`, Diesel migrations, and enabling foreign keys for each connection.
+- **Artwork fallbacks**, as described under [Artwork](#artwork).
+- **Setup**: `diesel.toml`, and enabling foreign keys for each connection.
 
-Don't reuse:
+Still to reuse: Diesel migrations, for `history.sqlite`.
+
+Not reused:
 
 - **`metaflac`**, including the local copy, and `FromFlacMeta`. `lofty` replaces both, and also reads MP3s.
 - **`calculate_duration`**: it multiplies by the sample rate instead of dividing. `lofty` provides the duration.
 - **The schema and models**: they have MusicBrainz IDs, separate `album_artist` and `artist` tables, and name-based keys.
-- **The `Ord` implementations**, as described under [Order](#order).
+- **The `Ord` implementations**: they sort artists by name and a track's albums by title, unlike [Order](#order).
 - **`Library`, `Queue`, `History` and the traits in `model/mod.rs`**: these are only placeholders.
 
 ## Milestones
 
 1. **Spikes** (done 2026-12-01, on the `spikes` branch): gapless FLAC, local artwork in Dioxus, media keys, tags, Diesel read-only and attached databases. *Done when each crate is confirmed or replaced.* All were confirmed.
-2. **Library**: scanner, schema, tracklists, ordering. *Done when every album and tracklist loads, with outliers reported.*
+2. **Library** (done 2026-12-01): scanner, schema, tracklists, ordering. *Done when every album and tracklist loads, with outliers reported.* All load, with no problems found in the collection. `history.sqlite` was left for milestone 3.
 3. **Player core**: queue with lazy audio loading, seek, previous, decompose, `Shuffled`, history, saved queue. *Done when it runs headless, with queue tests.*
 4. **GUI, first daily version**: artist and album pages, two-list queue, history, transport controls, media keys, alternate tracklists, artist ordering and shuffle.
 5. **Playlists and sets**
@@ -230,4 +248,5 @@ Only a snapshot. The app shouldn't depend on these numbers.
 - Every album has a default tracklist and 13 have alternates. No tracklist repeats a track, and every entry resolves.
 - *Songs for the Deaf* has a track 0.
 - Five albums have a directory name that differs from the title tag.
-- The MP3s are all *Future Present Past* at 48 kHz, and have title, album, artist, Album Artist, track and date tags.
+- The MP3s are all *Future Present Past* at 48 kHz, and have title, album, artist, Album Artist, track and date tags. Their durations from `lofty` are about 45 ms longer than from `ffprobe`, which hasn't been investigated.
+- A scan takes about 70 ms in release, or 150 ms in debug, with the files cached by the OS.
