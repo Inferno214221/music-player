@@ -1,0 +1,11 @@
+# After adding a migration, update the table definitions from a new, empty database:
+#
+#   diesel migration run --config-file migrations/state/diesel.toml --database-url "$DB"
+
+[print_schema]
+file = "../../src/state/schema.rs"
+patch_file = "schema.patch"
+custom_type_derives = ["diesel::query_builder::QueryId", "Clone"]
+
+[migrations_directory]
+dir = "."

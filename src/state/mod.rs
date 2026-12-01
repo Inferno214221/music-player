@@ -1,0 +1,394 @@
+mod schema;
+
+use std::{path::Path, sync::Arc, time};
+
+use diesel::prelude::*;
+use diesel_migrations::{EmbeddedMigrations, embed_migrations};
+
+use crate::{library::Database, model::{ArcStr, Duration, TrackPath}, queue::{Enqueue, Entry, Modifier, Queue, Slot}, storage::{self, Error}};
+
+/// How far playback is through the current track.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Progress {
+    pub position: time::Duration,
+    /// Whether this playthrough is in the history.
+    pub recorded: bool,
+}
+
+/// A queue that was saved.
+#[derive(Debug, Default)]
+pub struct Saved {
+    pub queue: Queue,
+    pub progress: Progress,
+    /// Tracks that were left out, because they aren't in the library.
+    pub missing: Vec<TrackPath>,
+}
+
+/// `state.sqlite`, which keeps the queue and playback position.
+pub struct State(SqliteConnection);
+
+#[derive(HasQuery, Insertable)]
+#[diesel(table_name = schema::queue_entry)]
+struct EntryRow {
+    entry: i32,
+    kind: ArcStr,
+    path: ArcStr,
+    cursor: i32,
+}
+
+impl EntryRow {
+    fn new(entry: i32, saved: &Entry) -> Self {
+        let mut item = saved.item();
+        while let Enqueue::Modified(_, inner) = item {
+            item = inner;
+        }
+        let (kind, path) = match item {
+            Enqueue::Track(path) => ("track", path.as_str()),
+            Enqueue::Album(dir) => ("album", dir.as_str()),
+            Enqueue::Tracklist(path) => ("tracklist", path.as_str()),
+            Enqueue::Artist(dir) => ("artist", dir.as_str()),
+            Enqueue::Modified(..) => unreachable!("modifiers were unwrapped"),
+        };
+        EntryRow { entry, kind: kind.into(), path: path.into(), cursor: as_i32(saved.cursor()) }
+    }
+
+    fn item(&self) -> Result<Enqueue, Error> {
+        let path = self.path.as_str();
+        match self.kind.as_str() {
+            "track" => Ok(Enqueue::Track(path.into())),
+            "album" => Ok(Enqueue::Album(path.into())),
+            "tracklist" => Ok(Enqueue::Tracklist(path.into())),
+            "artist" => Ok(Enqueue::Artist(path.into())),
+            other => Err(Error::Unknown { what: "kind of item", value: other.to_owned() }),
+        }
+    }
+}
+
+impl Modifier {
+    const fn saved_name(self) -> &'static str {
+        match self {
+            Modifier::Shuffled => "shuffled",
+        }
+    }
+
+    fn from_saved_name(name: &str) -> Result<Self, Error> {
+        match name {
+            "shuffled" => Ok(Modifier::Shuffled),
+            other => Err(Error::Unknown { what: "modifier", value: other.to_owned() }),
+        }
+    }
+}
+
+/// Only used for lengths of the queue, which are far smaller than the maximum.
+fn as_i32(index: usize) -> i32 {
+    i32::try_from(index).expect("the queue is too long to save")
+}
+
+fn as_usize(index: i32) -> usize {
+    usize::try_from(index).unwrap_or(0)
+}
+
+impl State {
+    const MIGRATIONS: EmbeddedMigrations = embed_migrations!("migrations/state");
+
+    pub fn open(data_dir: &Path) -> Result<Self, Error> {
+        let path = data_dir.join("state.sqlite");
+        storage::connect_migrated(&path, Self::MIGRATIONS).map(State)
+    }
+
+    /// Saves everything, in one transaction.
+    pub fn save(&mut self, queue: &Queue, progress: Progress) -> QueryResult<()> {
+        self.0.transaction(|conn| {
+            diesel::delete(schema::queue_track::table).execute(conn)?;
+            diesel::delete(schema::queue_modifier::table).execute(conn)?;
+            diesel::delete(schema::queue_entry::table).execute(conn)?;
+            for (index, entry) in (0..).zip(queue.entries()) {
+                Self::save_entry(conn, index, entry)?;
+            }
+            Self::save_playback(conn, queue, progress)
+        })
+    }
+
+    /// Saves only which track is current and how far through it playback is. The entries must be
+    /// those that were last saved.
+    pub fn save_progress(&mut self, queue: &Queue, progress: Progress) -> QueryResult<()> {
+        self.0.transaction(|conn| Self::save_playback(conn, queue, progress))
+    }
+
+    fn save_entry(conn: &mut SqliteConnection, index: i32, saved: &Entry) -> QueryResult<()> {
+        use schema::{queue_entry, queue_modifier, queue_track};
+
+        EntryRow::new(index, saved).insert_into(queue_entry::table).execute(conn)?;
+
+        let mut modifiers = Vec::new();
+        let mut item = saved.item();
+        while let Enqueue::Modified(modifier, inner) = item {
+            modifiers.push(modifier.saved_name());
+            item = inner;
+        }
+        for (depth, name) in (0..).zip(modifiers.into_iter().rev()) {
+            diesel::insert_into(queue_modifier::table)
+                .values((
+                    queue_modifier::entry.eq(index),
+                    queue_modifier::depth.eq(depth),
+                    queue_modifier::modifier.eq(name),
+                ))
+                .execute(conn)?;
+        }
+        for (position, track) in (0..).zip(saved.tracks()) {
+            diesel::insert_into(queue_track::table)
+                .values((
+                    queue_track::entry.eq(index),
+                    queue_track::position.eq(position),
+                    queue_track::track_path.eq(track.path()),
+                ))
+                .execute(conn)?;
+        }
+        Ok(())
+    }
+
+    fn save_playback(
+        conn: &mut SqliteConnection,
+        queue: &Queue,
+        progress: Progress,
+    ) -> QueryResult<()> {
+        use schema::{playback, queue_entry};
+
+        let index = queue.current_index().map(as_i32);
+        diesel::update(playback::table)
+            .set((
+                playback::entry.eq(index),
+                playback::position_ms.eq(Duration::from(progress.position)),
+                playback::recorded.eq(progress.recorded),
+            ))
+            .execute(conn)?;
+        if let Some((index, entry)) = index.zip(queue.current_entry()) {
+            diesel::update(queue_entry::table.find(index))
+                .set(queue_entry::cursor.eq(as_i32(entry.cursor())))
+                .execute(conn)?;
+        }
+        Ok(())
+    }
+
+    /// Reads the queue, with metadata from the library. If the current track is missing, the next
+    /// that isn't becomes current.
+    pub fn load(&mut self, library: &mut Database) -> Result<Saved, Error> {
+        use schema::{playback, queue_entry};
+
+        let (saved_current, position, recorded): (Option<i32>, Duration, bool) = playback::table
+            .select((playback::entry, playback::position_ms, playback::recorded))
+            .first(&mut self.0)?;
+        let rows: Vec<EntryRow> = EntryRow::query()
+            .order(queue_entry::entry)
+            .load(&mut self.0)?;
+
+        let mut missing = Vec::new();
+        let mut entries = Vec::new();
+        let mut current = None;
+        let mut replaced = false;
+        let mut progress = Progress { position: *position, recorded };
+        for row in rows {
+            let is_current = saved_current == Some(row.entry);
+            if is_current {
+                current = Some(entries.len());
+            }
+            let item = self.load_item(&row)?;
+
+            let cursor = as_usize(row.cursor);
+            let mut new_cursor = 0;
+            let mut tracks = Vec::new();
+            for (index, path) in self.load_paths(row.entry)?.into_iter().enumerate() {
+                if index == cursor {
+                    new_cursor = tracks.len();
+                }
+                match library.track(&path)? {
+                    Some(track) => tracks.push(Arc::new(track)),
+                    None => {
+                        if is_current && index == cursor {
+                            progress = Progress::default();
+                        }
+                        missing.push(path);
+                    },
+                }
+            }
+            let entry = Entry::new(item, tracks).map(|mut entry| {
+                let selected = entry.select(new_cursor);
+                (entry, selected)
+            });
+            // If every track from the cursor on is missing, the next entry is current instead.
+            let gives_way = !matches!(entry, Some((_, true)));
+            entries.extend(entry.map(|(entry, _)| entry));
+            if is_current && gives_way {
+                current = Some(entries.len());
+                replaced = true;
+            }
+        }
+
+        let mut queue = Queue::restore(entries, current);
+        if replaced && let Some(entry) = queue.current_index() {
+            queue.select(Slot { entry, track: 0 });
+        }
+        Ok(Saved { queue, progress, missing })
+    }
+
+    fn load_item(&mut self, row: &EntryRow) -> Result<Enqueue, Error> {
+        use schema::queue_modifier::dsl::*;
+
+        let names: Vec<ArcStr> = queue_modifier
+            .filter(entry.eq(row.entry))
+            .order(depth)
+            .select(modifier)
+            .load(&mut self.0)?;
+        names.iter().try_fold(row.item()?, |item, name| {
+            Ok(item.modified(Modifier::from_saved_name(name)?))
+        })
+    }
+
+    fn load_paths(&mut self, index: i32) -> QueryResult<Vec<TrackPath>> {
+        use schema::queue_track::dsl::*;
+
+        queue_track
+            .filter(entry.eq(index))
+            .order(position)
+            .select(track_path)
+            .load(&mut self.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, time::Duration};
+
+    use super::{Progress, Saved, State};
+    use crate::{fixture::Fixture, library::Library, queue::{Enqueue, Entry, Queue, Slot}};
+
+    const PROGRESS: Progress = Progress { position: Duration::from_millis(1234), recorded: true };
+
+    /// Artist A, with albums X and Y of three tracks each.
+    fn library() -> (Fixture, Library) {
+        let fixture = Fixture::new();
+        for path in ["X/1", "X/2", "X/3", "Y/1", "Y/2", "Y/3"] {
+            fixture.track(&format!("A/{path}.flac"), &[("TRACKNUMBER", &path[2..])]);
+        }
+        let (library, _) = fixture.scan();
+        (fixture, library)
+    }
+
+    fn queue(library: &mut Library) -> Queue {
+        let mut queue = Queue::default();
+        for item in [
+            Enqueue::Album("A/X".into()),
+            Enqueue::Artist("A".into()).shuffled().shuffled(),
+            Enqueue::Album("A/Y".into()),
+        ] {
+            queue.push(Entry::resolve(item, library).unwrap().unwrap());
+        }
+        queue
+    }
+
+    fn reload(library: &mut Library) -> Saved {
+        State::open(library.data_dir()).unwrap().load(library).unwrap()
+    }
+
+    fn describe(queue: &Queue) -> Vec<(Enqueue, Vec<String>)> {
+        queue.entries().iter()
+            .map(|entry| (
+                entry.item().clone(),
+                entry.tracks().iter().map(|track| track.path().to_string()).collect(),
+            ))
+            .collect()
+    }
+
+    /// Saves with the slot current, removes the files, then loads again.
+    fn without(slot: Slot, files: &[&str]) -> Saved {
+        let (fixture, mut library) = library();
+        let mut queue = queue(&mut library);
+        // Only the albums, because the shuffled entry's order isn't known.
+        let shuffled = queue.entries()[1].id();
+        queue.remove(shuffled);
+        queue.select(slot);
+        State::open(library.data_dir()).unwrap().save(&queue, PROGRESS).unwrap();
+        for file in files {
+            fs::remove_file(fixture.music.path().join(file)).unwrap();
+        }
+        library.rescan().unwrap();
+        reload(&mut library)
+    }
+
+    fn current(saved: &Saved) -> Option<&str> {
+        saved.queue.current_track().map(|track| track.path().as_str())
+    }
+
+    #[test]
+    fn starts_empty() {
+        let (_fixture, mut library) = library();
+        let saved = reload(&mut library);
+        assert!(saved.queue.entries().is_empty());
+        assert_eq!(saved.progress, Progress::default());
+    }
+
+    #[test]
+    fn restores_the_queue_and_progress() {
+        let (_fixture, mut library) = library();
+        let mut queue = queue(&mut library);
+        queue.select(Slot { entry: 1, track: 4 });
+        State::open(library.data_dir()).unwrap().save(&queue, PROGRESS).unwrap();
+        let saved = reload(&mut library);
+        assert_eq!(describe(&saved.queue), describe(&queue));
+        assert_eq!(saved.queue.current_slot(), queue.current_slot());
+        assert_eq!(saved.progress, PROGRESS);
+        assert!(saved.missing.is_empty());
+    }
+
+    #[test]
+    fn restores_the_end_of_the_queue() {
+        let (_fixture, mut library) = library();
+        let mut queue = queue(&mut library);
+        queue.select(Slot { entry: 2, track: 2 });
+        queue.advance();
+        State::open(library.data_dir()).unwrap().save(&queue, Progress::default()).unwrap();
+        let saved = reload(&mut library);
+        assert_eq!((saved.queue.entries().len(), saved.queue.current_index()), (3, None));
+    }
+
+    #[test]
+    fn progress_can_be_saved_alone() {
+        let (_fixture, mut library) = library();
+        let mut queue = queue(&mut library);
+        let mut state = State::open(library.data_dir()).unwrap();
+        state.save(&queue, Progress::default()).unwrap();
+        queue.select(Slot { entry: 2, track: 1 });
+        state.save_progress(&queue, PROGRESS).unwrap();
+        let saved = reload(&mut library);
+        assert_eq!(saved.queue.current_slot(), Some(Slot { entry: 2, track: 1 }));
+        assert_eq!(saved.progress, PROGRESS);
+    }
+
+    #[test]
+    fn missing_tracks_before_the_current_one_do_not_move_it() {
+        let saved = without(Slot { entry: 0, track: 2 }, &["A/X/1.flac"]);
+        assert_eq!(current(&saved), Some("A/X/3.flac"));
+        assert_eq!(saved.progress, PROGRESS);
+        assert_eq!(saved.missing, ["A/X/1.flac".into()]);
+    }
+
+    #[test]
+    fn a_missing_current_track_gives_way_to_the_next() {
+        let saved = without(Slot { entry: 0, track: 1 }, &["A/X/2.flac"]);
+        assert_eq!(current(&saved), Some("A/X/3.flac"));
+        assert_eq!(saved.progress, Progress::default());
+
+        let saved = without(Slot { entry: 0, track: 2 }, &["A/X/3.flac"]);
+        assert_eq!(current(&saved), Some("A/Y/1.flac"));
+        assert_eq!(saved.progress, Progress::default());
+
+        let files = ["A/X/1.flac", "A/X/2.flac", "A/X/3.flac"];
+        let saved = without(Slot { entry: 0, track: 1 }, &files);
+        assert_eq!(current(&saved), Some("A/Y/1.flac"));
+        assert_eq!(saved.queue.entries().len(), 1);
+
+        let saved = without(Slot { entry: 1, track: 2 }, &["A/Y/3.flac"]);
+        assert_eq!(current(&saved), None);
+        assert_eq!(saved.progress, Progress::default());
+    }
+}

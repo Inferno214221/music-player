@@ -19,6 +19,8 @@ pub enum Error {
     Path(PathToStrError),
     #[display("can't migrate a database: {_0}")]
     Migration(Box<dyn error::Error + Send + Sync>),
+    #[display("the saved queue has an unknown {what}, {value}")]
+    Unknown { what: &'static str, value: String },
     #[display("the library's directory has no name")]
     NoName,
 }
