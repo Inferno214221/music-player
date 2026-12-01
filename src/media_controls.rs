@@ -67,7 +67,7 @@ impl MediaControls {
             }
             if current.volume != volume {
                 volume = current.volume;
-                properties.push(Property::Volume(volume.multiplier().into()));
+                properties.push(Property::Volume(volume.position()));
             }
             if !properties.is_empty() {
                 self.server.properties_changed(properties).await?;
@@ -277,7 +277,7 @@ impl PlayerInterface for Remote {
     }
 
     async fn volume(&self) -> fdo::Result<f64> {
-        Ok(self.state.borrow().volume.multiplier().into())
+        Ok(self.state.borrow().volume.position())
     }
 
     async fn set_volume(&self, volume: f64) -> Result<()> {

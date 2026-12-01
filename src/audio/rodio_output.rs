@@ -472,9 +472,10 @@ mod tests {
         fixture.output.start(&wav(44100, 1001, 1000), Duration::ZERO, false).unwrap();
         fixture.play(1);
         fixture.output.set_volume(Volume::new(0.5));
-        assert_eq!(fixture.play(3), [501, 502, 502]);
+        // Half of the way is an eighth of the samples.
+        assert_eq!(fixture.play(3), [125, 125, 126]);
         fixture.output.start(&wav(44100, 2000, 1000), Duration::ZERO, false).unwrap();
-        assert_eq!(fixture.play(1), [1000]);
+        assert_eq!(fixture.play(1), [250]);
         fixture.output.set_volume(Volume::new(0.0));
         assert_eq!(fixture.play(1), [0]);
         fixture.output.set_volume(Volume::FULL);
@@ -483,9 +484,11 @@ mod tests {
 
     #[test]
     fn volume_is_limited() {
-        for (multiplier, limited) in [(-1.0, 0.0), (0.25, 0.25), (2.0, 1.0), (f64::NAN, 0.0)] {
-            assert_eq!(Volume::new(multiplier).multiplier(), limited);
+        for (position, limited) in [(-1.0, 0.0), (0.3, 0.3), (2.0, 1.0), (f64::NAN, 0.0)] {
+            assert_eq!(Volume::new(position).position(), limited);
         }
+        assert_eq!(Volume::FULL.multiplier(), 1.0);
+        assert_eq!(Volume::new(0.0).multiplier(), 0.0);
         assert_eq!(Volume::from_percent(100), Some(Volume::FULL));
         assert_eq!(Volume::from_percent(101), None);
     }

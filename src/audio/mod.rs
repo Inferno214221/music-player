@@ -28,25 +28,31 @@ impl Audio {
     }
 }
 
-/// How much samples are multiplied by, from 0 to 1.
+/// A position on a volume control, from 0 to 1.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
-pub struct Volume(f32);
+pub struct Volume(f64);
 
 impl Volume {
     /// Leaves samples unchanged.
     pub const FULL: Volume = Volume(1.0);
 
-    /// Limits a multiplier to the valid range, with NaN as silence.
-    pub fn new(multiplier: f64) -> Self {
-        Volume(if multiplier.is_nan() { 0.0 } else { multiplier.clamp(0.0, 1.0) as f32 })
+    /// Limits a position to the valid range, with NaN as silence.
+    pub fn new(position: f64) -> Self {
+        Volume(if position.is_nan() { 0.0 } else { position.clamp(0.0, 1.0) })
     }
 
     pub fn from_percent(percent: u8) -> Option<Self> {
         (percent <= 100).then(|| Self::new(f64::from(percent) / 100.0))
     }
 
-    pub fn multiplier(self) -> f32 {
+    pub fn position(self) -> f64 {
         self.0
+    }
+
+    /// What samples are multiplied by. This is cubic, because loudness is perceived roughly
+    /// logarithmically, so a linear control changes little until it is nearly silent.
+    pub fn multiplier(self) -> f32 {
+        self.0.powi(3) as f32
     }
 }
 
