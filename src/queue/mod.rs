@@ -75,8 +75,13 @@ impl Queue {
     pub fn advance(&mut self) {
         match self.current_slot().and_then(|slot| self.slot_after(slot)) {
             Some(slot) => self.select(slot),
-            None => self.current = self.entries.len(),
+            None => self.select_end(),
         }
+    }
+
+    /// Moves past the last track.
+    pub fn select_end(&mut self) {
+        self.current = self.entries.len();
     }
 
     /// Moves to the previous track, or stays at the first.

@@ -21,6 +21,11 @@ impl Audio {
         let extension = path.extension().and_then(|ext| ext.to_str()).unwrap_or_default();
         Ok(Audio { bytes: fs::read(&path)?.into(), extension: extension.to_owned() })
     }
+
+    #[cfg(test)]
+    pub(crate) fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
 }
 
 /// Identifies a piece of audio that was given to an output.

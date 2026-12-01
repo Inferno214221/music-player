@@ -1,0 +1,614 @@
+use std::{cell::RefCell, collections::VecDeque, fs, rc::Rc, sync::{Arc, Mutex}, time::Duration};
+
+use super::{Command, Config, Notice, core::Core};
+use crate::{audio::{Audio, AudioEvent, Output, OutputError, SourceId}, fixture::Fixture, history::History, library::Library, queue::{Enqueue, Entry, EntryId}, state::State};
+
+/// Audio in the fake output, named by its file's title tag.
+#[derive(Debug, Clone)]
+struct FakeSource {
+    id: SourceId,
+    name: String,
+}
+
+#[derive(Default)]
+struct FakeState {
+    next_id: u64,
+    playing: Option<FakeSource>,
+    next: Option<FakeSource>,
+    paused: bool,
+    position: Duration,
+    /// Sent to the core when the test says so.
+    events: VecDeque<AudioEvent>,
+}
+
+/// An output in which time only passes when a test says so.
+#[derive(Clone, Default)]
+struct FakeOutput(Rc<RefCell<FakeState>>);
+
+impl FakeOutput {
+    fn source(&self, audio: &Audio) -> Result<FakeSource, OutputError> {
+        let text = String::from_utf8_lossy(audio.bytes());
+        let (_, rest) = text.split_once("TITLE=")
+            .ok_or_else(|| OutputError::Decode("not audio".to_owned()))?;
+        let mut state = self.0.borrow_mut();
+        state.next_id += 1;
+        Ok(FakeSource { id: SourceId(state.next_id), name: rest[..2].to_owned() })
+    }
+
+    fn finish(&self) {
+        let mut state = self.0.borrow_mut();
+        let ended = state.playing.take().unwrap();
+        state.events.push_back(AudioEvent::Ended(ended.id));
+        state.position = Duration::ZERO;
+        if let Some(next) = state.next.take() {
+            state.events.push_back(AudioEvent::Started(next.id));
+            state.playing = Some(next);
+        }
+    }
+
+    fn playing(&self) -> Option<String> {
+        self.0.borrow().playing.as_ref().map(|source| source.name.clone())
+    }
+
+    fn next(&self) -> Option<String> {
+        self.0.borrow().next.as_ref().map(|source| source.name.clone())
+    }
+}
+
+impl Output for FakeOutput {
+    fn start(
+        &mut self,
+        audio: &Audio,
+        position: Duration,
+        paused: bool,
+    ) -> Result<SourceId, OutputError> {
+        let source = self.source(audio)?;
+        let mut state = self.0.borrow_mut();
+        let id = source.id;
+        (state.position, state.paused, state.next) = (position, paused, None);
+        state.playing = Some(source);
+        state.events.push_back(AudioEvent::Started(id));
+        Ok(id)
+    }
+
+    fn set_next(&mut self, audio: &Audio) -> Result<SourceId, OutputError> {
+        let source = self.source(audio)?;
+        let mut state = self.0.borrow_mut();
+        assert!(state.next.is_none(), "there was already a next");
+        let id = source.id;
+        if state.playing.is_some() {
+            state.next = Some(source);
+        } else {
+            // The queue was silent, so it starts straight away.
+            state.playing = Some(source);
+            state.events.push_back(AudioEvent::Started(id));
+        }
+        Ok(id)
+    }
+
+    fn take_next(&mut self) -> bool {
+        self.0.borrow_mut().next.take().is_some()
+    }
+
+    fn set_paused(&mut self, paused: bool) {
+        self.0.borrow_mut().paused = paused;
+    }
+
+    fn stop(&mut self) {
+        let mut state = self.0.borrow_mut();
+        (state.playing, state.next) = (None, None);
+    }
+
+    fn position(&self) -> Duration {
+        self.0.borrow().position
+    }
+}
+
+/// A core over artist A, with albums X (X1, X2 and X3) and Y (Y1 and Y2). Each track is 2 seconds.
+struct Player {
+    files: Fixture,
+    library: Library,
+    output: FakeOutput,
+    core: Core<FakeOutput>,
+    notices: Arc<Mutex<Vec<Notice>>>,
+}
+
+impl Player {
+    fn new() -> Self {
+        let files = Fixture::new();
+        for (album, name) in [("X", "X1"), ("X", "X2"), ("X", "X3"), ("Y", "Y1"), ("Y", "Y2")] {
+            files.track(&format!("A/{album}/{name}.flac"), &[
+                ("TITLE", name), ("TRACKNUMBER", &name[1..]),
+            ]);
+        }
+        Self::open(files, Duration::from_secs(1))
+    }
+
+    fn open(files: Fixture, history_threshold: Duration) -> Self {
+        let (mut library, _) = files.scan();
+        let mut state = State::open(library.data_dir()).unwrap();
+        let saved = state.load(&mut library).unwrap();
+        let history = History::open(library.data_dir()).unwrap();
+        let output = FakeOutput::default();
+        let notices = Arc::new(Mutex::new(Vec::new()));
+        let sent = Arc::clone(&notices);
+        let core = Core::new(
+            library.root().to_owned(),
+            Config { history_threshold, ..Config::default() },
+            output.clone(), history, state, saved,
+            move |notice| sent.lock().unwrap().push(notice),
+        );
+        Player { files, library, output, core, notices }
+    }
+
+    /// Closes the app, then opens it again.
+    fn restart(mut self) -> Self {
+        self.core.save_progress();
+        let Player { files, library, core, .. } = self;
+        drop((library, core));
+        Self::open(files, Duration::from_secs(1))
+    }
+
+    /// With the albums X and Y queued, and playing.
+    fn playing() -> Self {
+        let mut player = Player::new();
+        player.enqueue("X", None);
+        player.enqueue("Y", None);
+        player.send(Command::Play);
+        player
+    }
+
+    fn entry(&mut self, album: &str) -> Entry {
+        let item = Enqueue::Album(format!("A/{album}").as_str().into());
+        Entry::resolve(item, &mut self.library).unwrap().unwrap()
+    }
+
+    fn enqueue(&mut self, album: &str, index: Option<usize>) {
+        let entry = self.entry(album);
+        self.send(Command::Enqueue(entry, index));
+    }
+
+    fn send(&mut self, command: Command) {
+        self.core.command(command);
+    }
+
+    /// Delivers the output's events to the core.
+    fn deliver(&mut self) {
+        loop {
+            let event = self.output.0.borrow_mut().events.pop_front();
+            match event {
+                Some(event) => self.core.audio(event),
+                None => return,
+            }
+        }
+    }
+
+    /// The current track ends.
+    fn finish(&mut self) {
+        self.output.finish();
+        self.deliver();
+    }
+
+    fn play_to(&mut self, millis: u64) {
+        self.output.0.borrow_mut().position = Duration::from_millis(millis);
+        self.core.tick();
+    }
+
+    fn id(&self, index: usize) -> EntryId {
+        self.core.state().queue.entries()[index].id()
+    }
+
+    fn current(&self) -> Option<String> {
+        self.core.state().current_track().map(|track| track.title().to_string())
+    }
+
+    /// Checks the current track, that it is the one playing, and the one set to follow it.
+    #[track_caller]
+    fn assert_playing(&self, current: &str, next: Option<&str>) {
+        assert_eq!(self.current().as_deref(), Some(current));
+        assert_eq!(self.output.playing().as_deref(), Some(current));
+        assert_eq!(self.output.next().as_deref(), next);
+        assert!(!self.core.state().paused);
+    }
+
+    /// Checks that nothing is playing at the end of the queue.
+    #[track_caller]
+    fn assert_ended(&self) {
+        assert_eq!((self.current(), self.output.playing()), (None, None));
+        assert!(self.core.state().paused);
+    }
+
+    fn history(&mut self) -> Vec<String> {
+        let mut history = History::open(self.library.data_dir()).unwrap();
+        let page = history.recent(100, &mut self.library).unwrap();
+        page.played.iter().rev().map(|played| played.track.title().to_string()).collect()
+    }
+
+    fn delete(&self, path: &str) {
+        fs::remove_file(self.files.music.path().join(path)).unwrap();
+    }
+
+    fn skipped(&self) -> Vec<String> {
+        std::mem::take(&mut *self.notices.lock().unwrap())
+            .into_iter()
+            .map(|notice| match notice {
+                Notice::Skipped { track, .. } => track.to_string(),
+                other => panic!("{other}"),
+            })
+            .collect()
+    }
+}
+
+#[test]
+fn queueing_does_not_play() {
+    let mut player = Player::new();
+    player.send(Command::Play);
+    player.assert_ended();
+    player.enqueue("X", None);
+    assert_eq!(player.current().as_deref(), Some("X1"));
+    assert_eq!(player.output.playing(), None);
+    player.send(Command::Play);
+    player.assert_playing("X1", Some("X2"));
+}
+
+#[test]
+fn plays_through_entries_to_the_end() {
+    let mut player = Player::playing();
+    for (current, next) in [
+        ("X1", Some("X2")), ("X2", Some("X3")), ("X3", Some("Y1")), ("Y1", Some("Y2")), ("Y2", None),
+    ] {
+        player.assert_playing(current, next);
+        player.finish();
+    }
+    player.assert_ended();
+    assert_eq!(player.core.state().queue.entries().len(), 2);
+    player.send(Command::Previous);
+    assert_eq!(player.current().as_deref(), Some("Y2"));
+    assert_eq!(player.output.playing(), None);
+}
+
+#[test]
+fn added_after_the_end_becomes_current_without_playing() {
+    let mut player = Player::playing();
+    for _ in 0..5 {
+        player.finish();
+    }
+    player.enqueue("X", None);
+    assert_eq!(player.current().as_deref(), Some("X1"));
+    assert!(player.core.state().paused);
+    assert_eq!(player.output.playing(), None);
+}
+
+#[test]
+fn next_and_previous() {
+    let mut player = Player::playing();
+    player.send(Command::Previous);
+    player.assert_playing("X1", Some("X2"));
+    player.send(Command::Next);
+    player.send(Command::Next);
+    player.send(Command::Next);
+    player.assert_playing("Y1", Some("Y2"));
+    player.send(Command::Previous);
+    player.assert_playing("X3", Some("Y1"));
+}
+
+#[test]
+fn changing_track_while_paused_stays_paused() {
+    let mut player = Player::playing();
+    player.send(Command::Pause);
+    player.send(Command::Next);
+    assert_eq!(player.current().as_deref(), Some("X2"));
+    assert_eq!(player.output.playing(), None);
+    player.send(Command::PlayPause);
+    player.assert_playing("X2", Some("X3"));
+}
+
+#[test]
+fn pausing_keeps_what_is_next() {
+    let mut player = Player::playing();
+    player.send(Command::Pause);
+    assert!(player.output.0.borrow().paused);
+    assert_eq!(player.output.next().as_deref(), Some("X2"));
+    player.send(Command::Play);
+    player.assert_playing("X1", Some("X2"));
+}
+
+#[test]
+fn seeks_within_the_track() {
+    let mut player = Player::playing();
+    player.send(Command::Seek(Duration::from_millis(500)));
+    player.assert_playing("X1", Some("X2"));
+    assert_eq!(player.core.position(), Duration::from_millis(500));
+    player.send(Command::Seek(Duration::from_secs(60)));
+    assert_eq!(player.core.position(), Duration::from_secs(2));
+    player.deliver();
+    player.finish();
+    player.assert_playing("X2", Some("X3"));
+    assert_eq!(player.core.position(), Duration::ZERO);
+}
+
+#[test]
+fn stop_pauses_at_the_start() {
+    let mut player = Player::playing();
+    player.play_to(700);
+    player.send(Command::Stop);
+    assert!(player.core.state().paused && player.output.0.borrow().paused);
+    assert_eq!(player.core.position(), Duration::ZERO);
+}
+
+#[test]
+fn selects_tracks() {
+    let mut player = Player::playing();
+    player.send(Command::Select(player.id(1), 1));
+    player.assert_playing("Y2", None);
+    player.send(Command::Select(player.id(0), 5));
+    player.assert_playing("Y2", None);
+}
+
+#[test]
+fn edits_change_what_is_next_but_not_what_is_playing() {
+    let mut player = Player::playing();
+    player.finish();
+    player.finish();
+    player.assert_playing("X3", Some("Y1"));
+    player.send(Command::Remove(player.id(1)));
+    player.assert_playing("X3", None);
+    player.enqueue("X", None);
+    player.assert_playing("X3", Some("X1"));
+    player.enqueue("Y", Some(1));
+    player.assert_playing("X3", Some("Y1"));
+    player.send(Command::Move(player.id(0), 2));
+    player.assert_playing("X3", None);
+    player.send(Command::Move(player.id(2), 0));
+    player.send(Command::Decompose(player.id(0)));
+    player.assert_playing("X3", Some("Y1"));
+    player.send(Command::Move(player.id(2), 0));
+    player.assert_playing("X3", Some("X1"));
+}
+
+#[test]
+fn removing_the_current_entry_moves_on() {
+    let mut player = Player::playing();
+    player.finish();
+    player.send(Command::Remove(player.id(0)));
+    player.assert_playing("Y1", Some("Y2"));
+    player.send(Command::Remove(player.id(0)));
+    player.assert_ended();
+}
+
+#[test]
+fn clearing_stops() {
+    let mut player = Player::playing();
+    player.send(Command::Clear);
+    player.assert_ended();
+    player.enqueue("Y", None);
+    player.send(Command::Play);
+    player.assert_playing("Y1", Some("Y2"));
+}
+
+#[test]
+fn commands_after_a_boundary_but_before_its_event() {
+    let mut player = Player::playing();
+    player.output.finish();
+    // The output is already playing X2, but the core hasn't been told.
+    player.enqueue("Y", None);
+    player.assert_playing("X2", Some("X3"));
+    player.deliver();
+    player.assert_playing("X2", Some("X3"));
+    assert_eq!(player.history(), ["X1"]);
+
+    player.output.finish();
+    player.send(Command::Next);
+    player.assert_playing("Y1", Some("Y2"));
+    player.deliver();
+    player.assert_playing("Y1", Some("Y2"));
+}
+
+#[test]
+fn adding_after_the_last_track_ends_but_before_its_event() {
+    let mut player = Player::new();
+    player.enqueue("Y", None);
+    player.send(Command::Play);
+    player.finish();
+    player.assert_playing("Y2", None);
+    player.output.finish();
+    player.enqueue("X", None);
+    player.deliver();
+    player.assert_playing("X1", Some("X2"));
+    assert_eq!(player.history(), ["Y1", "Y2"]);
+}
+
+#[test]
+fn unplayable_tracks_are_skipped_when_reached() {
+    let mut player = Player::new();
+    player.enqueue("X", None);
+    player.enqueue("Y", None);
+    player.delete("A/X/X2.flac");
+    player.files.write("A/X/X3.flac", "not audio");
+    player.send(Command::Play);
+    player.assert_playing("X1", Some("Y1"));
+    assert!(player.skipped().is_empty());
+    player.finish();
+    player.assert_playing("Y1", Some("Y2"));
+    assert_eq!(player.skipped(), ["A/X/X2.flac", "A/X/X3.flac"]);
+    assert_eq!(player.history(), ["X1"]);
+
+    player.send(Command::Previous);
+    player.assert_playing("X1", Some("Y1"));
+    assert_eq!(player.skipped(), ["A/X/X3.flac", "A/X/X2.flac"]);
+    player.send(Command::Next);
+    player.assert_playing("Y1", Some("Y2"));
+}
+
+#[test]
+fn going_back_past_an_unplayable_first_track_goes_forward() {
+    let mut player = Player::playing();
+    player.finish();
+    player.delete("A/X/X1.flac");
+    player.send(Command::Previous);
+    player.assert_playing("X2", Some("X3"));
+}
+
+#[test]
+fn a_queue_of_unplayable_tracks_ends() {
+    let mut player = Player::new();
+    player.enqueue("Y", None);
+    player.delete("A/Y/Y1.flac");
+    player.delete("A/Y/Y2.flac");
+    player.send(Command::Play);
+    player.assert_ended();
+    assert_eq!(player.skipped().len(), 2);
+}
+
+#[test]
+fn trailing_unplayable_tracks_are_skipped_at_the_end() {
+    let mut player = Player::new();
+    player.enqueue("Y", None);
+    player.delete("A/Y/Y2.flac");
+    player.send(Command::Play);
+    player.finish();
+    player.assert_ended();
+    assert_eq!(player.skipped(), ["A/Y/Y2.flac"]);
+}
+
+#[test]
+fn files_do_not_change_once_read() {
+    let mut player = Player::playing();
+    player.delete("A/X/X1.flac");
+    player.delete("A/X/X2.flac");
+    player.send(Command::Seek(Duration::from_millis(100)));
+    player.enqueue("Y", None);
+    player.assert_playing("X1", Some("X2"));
+    player.finish();
+    player.assert_playing("X2", Some("X3"));
+    assert!(player.skipped().is_empty());
+}
+
+#[test]
+fn records_once_past_the_threshold() {
+    let mut player = Player::playing();
+    player.play_to(999);
+    assert!(player.history().is_empty());
+    player.play_to(1000);
+    assert_eq!(player.history(), ["X1"]);
+    player.send(Command::Seek(Duration::ZERO));
+    player.play_to(1500);
+    player.finish();
+    assert_eq!(player.history(), ["X1"]);
+}
+
+#[test]
+fn seeking_past_the_threshold_records() {
+    let mut player = Player::playing();
+    player.send(Command::Seek(Duration::from_millis(1500)));
+    assert_eq!(player.history(), ["X1"]);
+}
+
+#[test]
+fn skipping_before_the_threshold_does_not_record() {
+    let mut player = Player::playing();
+    player.play_to(900);
+    player.send(Command::Next);
+    player.play_to(900);
+    player.send(Command::Remove(player.id(0)));
+    assert!(player.history().is_empty());
+}
+
+#[test]
+fn finishing_a_short_track_records() {
+    let mut player = Player::playing();
+    player.core.save_progress();
+    let Player { files, .. } = player;
+    let mut player = Player::open(files, Duration::from_secs(30));
+    player.send(Command::Play);
+    player.play_to(1999);
+    assert!(player.history().is_empty());
+    player.finish();
+    assert_eq!(player.history(), ["X1"]);
+}
+
+#[test]
+fn each_playthrough_records() {
+    let mut player = Player::playing();
+    player.play_to(1500);
+    player.send(Command::Next);
+    player.play_to(1500);
+    player.send(Command::Previous);
+    player.play_to(1500);
+    assert_eq!(player.history(), ["X1", "X2", "X1"]);
+}
+
+#[test]
+fn restarting_restores_the_queue_and_position() {
+    let mut player = Player::playing();
+    player.finish();
+    player.send(Command::Decompose(player.id(1)));
+    player.play_to(1500);
+
+    let mut player = player.restart();
+    assert_eq!(player.current().as_deref(), Some("X2"));
+    assert_eq!(player.core.position(), Duration::from_millis(1500));
+    assert!(player.core.state().paused);
+    assert_eq!(player.core.state().queue.entries().len(), 3);
+    player.send(Command::Play);
+    player.assert_playing("X2", Some("X3"));
+    assert_eq!(player.core.position(), Duration::from_millis(1500));
+    // It was already recorded before restarting.
+    player.play_to(1900);
+    player.finish();
+    assert_eq!(player.history(), ["X1", "X2"]);
+}
+
+#[test]
+fn seeking_before_playing_a_restored_track() {
+    let mut player = Player::playing();
+    player.play_to(500);
+    let mut player = player.restart();
+    player.send(Command::Seek(Duration::from_millis(200)));
+    assert_eq!(player.core.position(), Duration::from_millis(200));
+    player.send(Command::Play);
+    assert_eq!(player.core.position(), Duration::from_millis(200));
+}
+
+#[test]
+fn restoring_drops_missing_tracks() {
+    let player = Player::playing();
+    player.delete("A/X/X1.flac");
+    let player = player.restart();
+    assert_eq!(player.current().as_deref(), Some("X2"));
+    assert_eq!(
+        *player.notices.lock().unwrap(),
+        [Notice::Missing { track: "A/X/X1.flac".into() }],
+    );
+    let player = player.restart();
+    assert_eq!(player.current().as_deref(), Some("X2"));
+    assert!(player.notices.lock().unwrap().is_empty());
+}
+
+#[test]
+fn runs_on_its_own_thread() {
+    use super::Player as Threaded;
+
+    let files = Fixture::new();
+    files.track("A/X/X1.flac", &[("TITLE", "X1")]);
+    let (mut library, _) = files.scan();
+    let mut state = State::open(library.data_dir()).unwrap();
+    let saved = state.load(&mut library).unwrap();
+    let history = History::open(library.data_dir()).unwrap();
+    let player = Threaded::spawn(
+        library.root().to_owned(), Config::default(), history, state, saved,
+        |_| Ok(FakeOutput::default()),
+    ).unwrap();
+
+    let item = Enqueue::Album("A/X".into()).shuffled();
+    let entry = Entry::resolve(item, &mut library).unwrap().unwrap();
+    player.commands().send(Command::Enqueue(entry, None)).unwrap();
+    player.commands().send(Command::Play).unwrap();
+    let commands = player.commands().clone();
+    let state = player.state();
+    // Dropping waits for the core, which handles every command first.
+    drop(player);
+    assert!(!state.borrow().paused);
+    assert_eq!(state.borrow().current_track().unwrap().title().as_str(), "X1");
+    assert!(commands.send(Command::Pause).is_err());
+}

@@ -1,0 +1,224 @@
+mod core;
+
+#[cfg(test)]
+mod tests;
+
+use std::{path::PathBuf, sync::{Arc, mpsc::{self, RecvTimeoutError}}, thread::{self, JoinHandle}, time::{Duration, Instant}};
+
+use derive_more::{Display, Error};
+use tokio::sync::{mpsc as async_mpsc, watch};
+
+use crate::{audio::{AudioEvent, AudioEvents, Output, OutputError}, history::History, model::{Track, TrackPath}, queue::{Entry, EntryId, Queue}, state::{Saved, State}};
+
+use self::core::Core;
+
+#[derive(Debug, Clone)]
+pub struct Config {
+    /// How far a track must play to be added to the history.
+    pub history_threshold: Duration,
+    /// How often the playback position is saved while playing.
+    pub save_interval: Duration,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            history_threshold: Duration::from_secs(30),
+            save_interval: Duration::from_secs(5),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub enum Command {
+    Play,
+    Pause,
+    PlayPause,
+    /// Pauses at the start of the current track.
+    Stop,
+    Next,
+    Previous,
+    /// Moves to a position in the current track.
+    Seek(Duration),
+    /// Moves to a track in the queue, by its index within an entry.
+    Select(EntryId, usize),
+    /// Adds an entry before the one at an index, or to the end.
+    Enqueue(Entry, Option<usize>),
+    Remove(EntryId),
+    /// Moves an entry to an index.
+    Move(EntryId, usize),
+    Decompose(EntryId),
+    Clear,
+}
+
+/// Something that the user is told about.
+#[derive(Debug, Display, PartialEq, Eq)]
+pub enum Notice {
+    #[display("skipped {track}: {error}")]
+    Skipped { track: TrackPath, error: String },
+    #[display("removed {track} from the queue, because it isn't in the library")]
+    Missing { track: TrackPath },
+    #[display("can't seek: {error}")]
+    Seek { error: String },
+    #[display("can't add to the history: {error}")]
+    History { error: String },
+    #[display("can't save the queue: {error}")]
+    State { error: String },
+    #[display("audio device: {error}")]
+    Device { error: String },
+}
+
+/// What the player is doing, apart from its position.
+#[derive(Debug, Clone, Default)]
+pub struct PlayerState {
+    pub queue: Arc<Queue>,
+    pub paused: bool,
+    /// Increases whenever the position changes by other than playing the current track.
+    pub seeks: u64,
+}
+
+impl PlayerState {
+    pub fn current_track(&self) -> Option<&Arc<Track>> {
+        self.queue.current_track()
+    }
+}
+
+enum Message {
+    Command(Command),
+    Audio(AudioEvent),
+    Shutdown,
+}
+
+#[derive(Debug, Display, Error)]
+#[display("the player core has stopped")]
+pub struct PlayerStopped;
+
+/// Sends commands to the player core. Cheap to clone.
+#[derive(Clone)]
+pub struct Commands(mpsc::Sender<Message>);
+
+impl Commands {
+    pub fn send(&self, command: Command) -> Result<(), PlayerStopped> {
+        self.0.send(Message::Command(command)).map_err(|_| PlayerStopped)
+    }
+}
+
+/// The player core, which runs on its own thread until this is dropped.
+pub struct Player {
+    commands: Commands,
+    state: watch::Receiver<PlayerState>,
+    position: watch::Receiver<Duration>,
+    notices: async_mpsc::UnboundedReceiver<Notice>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Player {
+    /// How often the position is updated.
+    const TICK: Duration = Duration::from_millis(100);
+
+    /// Starts the core, paused, with what was saved. The output is opened on the core's thread.
+    pub fn spawn<O: Output>(
+        root: PathBuf,
+        config: Config,
+        history: History,
+        state: State,
+        saved: Saved,
+        open: impl FnOnce(AudioEvents) -> Result<O, OutputError> + Send + 'static,
+    ) -> Result<Self, OutputError> {
+        let (messages, received) = mpsc::channel();
+        let (opened, result) = mpsc::channel();
+        let (state_sender, state_receiver) = watch::channel(PlayerState::default());
+        let (position_sender, position_receiver) = watch::channel(Duration::ZERO);
+        let (notice_sender, notices) = async_mpsc::unbounded_channel();
+
+        let audio = messages.clone();
+        let events: AudioEvents = Arc::new(move |event| {
+            // Only fails while shutting down.
+            let _ = audio.send(Message::Audio(event));
+        });
+        let thread = thread::spawn(move || {
+            let output = match open(events) {
+                Ok(output) => output,
+                Err(error) => {
+                    let _ = opened.send(Err(error));
+                    return;
+                },
+            };
+            let mut core = Core::new(
+                root, config, output, history, state, saved,
+                // Notices are lost once the player is dropped.
+                move |notice| { let _ = notice_sender.send(notice); },
+            );
+            state_sender.send_replace(core.state());
+            position_sender.send_replace(core.position());
+            let _ = opened.send(Ok(()));
+            Self::run(&mut core, &received, &state_sender, &position_sender);
+        });
+
+        let player = Player {
+            commands: Commands(messages),
+            state: state_receiver,
+            position: position_receiver,
+            notices,
+            thread: Some(thread),
+        };
+        result.recv().unwrap_or_else(|_| {
+            Err(OutputError::Device("the player core stopped while opening it".to_owned()))
+        })?;
+        Ok(player)
+    }
+
+    fn run<O: Output>(
+        core: &mut Core<O>,
+        received: &mpsc::Receiver<Message>,
+        state: &watch::Sender<PlayerState>,
+        position: &watch::Sender<Duration>,
+    ) {
+        let mut next_tick = Instant::now() + Self::TICK;
+        loop {
+            let remaining = next_tick.saturating_duration_since(Instant::now());
+            match received.recv_timeout(remaining) {
+                Ok(Message::Command(command)) => core.command(command),
+                Ok(Message::Audio(event)) => core.audio(event),
+                Ok(Message::Shutdown) | Err(RecvTimeoutError::Disconnected) => break,
+                Err(RecvTimeoutError::Timeout) => {
+                    core.tick();
+                    next_tick = Instant::now() + Self::TICK;
+                },
+            }
+            if core.take_changed() {
+                state.send_replace(core.state());
+            }
+            position.send_if_modified(|current| {
+                let new = core.position();
+                std::mem::replace(current, new) != new
+            });
+        }
+        core.save_progress();
+    }
+
+    pub fn commands(&self) -> &Commands {
+        &self.commands
+    }
+
+    pub fn state(&self) -> watch::Receiver<PlayerState> {
+        self.state.clone()
+    }
+
+    pub fn position(&self) -> watch::Receiver<Duration> {
+        self.position.clone()
+    }
+
+    pub async fn next_notice(&mut self) -> Option<Notice> {
+        self.notices.recv().await
+    }
+}
+
+impl Drop for Player {
+    fn drop(&mut self) {
+        let _ = self.commands.0.send(Message::Shutdown);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}

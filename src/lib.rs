@@ -4,6 +4,7 @@ mod fixture;
 pub mod history;
 pub mod library;
 pub mod model;
+pub mod player;
 pub mod queue;
 pub mod state;
 pub mod storage;
