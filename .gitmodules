@@ -1,3 +1,0 @@
-[submodule "metaflac"]
-	path = metaflac
-	url = git@github.com:jameshurst/rust-metaflac.git

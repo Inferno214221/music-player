@@ -1,0 +1,20 @@
+--- a/src/library/schema.rs
++++ b/src/library/schema.rs
+@@ -40,7 +40,7 @@
+         artist_text -> Text,
+         disc_number -> Nullable<Integer>,
+         track_number -> Nullable<Integer>,
+-        duration_ms -> Integer,
++        duration_ms -> BigInt,
+     }
+ }
+ 
+@@ -63,7 +63,7 @@
+         tracklist_path -> Text,
+         album_dir -> Text,
+         name -> Text,
+-        is_default -> Integer,
++        is_default -> Bool,
+     }
+ }
+ 

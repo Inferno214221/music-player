@@ -6,6 +6,9 @@ edition = "2024"
 [dependencies]
 arcstr = { version = "1.2.0", features = ["std"] }
 ct-regex = { git = "https://github.com/Inferno214221/compile-time-regex.git", version = "0.1.0" }
-derive_more = { version = "2.1.1", features = ["deref", "from", "into"] }
-diesel = { version = "2.3.12", features = ["returning_clauses_for_sqlite_3_35", "sqlite"] }
-metaflac = { version = "0.2.8", path = "metaflac" }
+derive_more = { version = "2.1.1", features = ["deref", "deref_mut", "display", "error", "from", "into"] }
+diesel = { version = "2.4.0", features = ["sqlite"] }
+lofty = "0.25.5"
+
+[dev-dependencies]
+tempfile = "3.27.0"

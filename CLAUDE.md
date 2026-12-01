@@ -10,6 +10,7 @@ A personal, offline music player in Rust. See `PLAN.md` for the design and miles
 - Python is not installed and not wanted. Don't try to use it. Perl and standard shell tools are available.
 - Prefer the edit tools for reading changing files, even if slightly less efficient, because they are easier for the user to read. If editing would be really inefficient for a particular task, ask permission before using a find-and-replace script or similar.
 - Only propose a next step if it is an obvious continuation. Otherwise, it is fine to respond with only the answer to the query.
+- Never modify or delete files within `.git` manually, including lock files. Only use git commands. If git reports a problem with them, stop and ask.
 - Add co-author notes to contributions consistently. Every commit Claude contributes to ends with a `Co-Authored-By` trailer naming the model used, such as:
 
   ```

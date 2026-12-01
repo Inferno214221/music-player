@@ -1,0 +1,55 @@
+use diesel::prelude::*;
+
+use super::{AlbumDir, ArcStr, ArtistDir, Date, PathBuf};
+use crate::library::schema;
+
+#[derive(Debug, Clone, PartialEq, Eq, HasQuery, Insertable)]
+#[diesel(table_name = schema::album)]
+pub struct Album {
+    pub(crate) album_dir: AlbumDir,
+    pub(crate) artist_dir: ArtistDir,
+    pub(crate) title: ArcStr,
+    pub(crate) original_date: Option<Date>,
+    pub(crate) date: Option<Date>,
+    pub(crate) media: Option<ArcStr>,
+    pub(crate) cover: Option<PathBuf>,
+}
+
+impl Album {
+    pub fn dir(&self) -> &AlbumDir {
+        &self.album_dir
+    }
+
+    pub fn artist_dir(&self) -> &ArtistDir {
+        &self.artist_dir
+    }
+
+    pub fn title(&self) -> &ArcStr {
+        &self.title
+    }
+
+    /// The date of this release.
+    pub fn date(&self) -> Option<Date> {
+        self.date
+    }
+
+    /// The date of the original release, else of this one.
+    pub fn original_date(&self) -> Option<Date> {
+        self.original_date.or(self.date)
+    }
+
+    pub fn media(&self) -> Option<&ArcStr> {
+        self.media.as_ref()
+    }
+
+    pub fn cover(&self) -> Option<&PathBuf> {
+        self.cover.as_ref()
+    }
+}
+
+#[derive(Debug, Insertable)]
+#[diesel(table_name = schema::album_type)]
+pub(crate) struct AlbumType<'a> {
+    pub album_dir: &'a AlbumDir,
+    pub release_type: &'a ArcStr,
+}
