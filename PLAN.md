@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory.
-- Milestones 1 to 3 have been approved so far. Later ones haven't been approved.
+- Milestones 1 to 3 have been approved so far, and are done. Later ones haven't been approved.
 
 ## Library
 
@@ -119,7 +119,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - **`Enqueue`**: anything that yields `Play` items, including tracks, albums, artists, playlists, sets and queries.
 - **Modifiers** are `Enqueue` items wrapping another, such as `Shuffled(Artist("The Strokes"))`. They nest, and the order of nesting matters. Limits on track count and duration follow the same pattern.
 - `Shuffled` works on individual tracks. Its order is stored, so "previous" and a restart keep it.
-- In code, `Enqueue` and `Modifier` are enums, and a playable item is an `Arc<Track>`.
+- In code, `Enqueue` and `Modifier` are enums. `Play` is a track with the details of its album and album artist, which are shared between tracks.
 - An album without a default tracklist yields all of its tracks. Items without tracks aren't queued.
 
 ### Queue
@@ -153,7 +153,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - Output is fixed at 44.1 kHz, the CD rate, to begin with. Tracks at other rates are resampled before they are queued.
 - A decoder is wrapped to report a single span. Otherwise, rodio starts its resampler again for each packet, which stretches the audio.
 - If the next track is withdrawn too late, because it has already started, the core moves on to it before editing the queue.
-- Volume can be changed. To begin with, it is set by a command line argument. Full volume leaves samples unchanged. The argument is a percentage, full by default, and MPRIS can read and change it.
+- Volume can be changed. To begin with, it is set by a command line argument. Full volume leaves samples unchanged. The argument is a percentage that samples are multiplied by, full by default, and MPRIS can read and change it. It isn't saved.
 
 ### History
 
@@ -185,8 +185,8 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - History is hidden by default.
 - Artist pages follow `./music/new.html`: full-width background fading to black, with the stylised name at the bottom left. No biographies.
 - Media keys are required, through MPRIS.
-- MPRIS publishes the title, artist, length, and track and disc numbers of the current track. It should also publish its album title, Album Artist and cover, which the core doesn't have yet, as it only has the details of tracks.
-- Until there is a GUI, the app is headless and controlled by media keys. Its arguments are `[--clear] [--shuffle] [path]...`, where a path is an artist, album, track or tracklist to add to the queue.
+- MPRIS publishes the title, artist, length, track and disc numbers, album title, Album Artist and cover of the current track. The cover is a `file://` URL.
+- Until there is a GUI, the app is headless and controlled by media keys. Its arguments are `[--volume <percent>] [--clear] [--shuffle] [path]...`, where a path is an artist, album, track or tracklist to add to the queue.
 
 ## Architecture
 
@@ -242,9 +242,7 @@ Not reused:
 
 1. **Spikes** (done 2026-12-01, on the `spikes` branch): gapless FLAC, local artwork in Dioxus, media keys, tags, Diesel read-only and attached databases. *Done when each crate is confirmed or replaced.* All were confirmed.
 2. **Library** (done 2026-12-01): scanner, schema, tracklists, ordering. *Done when every album and tracklist loads, with outliers reported.* All load, with no problems found in the collection. `history.sqlite` was left for milestone 3.
-3. **Player core** (done 2026-12-01, except as follows): queue with lazy audio loading, seek, previous, decompose, `Shuffled`, history, saved queue. *Done when it runs headless, with queue tests.* Media keys were brought forward from milestone 4. Added afterwards, and not done yet:
-   - Album title and cover in MPRIS.
-   - Volume control, as a command line argument.
+3. **Player core** (done 2026-12-01): queue with lazy audio loading, seek, previous, decompose, `Shuffled`, history, saved queue. *Done when it runs headless, with queue tests.* Media keys were brought forward from milestone 4, and volume control was added.
 4. **GUI, first daily version**: artist and album pages, two-list queue, history, transport controls, including volume, alternate tracklists, artist ordering and shuffle.
 5. **Playlists and sets**
 6. **SQL queries**
