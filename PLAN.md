@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory.
-- Milestones 1 and 2 have been approved so far, and are done. Later ones haven't been approved.
+- Milestones 1 to 3 have been approved so far. Later ones haven't been approved.
 
 ## Library
 
@@ -89,7 +89,7 @@ One directory per library, outside the music directory:
 
 ### SQL model
 
-The schema is in `schema/`, as `library.sql` and `history.sql`. Only `library.sql` is in use so far.
+The library's schema is `schema/library.sql`. Those of `history.sqlite` and `state.sqlite` are their migrations, in `migrations/`.
 
 - As simple as possible, because users query it directly. Most queries should need zero to two joins.
 - Three primary tables: `track`, `album` and `artist`. Each holds as much of its own information as possible.
@@ -107,8 +107,9 @@ The schema is in `schema/`, as `library.sql` and `history.sql`. Only `library.sq
 ### Database creation
 
 - `library.sqlite` has no migrations. It is created from `library.sql`, included at compile time, and recreated if its `PRAGMA user_version` differs. The version is a hash of `library.sql`, calculated at compile time, so any edit to it counts. A rescan deletes and reinserts every row in one transaction.
-- `history.sqlite` uses Diesel migrations, embedded at compile time and run at startup.
-- The `table!` definitions come from `diesel print-schema`, run on each database. `duration_ms` and `is_default` have their types overridden, as `BigInt` and `Bool`, by `schema/library.patch`. The commands are in `diesel.toml`. Joins between the two databases are declared by hand.
+- `history.sqlite` and `state.sqlite` use Diesel migrations, embedded at compile time and run at startup. A saved queue therefore survives changes to its schema.
+- The `table!` definitions come from the Diesel CLI, run on each database. Patch files override the types of some columns, such as `duration_ms` as `BigInt` and `is_default` as `Bool`. Each database has its own `diesel.toml`, which has its command, so that migrating one can't overwrite another's definitions. Joins between databases are declared by hand.
+- `state.sqlite` doesn't check its kinds of item or modifier, because SQLite would need the table rebuilt to add one.
 
 ## Playback model
 
@@ -118,6 +119,8 @@ The schema is in `schema/`, as `library.sql` and `history.sql`. Only `library.sq
 - **`Enqueue`**: anything that yields `Play` items, including tracks, albums, artists, playlists, sets and queries.
 - **Modifiers** are `Enqueue` items wrapping another, such as `Shuffled(Artist("The Strokes"))`. They nest, and the order of nesting matters. Limits on track count and duration follow the same pattern.
 - `Shuffled` works on individual tracks. Its order is stored, so "previous" and a restart keep it.
+- In code, `Enqueue` and `Modifier` are enums, and a playable item is an `Arc<Track>`.
+- An album without a default tracklist yields all of its tracks. Items without tracks aren't queued.
 
 ### Queue
 
@@ -130,8 +133,13 @@ The schema is in `schema/`, as `library.sql` and `history.sql`. Only `library.sq
 - Playlists, sets and queries are read or run when queued, then held. They don't update unless re-queued. Other `Enqueue` items are resolved the same way.
 - Shuffle order is fixed when queued.
 - Held values are saved, so a restart doesn't re-read them.
-- Queue and position are restored after a restart.
-- If a queued file is missing when the player tries to read it, the track is skipped and the user is notified.
+- Queue and position are restored after a restart, paused. Only paths are saved, so tracks that are no longer in the library are dropped and the user is notified. If the current track is one, the next becomes current.
+- If a queued file is missing or can't be decoded, the track is skipped and the user is notified. "Previous" keeps going back instead, then goes forward if nothing earlier can be played.
+- Removing the current entry moves on immediately, and clearing the queue stops playback.
+- Inserting, moving or decomposing entries doesn't change the current track.
+- After the last track, nothing is current. "Previous" returns to it, and an entry added to the end becomes current without playing by itself.
+- An entry that is reached again starts from its first track, or its last when going back.
+- "Stop" pauses at the start of the track. Changing track while paused stays paused.
 
 ### Audio
 
@@ -139,15 +147,20 @@ The schema is in `schema/`, as `library.sql` and `history.sql`. Only `library.sq
 - The next track is peeked early, and the cursor advances only at the track boundary. This allows gapless playback while the queue is edited.
 - Playback should be accurate, but not necessarily bit-perfect.
 - The next track can be replaced by clearing and appending to rodio's queue, which doesn't affect the current track. The queue signals when a track ends.
-- The first track must be appended before a rodio `Player` is added to the mixer. `Player::connect_new` adds it while empty, so the first samples are converted from the wrong format.
-- Output is fixed at 44.1 kHz, the CD rate, to begin with. A rodio output has one rate, and the mixer resamples tracks that don't match it.
+- rodio's `Player` isn't used, and this decision is confirmed. The next track has to be replaced without affecting the current one, but `Player::clear` removes both and waits, `skip_one` skips the current one, and the queue inside `Player` is private. Pausing, stopping, position and volume are implemented over rodio's queue instead.
+- `Player` also seeks the playing decoder on the audio thread. Instead, seeking replaces the current source with another decoder of the same file in memory, starting at the position. The decoder is created on the core's thread, so nothing slow runs on the audio thread.
+- Jumping to a track starts a new queue, which has its first track appended before it is added to the mixer. Otherwise, the first samples are converted from the wrong format.
+- Output is fixed at 44.1 kHz, the CD rate, to begin with. Tracks at other rates are resampled before they are queued.
+- A decoder is wrapped to report a single span. Otherwise, rodio starts its resampler again for each packet, which stretches the audio.
+- If the next track is withdrawn too late, because it has already started, the core moves on to it before editing the queue.
+- Volume can be changed. To begin with, it is set by a command line argument. Full volume leaves samples unchanged. The argument is a percentage, full by default, and MPRIS can read and change it.
 
 ### History
 
 - A permanent record of what actually played, separate from the queue and changed only at the back.
-- A track is recorded when its position reaches a configurable number of seconds. Seeking past the threshold counts.
+- A track is recorded when its position reaches a configurable number of seconds, 30 by default. Seeking past the threshold counts.
 - Finishing a track shorter than the threshold counts.
-- Each playthrough is recorded at most once. A playthrough lasts from a track becoming current until another track does, or its entry repeats it. Playing A, B, A records A twice, but seeking back and forth within A records it once.
+- Each playthrough is recorded at most once. A playthrough lasts from a track becoming current until another track does, or its entry repeats it. Playing A, B, A records A twice, but seeking back and forth within A records it once. A restart continues the same playthrough.
 - Entries for tracks not in the library are hidden but never removed, so they reappear if the file returns. They are hidden when converting from SQL, both when reading the history and when running a query, and the user is notified.
 - History can be browsed, queued from and queried with SQL.
 
@@ -171,19 +184,22 @@ The schema is in `schema/`, as `library.sql` and `history.sql`. Only `library.sq
 - The queue is two lists side by side: `Enqueue` items, and the `Play` items within the selected one.
 - History is hidden by default.
 - Artist pages follow `./music/new.html`: full-width background fading to black, with the stylised name at the bottom left. No biographies.
-- Media keys are required.
+- Media keys are required, through MPRIS.
+- MPRIS publishes the title, artist, length, and track and disc numbers of the current track. It should also publish its album title, Album Artist and cover, which the core doesn't have yet, as it only has the details of tracks.
+- Until there is a GUI, the app is headless and controlled by media keys. Its arguments are `[--clear] [--shuffle] [path]...`, where a path is an artist, album, track or tracklist to add to the queue.
 
 ## Architecture
 
 - **UI**: sends commands and displays state.
-- **Player core**: its own thread. Owns the queue and history, and drives audio.
-- **Audio**: its own thread behind a thin layer, so the crate can be replaced.
+- **Player core**: its own thread. Owns the queue and history, and drives audio. Items are resolved before they are sent to it, so it doesn't use the library.
+- **Audio**: its own thread behind a thin layer, the `Output` trait, so the crate can be replaced and the core can be tested without it.
 - **Library**: scanner, SQLite and ordering.
 
 ### Runtime
 
 - Dioxus desktop provides a multi-thread Tokio runtime, so the app does not create its own. If one is ever started first, it must be multi-thread.
-- `tokio` is a direct dependency for channels only, such as `watch` for player state. The player core uses them from its own thread, so it can run and be tested without the GUI.
+- Until then, the headless `main.rs` starts a multi-thread runtime, and needs some extra features of `tokio`.
+- Otherwise, `tokio` is a direct dependency for channels only, such as `watch` for player state. The player core uses them from its own thread, so it can run and be tested without the GUI.
 - Diesel and scanning are synchronous. They run on ordinary threads or with `spawn_blocking`, never directly in a UI task.
 - A Dioxus task awaits state changes from the player core and updates signals.
 - Media keys are async, through MPRIS on D-Bus.
@@ -212,9 +228,7 @@ Reused, with changes:
 - **`slice_as_one` and `into_boxed_error`**: `slice_as_one` only for tags with a single value.
 - **Sort name falling back to name**, and original date falling back to date.
 - **Artwork fallbacks**, as described under [Artwork](#artwork).
-- **Setup**: `diesel.toml`, and enabling foreign keys for each connection.
-
-Still to reuse: Diesel migrations, for `history.sqlite`.
+- **Setup**: `diesel.toml`, Diesel migrations, and enabling foreign keys for each connection.
 
 Not reused:
 
@@ -228,8 +242,10 @@ Not reused:
 
 1. **Spikes** (done 2026-12-01, on the `spikes` branch): gapless FLAC, local artwork in Dioxus, media keys, tags, Diesel read-only and attached databases. *Done when each crate is confirmed or replaced.* All were confirmed.
 2. **Library** (done 2026-12-01): scanner, schema, tracklists, ordering. *Done when every album and tracklist loads, with outliers reported.* All load, with no problems found in the collection. `history.sqlite` was left for milestone 3.
-3. **Player core**: queue with lazy audio loading, seek, previous, decompose, `Shuffled`, history, saved queue. *Done when it runs headless, with queue tests.*
-4. **GUI, first daily version**: artist and album pages, two-list queue, history, transport controls, media keys, alternate tracklists, artist ordering and shuffle.
+3. **Player core** (done 2026-12-01, except as follows): queue with lazy audio loading, seek, previous, decompose, `Shuffled`, history, saved queue. *Done when it runs headless, with queue tests.* Media keys were brought forward from milestone 4. Added afterwards, and not done yet:
+   - Album title and cover in MPRIS.
+   - Volume control, as a command line argument.
+4. **GUI, first daily version**: artist and album pages, two-list queue, history, transport controls, including volume, alternate tracklists, artist ordering and shuffle.
 5. **Playlists and sets**
 6. **SQL queries**
 7. **Further modifiers**: track and duration limits, and nesting in the GUI.
