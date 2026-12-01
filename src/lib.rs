@@ -1,3 +1,4 @@
+pub mod audio;
 #[cfg(test)]
 mod fixture;
 pub mod history;
