@@ -22,6 +22,7 @@ A personal, offline music player in Rust. See `PLAN.md` for the design and miles
 - Prefer associated methods and object-oriented design.
 - Prefer to do things at compile time wherever easily possible.
 - Avoid clones unless required. `Arc` and similar can be used if needed.
+- Do not write unsafe code without explicit instruction. The user is allowed to use unsafe code.
 
 ## Getting stuck
 

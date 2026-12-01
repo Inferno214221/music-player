@@ -1,6 +1,6 @@
 # Music Player: Plan
 
-A fully offline, personal music player in Rust for a local, CD-ripped collection. It favours control over ease of use. The existing code is a technology experiment, and the project may start again from scratch.
+A fully offline, personal music player in Rust for a local, CD-ripped collection. It favours control over ease of use. The existing code is a technology experiment. The project will start again from scratch, reusing what is listed under [Reuse from the prototype](#reuse-from-the-prototype).
 
 Items marked **(proposed)** are suggestions that have not been explicitly confirmed.
 
@@ -16,17 +16,18 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 - The layout is `Artist/Album/file`. Formats are FLAC and MP3.
 - The app has no knowledge of symlinks: paths are used as seen and never canonicalised.
 - MusicBrainz IDs are not used.
-- Rescans happen at startup and on request.
+- Rescans happen at startup and on request. Each is a full rebuild, with no incremental scanning.
 - Only one library is open at a time.
+- The user picks the library's directory at startup, through a simple "add library" interface. To begin with, it is hardcoded as `./music`.
 
 ### Identity and metadata
 
-- Tracks are identified by path relative to the library root.
-- Albums are identified by Album Artist and title. The app assumes an artist has only one album by a given name.
-- Artists are identified by Album Artist name.
+- Tracks, albums and artists are identified by path relative to the library root: `Artist/Album/file`, `Artist/Album` and `Artist`.
 - Directory names can differ from titles (`Oasis/(What_s the Story) Morning Glory_`), because special characters are replaced. Names come from tags, and directories locate artwork and tracklists.
 - Artist grouping uses Album Artist. The Artist field, which can have several values, is for display only.
-- Two directories with the same Album Artist and title, or several titles in one directory, are reported by the scanner.
+- Two directories with the same Album Artist and title are separate albums. They, and several titles in one directory, are reported by the scanner.
+- Track number 0 is valid, and is used for hidden tracks.
+- `DATE` may be missing. It is left empty rather than filled from `ORIGINALDATE`, which is the date of the original release.
 - Tags must allow multiple values (`RELEASETYPE`, `ARTISTS`) and dates of `YYYY`, `YYYY-MM`, `YYYY-MM-DD` or none.
 - FLAC tags are read as Vorbis comments, not through lofty's generic `Tag`, which merges `ORIGINALDATE` and `ORIGINALYEAR`.
 
@@ -47,7 +48,7 @@ This replaces the prototype's `Ord`, which sorts artists by name and a track's a
 ### Artwork
 
 - Album covers, plus artist mugs, backgrounds and stylised names, all from local files.
-- Missing artwork gets a placeholder for now.
+- Any image can be missing, wherever it is used, and gets a placeholder for now.
 - Images are served to the webview by a Dioxus asset handler. It runs on the UI thread, so files are read with `spawn_blocking`.
 - Paths leaving the library are refused by looking at the path alone, because canonicalising would break symlinked albums.
 
@@ -65,22 +66,35 @@ One directory per library, outside the music directory:
   queries/*.sql
 ```
 
+- To begin with, the data directory is `./data/`, ignored by git.
 - Playlists, sets, queries and history belong to a specific library.
 - Playlist and set entries are relative to the library root.
-- History refers to tracks by ID only. IDs must therefore survive `library.sqlite` being rebuilt.
-- A track's ID is its path relative to the library root, as text, rather than a row number.
+- History refers to tracks by path only. Identifiers must therefore survive `library.sqlite` being rebuilt.
+- Tracks, albums, artists and tracklists are identified by relative paths, as text, rather than row numbers. The columns are `track_path`, `album_dir`, `artist_dir` and `tracklist_path`.
+- Each kind of path has its own type in Rust, such as `TrackPath`, `AlbumDir` and `ArtistDir`.
 
 ### SQL model
+
+The schema is in `schema/`, as `library.sql` and `history.sql`.
 
 - As simple as possible, because users query it directly. Most queries should need zero to two joins.
 - Three primary tables: `track`, `album` and `artist`. Each holds as much of its own information as possible.
 - Linking tables exist only where required, such as for tracklists, and are optional to join.
-- `track` has `album_id` and `artist_id`, and `album` has `artist_id`.
-- Fields with genuinely separate values use a linking table, such as `RELEASETYPE` for albums and `ARTISTS` for tracks.
+- `track` has `album_dir` and `artist_dir`, and `album` has `artist_dir`.
+- Fields with genuinely separate values use a linking table, such as `RELEASETYPE` for albums, and `ARTISTS` and `PERFORMER` for tracks. Their order isn't kept.
 - The single-valued `ARTIST` tag stays on `track` as display text.
 - `artist` is the primary table. It contains only album artists, with all of their details.
 - `track_artist` is the per-track table, from `ARTISTS`. It links tracks to artist names, stored as text with no other details.
 - History is separate, in a single `history` table with one row per play. There is no view over it.
+- `track_performer` is the per-track table, from `PERFORMER`. When reading tags, each value is split on `;`, then the role, a final bracketed group which can contain others, is removed from each name. Names are trimmed, and repeats on the same track are merged. `Erwan Castex (Rone) (electronic instruments)` becomes `Erwan Castex (Rone)`.
+- Tables are `STRICT`, and dates are text. Otherwise SQLite would turn a date of only a year into a number.
+- `sort_name` is never empty, and artwork columns hold paths.
+
+### Database creation
+
+- `library.sqlite` has no migrations. It is created from `library.sql`, included at compile time, and recreated if its `PRAGMA user_version` differs. A rescan deletes and reinserts every row in one transaction.
+- `history.sqlite` uses Diesel migrations, embedded at compile time and run at startup.
+- The `table!` definitions come from `diesel print-schema`, run on each database. `duration_ms` and `is_default` need their types overridden, as `BigInt` and `Bool`, and joins between the two databases are declared by hand.
 
 ## Playback model
 
@@ -129,9 +143,9 @@ One directory per library, outside the music directory:
 - Missing entries in playlists and sets are never queued, because their metadata isn't available. Files are never rewritten automatically to remove them.
 - **Set**: a deduplicated list of tracks in library order. Stored as `.m3u`, sorted and deduplicated on load.
 - **Query**: a saved, read-only `.sql` file, queued as one `Enqueue` item. It can read the library and history.
-  - All rows are the same type, decided by the smallest ID column present: Track, then Album, then Artist.
-  - ID columns are `track_id`, `album_id` and `artist_id`, with the same names as foreign keys. `album_id` is a single column standing for Album Artist and title.
-  - Row order and duplicates are kept. A missing or null ID is an error.
+  - All rows are the same type, decided by the smallest identifying column present: Track, then Album, then Artist.
+  - Identifying columns are `track_path`, `album_dir` and `artist_dir`, with the same names as foreign keys.
+  - Row order and duplicates are kept. A missing or null identifier is an error.
   - A query with no rows yields no items, and has no type.
   - Queries use their own connection, opened with `mode=ro`, with history attached and an SQLite authorizer that allows only reading. `mode=ro` alone isn't enough, because a query could attach and write another file.
   - Only the first statement of a query runs. The rest is ignored.
@@ -173,6 +187,25 @@ One directory per library, outside the music directory:
 
 The native Dioxus renderer is not proposed because Blitz, which it uses, is pre-alpha.
 
+## Reuse from the prototype
+
+Reuse, with changes:
+
+- **`ArcStr`, `PathBuf`, `Duration` and `OptionU16` newtypes**: the conversions to and from SQL. Remove the `dbg!` from `Duration`. The existing `unsafe` code is fine to keep.
+- **`Date`**: a year with an optional rest, ordered by its fields, and parsed with `ct-regex`. Add `YYYY-MM`, which is currently rejected, and conversion to SQL.
+- **`slice_as_one` and `into_boxed_error`**: `slice_as_one` only for tags with a single value. It discards every `RELEASETYPE` of an album with several.
+- **Sort name falling back to name**, and original date falling back to date.
+- **Artwork fallbacks**: stylised name and icon fall back to each other, and mug falls back to icon, before the placeholder.
+- **Setup**: `diesel.toml`, Diesel migrations, and enabling foreign keys for each connection.
+
+Don't reuse:
+
+- **`metaflac`**, including the local copy, and `FromFlacMeta`. `lofty` replaces both, and also reads MP3s.
+- **`calculate_duration`**: it multiplies by the sample rate instead of dividing. `lofty` provides the duration.
+- **The schema and models**: they have MusicBrainz IDs, separate `album_artist` and `artist` tables, and name-based keys.
+- **The `Ord` implementations**, as described under [Order](#order).
+- **`Library`, `Queue`, `History` and the traits in `model/mod.rs`**: these are only placeholders.
+
 ## Milestones
 
 1. **Spikes** (done 2026-12-01, on the `spikes` branch): gapless FLAC, local artwork in Dioxus, media keys, tags, Diesel read-only and attached databases. *Done when each crate is confirmed or replaced.* All were confirmed.
@@ -192,9 +225,9 @@ The native Dioxus renderer is not proposed because Blitz, which it uses, is pre-
 
 Only a snapshot. The app shouldn't depend on these numbers.
 
-- 71 albums, 929 FLACs and 4 MP3s, about 24 GB.
+- 71 albums, 928 FLACs and 4 MP3s, about 24 GB.
 - All FLACs are 44.1 kHz, 16-bit stereo.
 - Every album has a default tracklist and 13 have alternates. No tracklist repeats a track, and every entry resolves.
-- Track 0 of *Brothers in Arms* is a ripping mistake and will be removed, so it is included in the FLAC count but otherwise ignored.
+- *Songs for the Deaf* has a track 0.
 - Five albums have a directory name that differs from the title tag.
 - The MP3s are all *Future Present Past* at 48 kHz, and have title, album, artist, Album Artist, track and date tags.
