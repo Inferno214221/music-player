@@ -66,9 +66,9 @@ impl Args {
 }
 
 /// Prints what the player does until it is asked to quit.
-async fn run(mut player: Player) -> Result<()> {
+async fn run(mut player: Player, root: &Path) -> Result<()> {
     let quit = Arc::new(Notify::new());
-    let controls = MediaControls::connect(&player, Arc::clone(&quit)).await?;
+    let controls = MediaControls::connect(&player, root, Arc::clone(&quit)).await?;
     let controls = tokio::spawn(controls.run());
 
     let mut state = player.state();
@@ -116,5 +116,5 @@ async fn main() -> Result<()> {
     let config = Config { volume: args.volume, ..Config::default() };
     let player = Player::spawn(root, config, history, state, saved, RodioOutput::open)?;
     args.apply(&player, &mut library)?;
-    run(player).await
+    run(player, library.root()).await
 }

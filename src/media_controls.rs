@@ -1,20 +1,24 @@
 //! Media keys and other desktop controls, through MPRIS.
 
-use std::{sync::Arc, time::Duration};
+use std::{path::{self, Path}, sync::Arc, time::Duration};
 
 use mpris_server::{LoopStatus, Metadata, PlaybackRate, PlaybackStatus, PlayerInterface, Property, RootInterface, Server, Signal, Time, TrackId, zbus::{Result, fdo}};
 use tokio::sync::{Notify, watch};
 
-use crate::{audio::Volume, player::{Command, Commands, Player, PlayerState}};
+use crate::{audio::Volume, player::{Command, Commands, Player, PlayerState}, util};
 
 /// Serves the controls of a player on D-Bus.
 pub struct MediaControls {
+    /// The library's root, as an absolute path.
+    root: Arc<Path>,
     server: Server<Remote>,
     state: watch::Receiver<PlayerState>,
     position: watch::Receiver<Duration>,
 }
 
 struct Remote {
+    /// The library's root, as an absolute path.
+    root: Arc<Path>,
     commands: Commands,
     state: watch::Receiver<PlayerState>,
     position: watch::Receiver<Duration>,
@@ -24,23 +28,27 @@ struct Remote {
 impl MediaControls {
     const BUS_NAME_SUFFIX: &str = "music_player";
 
-    /// Connects to D-Bus. `quit` is notified when a control asks to quit.
-    pub async fn connect(player: &Player, quit: Arc<Notify>) -> Result<Self> {
+    /// Connects to D-Bus, for a player of the library at `root`. `quit` is notified when a control
+    /// asks to quit.
+    pub async fn connect(player: &Player, root: &Path, quit: Arc<Notify>) -> Result<Self> {
+        // Unlike canonicalising, this doesn't follow symlinks.
+        let root: Arc<Path> = path::absolute(root)?.into();
         let (state, position) = (player.state(), player.position());
         let server = Server::new(Self::BUS_NAME_SUFFIX, Remote {
+            root: Arc::clone(&root),
             commands: player.commands().clone(),
             state: state.clone(),
             position: position.clone(),
             quit,
         }).await?;
-        Ok(MediaControls { server, state, position })
+        Ok(MediaControls { root, server, state, position })
     }
 
     /// Publishes changes until the player stops.
     pub async fn run(mut self) -> Result<()> {
         let published = self.state.borrow_and_update().clone();
         let mut status = published.playback_status();
-        let mut metadata = published.metadata();
+        let mut metadata = published.metadata(&self.root);
         let mut volume = published.volume;
         let mut seeks = published.seeks;
 
@@ -52,7 +60,7 @@ impl MediaControls {
                 status = new_status;
                 properties.push(Property::PlaybackStatus(new_status));
             }
-            let new_metadata = current.metadata();
+            let new_metadata = current.metadata(&self.root);
             if new_metadata != metadata {
                 metadata = new_metadata.clone();
                 properties.push(Property::Metadata(new_metadata));
@@ -103,12 +111,15 @@ impl PlayerState {
         }
     }
 
-    fn metadata(&self) -> Metadata {
+    fn metadata(&self, root: &Path) -> Metadata {
         let mut metadata = Metadata::new();
         let Some(track) = self.current_track() else { return metadata };
         metadata.set_trackid(Some(self.track_id()));
         metadata.set_title(Some(track.title().as_str()));
         metadata.set_artist(Some([track.artist_text().as_str()]));
+        metadata.set_album(Some(track.album().title().as_str()));
+        metadata.set_album_artist(Some([track.artist().name().as_str()]));
+        metadata.set_art_url(track.album().cover().map(|cover| util::file_url(&root.join(&**cover))));
         metadata.set_length(Some(as_time(*track.duration())));
         metadata.set_track_number(track.track_number().map(i32::from));
         metadata.set_disc_number(track.disc_number().map(i32::from));
@@ -262,7 +273,7 @@ impl PlayerInterface for Remote {
     }
 
     async fn metadata(&self) -> fdo::Result<Metadata> {
-        Ok(self.state.borrow().metadata())
+        Ok(self.state.borrow().metadata(&self.root))
     }
 
     async fn volume(&self) -> fdo::Result<f64> {

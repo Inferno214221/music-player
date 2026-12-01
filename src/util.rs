@@ -1,12 +1,41 @@
-use std::error::Error;
+use std::{error::Error, fmt::Write, os::unix::ffi::OsStrExt, path::Path};
 
 pub fn into_boxed_error(err: impl Error + Send + Sync + 'static) -> Box<dyn Error + Send + Sync> {
     Box::new(err) as Box<dyn Error + Send + Sync>
+}
+
+/// The URL of a file, from its absolute path.
+pub fn file_url(path: &Path) -> String {
+    let mut url = "file://".to_owned();
+    for &byte in path.as_os_str().as_bytes() {
+        match byte {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b'-' | b'.' | b'_' | b'~' => {
+                url.push(byte.into());
+            },
+            _ => write!(url, "%{byte:02X}").expect("writing to a string doesn't fail"),
+        }
+    }
+    url
 }
 
 pub fn slice_as_one<T>(slice: &[T]) -> Option<&T> {
     match slice {
         [t] => Some(t),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::file_url;
+
+    #[test]
+    fn file_urls_are_escaped() {
+        assert_eq!(
+            file_url(Path::new("/a-b/Boy & Bear/100%? #1 é.jpg")),
+            "file:///a-b/Boy%20%26%20Bear/100%25%3F%20%231%20%C3%A9.jpg",
+        );
     }
 }
