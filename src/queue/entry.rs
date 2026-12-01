@@ -2,8 +2,8 @@ use std::sync::{Arc, atomic::{AtomicU64, Ordering}};
 
 use diesel::QueryResult;
 
-use super::Enqueue;
-use crate::{library::Database, model::Track};
+use super::{Enqueue, Play};
+use crate::library::Database;
 
 /// Identifies an entry while the app is running, wherever it moves within the queue.
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
@@ -25,7 +25,7 @@ impl EntryId {
 pub struct Entry {
     id: EntryId,
     item: Arc<Enqueue>,
-    tracks: Arc<[Arc<Track>]>,
+    tracks: Arc<[Arc<Play>]>,
     cursor: usize,
 }
 
@@ -37,7 +37,7 @@ impl Entry {
     }
 
     /// An entry with tracks that were already resolved. Returns `None` if there aren't any.
-    pub fn new(item: Enqueue, tracks: Vec<Arc<Track>>) -> Option<Self> {
+    pub fn new(item: Enqueue, tracks: Vec<Arc<Play>>) -> Option<Self> {
         (!tracks.is_empty()).then(|| Entry {
             id: EntryId::new(),
             item: Arc::new(item),
@@ -54,7 +54,7 @@ impl Entry {
         &self.item
     }
 
-    pub fn tracks(&self) -> &[Arc<Track>] {
+    pub fn tracks(&self) -> &[Arc<Play>] {
         &self.tracks
     }
 
@@ -63,12 +63,12 @@ impl Entry {
     }
 
     /// The track at the cursor.
-    pub fn current(&self) -> &Arc<Track> {
+    pub fn current(&self) -> &Arc<Play> {
         &self.tracks[self.cursor]
     }
 
     /// The track that `advance` would move to.
-    pub fn peek(&self) -> Option<&Arc<Track>> {
+    pub fn peek(&self) -> Option<&Arc<Play>> {
         self.tracks.get(self.cursor + 1)
     }
 

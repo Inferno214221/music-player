@@ -129,6 +129,18 @@ impl Database {
         Artist::query().order((sort_name, artist_dir)).load(&mut self.0)
     }
 
+    pub fn artist(&mut self, dir: &ArtistDir) -> QueryResult<Artist> {
+        use schema::artist::dsl::*;
+
+        Artist::query().filter(artist_dir.eq(dir)).first(&mut self.0)
+    }
+
+    pub fn album(&mut self, dir: &AlbumDir) -> QueryResult<Album> {
+        use schema::album::dsl::*;
+
+        Album::query().filter(album_dir.eq(dir)).first(&mut self.0)
+    }
+
     /// An artist's albums, in library order.
     pub fn albums(&mut self, artist: &ArtistDir) -> QueryResult<Vec<Album>> {
         use schema::album::dsl::*;

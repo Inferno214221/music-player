@@ -1,11 +1,11 @@
 mod schema;
 
-use std::{path::Path, sync::Arc, time};
+use std::{path::Path, time};
 
 use diesel::prelude::*;
 use diesel_migrations::{EmbeddedMigrations, embed_migrations};
 
-use crate::{library::Database, model::{ArcStr, Duration, TrackPath}, queue::{Enqueue, Entry, Modifier, Queue, Slot}, storage::{self, Error}};
+use crate::{library::Database, model::{ArcStr, Duration, TrackPath}, queue::{Enqueue, Entry, Modifier, PlayReader, Queue, Slot}, storage::{self, Error}};
 
 /// How far playback is through the current track.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -182,6 +182,7 @@ impl State {
             .order(queue_entry::entry)
             .load(&mut self.0)?;
 
+        let mut reader = PlayReader::new(library);
         let mut missing = Vec::new();
         let mut entries = Vec::new();
         let mut current = None;
@@ -201,8 +202,8 @@ impl State {
                 if index == cursor {
                     new_cursor = tracks.len();
                 }
-                match library.track(&path)? {
-                    Some(track) => tracks.push(Arc::new(track)),
+                match reader.find(&path)? {
+                    Some(track) => tracks.push(track),
                     None => {
                         if is_current && index == cursor {
                             progress = Progress::default();

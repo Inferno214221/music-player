@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use diesel::QueryResult;
 
+use super::{Play, PlayReader};
 use crate::{library::Database, model::{AlbumDir, ArtistDir, Track, TrackPath, TracklistPath}};
 
 /// Anything that yields tracks to play.
@@ -23,7 +24,7 @@ pub enum Modifier {
 }
 
 impl Modifier {
-    fn apply(self, tracks: &mut [Arc<Track>]) {
+    fn apply(self, tracks: &mut [Arc<Play>]) {
         match self {
             Modifier::Shuffled => fastrand::shuffle(tracks),
         }
@@ -40,7 +41,7 @@ impl Enqueue {
     }
 
     /// Reads the tracks from the library. Each call shuffles again, so the result must be held.
-    pub fn resolve(&self, library: &mut Database) -> QueryResult<Vec<Arc<Track>>> {
+    pub fn resolve(&self, library: &mut Database) -> QueryResult<Vec<Arc<Play>>> {
         let tracks = match self {
             Enqueue::Track(path) => library.track(path)?.into_iter().collect(),
             Enqueue::Album(dir) => Self::album_tracks(dir, library)?,
@@ -58,7 +59,7 @@ impl Enqueue {
                 return Ok(tracks);
             },
         };
-        Ok(tracks.into_iter().map(Arc::new).collect())
+        PlayReader::new(library).read_all(tracks)
     }
 
     fn album_tracks(album: &AlbumDir, library: &mut Database) -> QueryResult<Vec<Track>> {

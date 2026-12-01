@@ -5,7 +5,7 @@ use std::{sync::Arc, time::Duration};
 use mpris_server::{LoopStatus, Metadata, PlaybackRate, PlaybackStatus, PlayerInterface, Property, RootInterface, Server, Signal, Time, TrackId, zbus::{Result, fdo}};
 use tokio::sync::{Notify, watch};
 
-use crate::{audio::Volume, model::Track, player::{Command, Commands, Player, PlayerState}};
+use crate::{audio::Volume, player::{Command, Commands, Player, PlayerState}};
 
 /// Serves the controls of a player on D-Bus.
 pub struct MediaControls {
@@ -126,7 +126,7 @@ impl Remote {
     }
 
     fn current_duration(&self) -> Option<Duration> {
-        self.state.borrow().current_track().map(|track: &Arc<Track>| *track.duration())
+        self.state.borrow().current_track().map(|track| *track.duration())
     }
 }
 

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use super::{Enqueue, Entry, EntryId, Queue, Slot};
-use crate::{fixture::Fixture, library::Library, model::Track};
+use super::{Enqueue, Entry, EntryId, Play, Queue, Slot};
+use crate::{fixture::Fixture, library::Library};
 
 /// Artist A, with albums X (tracks 1, 2 and 3, but 3 is not in the default tracklist) and Y
 /// (track 1, without a tracklist).
@@ -17,7 +17,7 @@ fn library() -> (Fixture, Library) {
     (fixture, library)
 }
 
-fn names(tracks: &[Arc<Track>]) -> Vec<&str> {
+fn names(tracks: &[Arc<Play>]) -> Vec<&str> {
     tracks.iter().map(|track| track.path().as_str()).collect()
 }
 
@@ -53,6 +53,17 @@ fn items_yield_tracks() {
         names(&resolve(Enqueue::Artist("A".into()))),
         ["A/Y/1.flac", "A/X/2.flac", "A/X/1.flac"],
     );
+}
+
+#[test]
+fn tracks_share_the_details_of_their_album_and_artist() {
+    let (_fixture, mut library) = library();
+    let tracks = Enqueue::Artist("A".into()).resolve(&mut library).unwrap();
+    let albums: Vec<_> = tracks.iter().map(|play| play.album().dir().as_str()).collect();
+    assert_eq!(albums, ["A/Y", "A/X", "A/X"]);
+    assert!(std::ptr::eq(tracks[1].album(), tracks[2].album()));
+    assert!(std::ptr::eq(tracks[0].artist(), tracks[2].artist()));
+    assert_eq!(tracks[0].artist().name().as_str(), "Artist");
 }
 
 #[test]

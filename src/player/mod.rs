@@ -8,7 +8,7 @@ use std::{path::PathBuf, sync::{Arc, mpsc::{self, RecvTimeoutError}}, thread::{s
 use derive_more::{Display, Error};
 use tokio::sync::{mpsc as async_mpsc, watch};
 
-use crate::{audio::{AudioEvent, AudioEvents, Output, OutputError, Volume}, history::History, model::{Track, TrackPath}, queue::{Entry, EntryId, Queue}, state::{Saved, State}};
+use crate::{audio::{AudioEvent, AudioEvents, Output, OutputError, Volume}, history::History, model::TrackPath, queue::{Entry, EntryId, Play, Queue}, state::{Saved, State}};
 
 use self::core::Core;
 
@@ -83,7 +83,7 @@ pub struct PlayerState {
 }
 
 impl PlayerState {
-    pub fn current_track(&self) -> Option<&Arc<Track>> {
+    pub fn current_track(&self) -> Option<&Arc<Play>> {
         self.queue.current_track()
     }
 }

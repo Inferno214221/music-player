@@ -1,5 +1,6 @@
 mod enqueue;
 mod entry;
+mod play;
 
 #[cfg(test)]
 mod tests;
@@ -8,8 +9,7 @@ use std::sync::Arc;
 
 pub use enqueue::{Enqueue, Modifier};
 pub use entry::{Entry, EntryId};
-
-use crate::model::Track;
+pub use play::{Play, PlayReader};
 
 /// The place of a track in the queue. Only valid until the queue is next edited.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,7 +47,7 @@ impl Queue {
         self.entries.get(self.current)
     }
 
-    pub fn current_track(&self) -> Option<&Arc<Track>> {
+    pub fn current_track(&self) -> Option<&Arc<Play>> {
         self.current_entry().map(Entry::current)
     }
 
@@ -55,7 +55,7 @@ impl Queue {
         self.current_entry().map(|entry| Slot { entry: self.current, track: entry.cursor() })
     }
 
-    pub fn track(&self, slot: Slot) -> Option<&Arc<Track>> {
+    pub fn track(&self, slot: Slot) -> Option<&Arc<Play>> {
         self.entries.get(slot.entry)?.tracks().get(slot.track)
     }
 
@@ -67,7 +67,7 @@ impl Queue {
     }
 
     /// The track that `advance` would move to.
-    pub fn peek(&self) -> Option<&Arc<Track>> {
+    pub fn peek(&self) -> Option<&Arc<Play>> {
         self.track(self.slot_after(self.current_slot()?)?)
     }
 
