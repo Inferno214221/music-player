@@ -1,0 +1,103 @@
+use std::sync::{Arc, atomic::{AtomicU64, Ordering}};
+
+use diesel::QueryResult;
+
+use super::Enqueue;
+use crate::{library::Database, model::Track};
+
+/// Identifies an entry while the app is running, wherever it moves within the queue.
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
+pub struct EntryId(u64);
+
+impl EntryId {
+    fn new() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        EntryId(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
+}
+
+/// An item with the tracks it yielded when it was queued, and a cursor over them. Never empty.
+#[derive(Debug, Clone)]
+pub struct Entry {
+    id: EntryId,
+    item: Arc<Enqueue>,
+    tracks: Arc<[Arc<Track>]>,
+    cursor: usize,
+}
+
+impl Entry {
+    /// Returns `None` if the item has no tracks.
+    pub fn resolve(item: Enqueue, library: &mut Database) -> QueryResult<Option<Self>> {
+        let tracks = item.resolve(library)?;
+        Ok(Self::new(item, tracks))
+    }
+
+    /// An entry with tracks that were already resolved. Returns `None` if there aren't any.
+    pub fn new(item: Enqueue, tracks: Vec<Arc<Track>>) -> Option<Self> {
+        (!tracks.is_empty()).then(|| Entry {
+            id: EntryId::new(),
+            item: Arc::new(item),
+            tracks: tracks.into(),
+            cursor: 0,
+        })
+    }
+
+    pub fn id(&self) -> EntryId {
+        self.id
+    }
+
+    pub fn item(&self) -> &Enqueue {
+        &self.item
+    }
+
+    pub fn tracks(&self) -> &[Arc<Track>] {
+        &self.tracks
+    }
+
+    pub fn cursor(&self) -> usize {
+        self.cursor
+    }
+
+    /// The track at the cursor.
+    pub fn current(&self) -> &Arc<Track> {
+        &self.tracks[self.cursor]
+    }
+
+    /// The track that `advance` would move to.
+    pub fn peek(&self) -> Option<&Arc<Track>> {
+        self.tracks.get(self.cursor + 1)
+    }
+
+    /// Moves the cursor forward, returning whether there was a track to move to.
+    pub fn advance(&mut self) -> bool {
+        self.select(self.cursor + 1)
+    }
+
+    /// Moves the cursor back, returning whether there was a track to move to.
+    pub fn back(&mut self) -> bool {
+        self.cursor.checked_sub(1).is_some_and(|index| self.select(index))
+    }
+
+    /// Moves the cursor to a track, returning whether it exists.
+    pub fn select(&mut self, index: usize) -> bool {
+        let exists = index < self.tracks.len();
+        if exists {
+            self.cursor = index;
+        }
+        exists
+    }
+
+    pub(super) fn select_last(&mut self) {
+        self.cursor = self.tracks.len() - 1;
+    }
+
+    /// An entry for each track, in this order.
+    pub(super) fn decompose(&self) -> impl Iterator<Item = Entry> {
+        self.tracks.iter().map(|track| Entry {
+            id: EntryId::new(),
+            item: Arc::new(Enqueue::Track(track.path().clone())),
+            tracks: [Arc::clone(track)].into(),
+            cursor: 0,
+        })
+    }
+}
