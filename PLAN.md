@@ -1,0 +1,200 @@
+# Music Player: Plan
+
+A fully offline, personal music player in Rust for a local, CD-ripped collection. It favours control over ease of use. The existing code is a technology experiment, and the project may start again from scratch.
+
+Items marked **(proposed)** are suggestions that have not been explicitly confirmed.
+
+## Rules
+
+- `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
+- The application never writes inside a library's directory.
+- Only planning and the spikes have been approved so far. Implementation hasn't.
+
+## Library
+
+- A library is all the music the app has access to, and maps one to one to a directory.
+- The layout is `Artist/Album/file`. Formats are FLAC and MP3.
+- The app has no knowledge of symlinks: paths are used as seen and never canonicalised.
+- MusicBrainz IDs are not used.
+- Rescans happen at startup and on request.
+- Only one library is open at a time.
+
+### Identity and metadata
+
+- Tracks are identified by path relative to the library root.
+- Albums are identified by Album Artist and title. The app assumes an artist has only one album by a given name.
+- Artists are identified by Album Artist name.
+- Directory names can differ from titles (`Oasis/(What_s the Story) Morning Glory_`), because special characters are replaced. Names come from tags, and directories locate artwork and tracklists.
+- Artist grouping uses Album Artist. The Artist field, which can have several values, is for display only.
+- Two directories with the same Album Artist and title, or several titles in one directory, are reported by the scanner.
+- Tags must allow multiple values (`RELEASETYPE`, `ARTISTS`) and dates of `YYYY`, `YYYY-MM`, `YYYY-MM-DD` or none.
+- FLAC tags are read as Vorbis comments, not through lofty's generic `Tag`, which merges `ORIGINALDATE` and `ORIGINALYEAR`.
+
+### Tracklists
+
+- Each album may have several `.m3u` tracklists. The default has the same name as the album's directory, not its release title.
+- The default may omit tracks, such as bonus or hidden tracks. Those tracks are still in the library.
+- Artists and other overarching modes use each album's default tracklist.
+
+### Order
+
+1. Artists alphabetically, by sort name if present.
+2. Albums chronologically: original date, else release date. Ties by title.
+3. Tracks by disc, then track number.
+
+This replaces the prototype's `Ord`, which sorts artists by name and a track's albums by title.
+
+### Artwork
+
+- Album covers, plus artist mugs, backgrounds and stylised names, all from local files.
+- Missing artwork gets a placeholder for now.
+- Images are served to the webview by a Dioxus asset handler. It runs on the UI thread, so files are read with `spawn_blocking`.
+- Paths leaving the library are refused by looking at the path alone, because canonicalising would break symlinked albums.
+
+## Storage
+
+One directory per library, outside the music directory:
+
+```
+<data dir>/<library>/
+  library.sqlite    rebuildable from files
+  history.sqlite    permanent
+  state.sqlite      queue and playback position
+  playlists/*.m3u
+  sets/*.m3u
+  queries/*.sql
+```
+
+- Playlists, sets, queries and history belong to a specific library.
+- Playlist and set entries are relative to the library root.
+- History refers to tracks by ID only. IDs must therefore survive `library.sqlite` being rebuilt.
+- A track's ID is its path relative to the library root, as text, rather than a row number.
+
+### SQL model
+
+- As simple as possible, because users query it directly. Most queries should need zero to two joins.
+- Three primary tables: `track`, `album` and `artist`. Each holds as much of its own information as possible.
+- Linking tables exist only where required, such as for tracklists, and are optional to join.
+- `track` has `album_id` and `artist_id`, and `album` has `artist_id`.
+- Fields with genuinely separate values use a linking table, such as `RELEASETYPE` for albums and `ARTISTS` for tracks.
+- The single-valued `ARTIST` tag stays on `track` as display text.
+- `artist` is the primary table. It contains only album artists, with all of their details.
+- `track_artist` is the per-track table, from `ARTISTS`. It links tracks to artist names, stored as text with no other details.
+- History is separate, in a single `history` table with one row per play. There is no view over it.
+
+## Playback model
+
+### Play and Enqueue
+
+- **`Play`**: a single playable item (a track).
+- **`Enqueue`**: anything that yields `Play` items, including tracks, albums, artists, playlists, sets and queries.
+- **Modifiers** are `Enqueue` items wrapping another, such as `Shuffled(Artist("The Strokes"))`. They nest, and the order of nesting matters. Limits on track count and duration follow the same pattern.
+- `Shuffled` works on individual tracks. Its order is stored, so "previous" and a restart keep it.
+
+### Queue
+
+- Holds `Enqueue` items intact and draws tracks from them as required.
+- All metadata is read eagerly, so every track in the queue is visible in advance. Only audio data is lazy.
+- An entry is an `Enqueue` item plus a cursor, with `peek`, `advance` and `back`.
+- Can be edited anywhere or cleared. Played entries remain.
+- "Previous" steps back through the queue, including within an entry. It doesn't use history.
+- Individual tracks can be changed only after "decompose", which replaces an entry with its tracks. A `Shuffled` entry decomposes in shuffled order.
+- Playlists, sets and queries are read or run when queued, then held. They don't update unless re-queued. Other `Enqueue` items are resolved the same way.
+- Shuffle order is fixed when queued.
+- Held values are saved, so a restart doesn't re-read them.
+- Queue and position are restored after a restart.
+- If a queued file is missing when the player tries to read it, the track is skipped and the user is notified.
+
+### Audio
+
+- The audio file is read into memory shortly before it plays and doesn't change while playing. The current and next files are held.
+- The next track is peeked early, and the cursor advances only at the track boundary. This allows gapless playback while the queue is edited.
+- Playback should be accurate, but not necessarily bit-perfect.
+- The next track can be replaced by clearing and appending to rodio's queue, which doesn't affect the current track. The queue signals when a track ends.
+- The first track must be appended before a rodio `Player` is added to the mixer. `Player::connect_new` adds it while empty, so the first samples are converted from the wrong format.
+- Output is fixed at 44.1 kHz, the CD rate, to begin with. A rodio output has one rate, and the mixer resamples tracks that don't match it.
+
+### History
+
+- A permanent record of what actually played, separate from the queue and changed only at the back.
+- A track is recorded when its position reaches a configurable number of seconds. Seeking past the threshold counts.
+- Finishing a track shorter than the threshold counts.
+- Each playthrough is recorded at most once. A playthrough lasts from a track becoming current until another track does, or its entry repeats it. Playing A, B, A records A twice, but seeking back and forth within A records it once.
+- Entries for tracks not in the library are hidden but never removed, so they reappear if the file returns. They are hidden when converting from SQL, both when reading the history and when running a query, and the user is notified.
+- History can be browsed, queued from and queried with SQL.
+
+## Playlists, sets and queries
+
+- **Playlist**: an ordered list of tracks. Other `Enqueue` items are decomposed when added.
+- Missing entries in playlists and sets are never queued, because their metadata isn't available. Files are never rewritten automatically to remove them.
+- **Set**: a deduplicated list of tracks in library order. Stored as `.m3u`, sorted and deduplicated on load.
+- **Query**: a saved, read-only `.sql` file, queued as one `Enqueue` item. It can read the library and history.
+  - All rows are the same type, decided by the smallest ID column present: Track, then Album, then Artist.
+  - ID columns are `track_id`, `album_id` and `artist_id`, with the same names as foreign keys. `album_id` is a single column standing for Album Artist and title.
+  - Row order and duplicates are kept. A missing or null ID is an error.
+  - A query with no rows yields no items, and has no type.
+  - Queries use their own connection, opened with `mode=ro`, with history attached and an SQLite authorizer that allows only reading. `mode=ro` alone isn't enough, because a query could attach and write another file.
+  - Only the first statement of a query runs. The rest is ignored.
+  - Within SQL, the `history` table includes tracks that aren't in the library. They are left out when rows are converted to items and the user is notified, so a `LIMIT` can yield fewer items than it allows.
+
+## Interface
+
+- Desktop GUI, probably Dioxus. Linux only.
+- The queue is two lists side by side: `Enqueue` items, and the `Play` items within the selected one.
+- History is hidden by default.
+- Artist pages follow `./music/new.html`: full-width background fading to black, with the stylised name at the bottom left. No biographies.
+- Media keys are required.
+
+## Architecture
+
+- **UI**: sends commands and displays state.
+- **Player core**: its own thread. Owns the queue and history, and drives audio.
+- **Audio**: its own thread behind a thin layer, so the crate can be replaced.
+- **Library**: scanner, SQLite and ordering.
+
+### Runtime
+
+- Dioxus desktop provides a multi-thread Tokio runtime, so the app does not create its own. If one is ever started first, it must be multi-thread.
+- `tokio` is a direct dependency for channels only, such as `watch` for player state. The player core uses them from its own thread, so it can run and be tested without the GUI.
+- Diesel and scanning are synchronous. They run on ordinary threads or with `spawn_blocking`, never directly in a UI task.
+- A Dioxus task awaits state changes from the player core and updates signals.
+- Media keys are async, through MPRIS on D-Bus.
+
+## Technology
+
+| Purpose | Candidate | Status |
+| --- | --- | --- |
+| GUI | Dioxus desktop 0.7 (webview) | Confirmed, with images outside the bundle |
+| Audio | rodio 0.23, decoding with Symphonia | Confirmed. Gapless, with exact seeking. FLAC output is sample-exact |
+| Database | Diesel 2.4 (SQLite) | Confirmed. 2.4 is required for the authorizer, and the prototype uses 2.3 |
+| Tags | `lofty` 0.25 | Confirmed. Reads every file. FLAC values match `metaflac`, but MP3 values were only looked over |
+| Media keys | `mpris-server` 0.11, with its `tokio` feature | Confirmed with real keys. Use `Server`, as `Player` is not `Send` |
+| Async runtime | Tokio, through Dioxus | Enabled by default in Dioxus desktop 0.7.10 |
+
+The native Dioxus renderer is not proposed because Blitz, which it uses, is pre-alpha.
+
+## Milestones
+
+1. **Spikes** (done 2026-12-01, on the `spikes` branch): gapless FLAC, local artwork in Dioxus, media keys, tags, Diesel read-only and attached databases. *Done when each crate is confirmed or replaced.* All were confirmed.
+2. **Library**: scanner, schema, tracklists, ordering. *Done when every album and tracklist loads, with outliers reported.*
+3. **Player core**: queue with lazy audio loading, seek, previous, decompose, `Shuffled`, history, saved queue. *Done when it runs headless, with queue tests.*
+4. **GUI, first daily version**: artist and album pages, two-list queue, history, transport controls, media keys, alternate tracklists, artist ordering and shuffle.
+5. **Playlists and sets**
+6. **SQL queries**
+7. **Further modifiers**: track and duration limits, and nesting in the GUI.
+
+### Future, low priority
+
+- Toggle between the cover in the album's directory and the one embedded in the track, which may differ.
+- Reconsider the fixed output sample rate.
+
+## Collection reference (2026-12-01)
+
+Only a snapshot. The app shouldn't depend on these numbers.
+
+- 71 albums, 929 FLACs and 4 MP3s, about 24 GB.
+- All FLACs are 44.1 kHz, 16-bit stereo.
+- Every album has a default tracklist and 13 have alternates. No tracklist repeats a track, and every entry resolves.
+- Track 0 of *Brothers in Arms* is a ripping mistake and will be removed, so it is included in the FLAC count but otherwise ignored.
+- Five albums have a directory name that differs from the title tag.
+- The MP3s are all *Future Present Past* at 48 kHz, and have title, album, artist, Album Artist, track and date tags.
