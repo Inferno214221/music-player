@@ -348,11 +348,9 @@ input[type="range"] {
     right: 0;
 }
 
-/* Short enough to have faded out by the tracks, whatever the window's width. */
-.album-page .backdrop-image {
-    height: 320px;
-    object-fit: cover;
-    object-position: top;
+/* Darker sooner than the artist page's, so that the tracks over it are easy to read. */
+.album-page .fade {
+    background-image: linear-gradient(#0000, #0006 30%, #000c 55%, #000 80%);
 }
 
 .album-header,
