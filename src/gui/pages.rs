@@ -106,8 +106,8 @@ struct AlbumDetails {
     alternates: Vec<Tracklist>,
 }
 
-/// An album with every one of its tracks or, given one of its alternate tracklists, with that
-/// tracklist's tracks.
+/// An album with the tracks of its default tracklist, or of an alternate one if given. Without a
+/// default, every track is shown.
 #[component]
 pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Element {
     let navigator = use_context::<Navigator>();
@@ -116,9 +116,11 @@ pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Elem
         move |library| {
             let album = library.album(&dir)?;
             let artist = library.artist(album.artist_dir())?;
-            let tracks = match &tracklist {
-                Some(tracklist) => library.tracklist_tracks(tracklist)?,
-                None => library.tracks(&dir)?,
+            // The default tracklist can leave tracks out, such as bonus or hidden tracks.
+            let tracks = match (&tracklist, library.default_tracklist(&dir)?) {
+                (Some(tracklist), _) => library.tracklist_tracks(tracklist)?,
+                (None, Some(default)) => library.tracklist_tracks(default.path())?,
+                (None, None) => library.tracks(&dir)?,
             };
             let mut alternates = library.tracklists(&dir)?;
             alternates.retain(|tracklist| !tracklist.is_default());
