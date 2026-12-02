@@ -59,6 +59,20 @@ fn orders_albums_by_original_date_else_date_then_title() {
 }
 
 #[test]
+fn orders_all_albums_by_artist_then_date() {
+    let fixture = Fixture::new();
+    fixture.track("1/X/1.flac", &[("ALBUMARTIST", "B"), ("ALBUM", "X"), ("DATE", "1970")])
+        .track("1/Y/1.flac", &[("ALBUMARTIST", "B"), ("ALBUM", "Y"), ("DATE", "1960")])
+        .track("2/Z/1.flac", &[("ALBUMARTIST", "a"), ("ALBUM", "Z"), ("DATE", "1990")]);
+    let (mut library, _) = fixture.scan();
+    let albums: Vec<_> = library.all_albums().unwrap()
+        .iter()
+        .map(|(album, artist)| format!("{} {}", artist.name(), album.title()))
+        .collect();
+    assert_eq!(albums, ["a Z", "B Y", "B X"]);
+}
+
+#[test]
 fn orders_tracks_by_disc_then_number() {
     let fixture = Fixture::new();
     fixture.track("A/X/a.flac", &[("DISCNUMBER", "2"), ("TRACKNUMBER", "1")])

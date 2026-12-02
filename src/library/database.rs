@@ -151,6 +151,20 @@ impl Database {
             .load(&mut self.0)
     }
 
+    /// Every album with its artist, in library order.
+    pub fn all_albums(&mut self) -> QueryResult<Vec<(Album, Artist)>> {
+        use schema::{album, artist};
+
+        album::table
+            .inner_join(artist::table)
+            .select((Album::as_select(), Artist::as_select()))
+            .order((
+                (artist::sort_name, artist::artist_dir),
+                (coalesce(album::original_date, album::date), album::title, album::album_dir),
+            ))
+            .load(&mut self.0)
+    }
+
     /// An album's tracks, in library order, including any that aren't in a tracklist.
     pub fn tracks(&mut self, album: &AlbumDir) -> QueryResult<Vec<Track>> {
         use schema::track::dsl::*;
