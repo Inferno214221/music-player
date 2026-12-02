@@ -9,12 +9,13 @@ ct-regex = { git = "https://github.com/Inferno214221/compile-time-regex.git", ve
 derive_more = { version = "2.1.1", features = ["deref", "deref_mut", "display", "error", "from", "into"] }
 diesel = { version = "2.4.0", features = ["sqlite"] }
 diesel_migrations = { version = "2.4.0", features = ["sqlite"] }
+dioxus = { version = "0.7.10", default-features = false, features = ["desktop", "hooks", "html", "launch", "macro", "signals"] }
 fastrand = "2.5.0"
 lofty = "0.25.5"
 mpris-server = { version = "0.11.0", default-features = false, features = ["tokio"] }
 rodio = { version = "0.23.0", default-features = false, features = ["flac", "mp3", "playback"] }
-# Only sync is needed once Dioxus provides the runtime.
-tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "signal", "sync"] }
+# Dioxus provides the runtime.
+tokio = { version = "1.54.1", features = ["sync"] }
 
 [dev-dependencies]
 rodio = { version = "0.23.0", default-features = false, features = ["wav"] }

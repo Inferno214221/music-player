@@ -1,6 +1,7 @@
 pub mod audio;
 #[cfg(test)]
 mod fixture;
+pub mod gui;
 pub mod history;
 pub mod library;
 pub mod media_controls;

@@ -1,0 +1,168 @@
+//! The desktop interface, which sends commands to the player core and shows its state.
+
+mod notices;
+mod transport;
+
+use std::{path::Path, sync::Arc, time::Duration};
+
+use dioxus::{
+    desktop::{Config, LogicalSize, WindowBuilder, tao::event::Event, window},
+    prelude::*,
+};
+use tokio::sync::{Notify, watch};
+
+use crate::{
+    media_controls::MediaControls,
+    player::{Command, Commands, Player, PlayerState},
+};
+
+use self::{notices::{Notices, NoticeList}, transport::Transport};
+
+const STYLE: &str = include_str!("style.css");
+
+/// What the interface is started with.
+#[derive(Clone)]
+struct Session {
+    player: Arc<Player>,
+    /// The library's root.
+    root: Arc<Path>,
+}
+
+/// Opens the window, which runs until it is closed. The player is shut down as the app exits.
+pub fn launch(player: Player, root: &Path) {
+    let player = Arc::new(player);
+    let on_exit = Arc::clone(&player);
+    let window = WindowBuilder::new()
+        .with_title("Music Player")
+        .with_inner_size(LogicalSize::new(1200.0, 800.0));
+    let config = Config::new()
+        .with_window(window)
+        .with_menu(None)
+        // The app exits without dropping anything, so the core must be stopped here to save its
+        // position.
+        .with_custom_event_handler(move |event, _| {
+            if let Event::LoopDestroyed = event {
+                on_exit.shutdown();
+            }
+        });
+    LaunchBuilder::desktop()
+        .with_cfg(config)
+        .with_context(Session { player, root: root.into() })
+        .launch(App);
+}
+
+/// Sends commands to the player core. Cheap to copy.
+#[derive(Clone, Copy)]
+struct Remote(CopyValue<Commands>);
+
+impl Remote {
+    /// The core only stops as the app exits, so a failure is only printed.
+    fn send(self, command: Command) {
+        if let Err(error) = self.0.read().send(command) {
+            eprintln!("{error}");
+        }
+    }
+}
+
+/// The player's state, kept up to date.
+#[derive(Clone, Copy)]
+struct Live {
+    state: ReadSignal<PlayerState>,
+    position: ReadSignal<Duration>,
+}
+
+/// A signal that follows a watch channel, for as long as the component exists.
+fn use_watch<T: Clone + 'static>(receiver: impl FnOnce() -> watch::Receiver<T>) -> ReadSignal<T> {
+    use_hook(|| {
+        let mut receiver = receiver();
+        let mut signal = Signal::new(receiver.borrow_and_update().clone());
+        spawn(async move {
+            while receiver.changed().await.is_ok() {
+                signal.set(receiver.borrow_and_update().clone());
+            }
+        });
+        signal.into()
+    })
+}
+
+#[component]
+fn App() -> Element {
+    let session = use_context::<Session>();
+    use_context_provider(|| Remote(CopyValue::new(session.player.commands().clone())));
+    let state = use_watch(|| session.player.state());
+    let position = use_watch(|| session.player.position());
+    use_context_provider(|| Live { state, position });
+    let mut notices = use_context_provider(NoticeList::default);
+
+    use_hook(|| {
+        let player = Arc::clone(&session.player);
+        spawn(async move {
+            while let Some(notice) = player.next_notice().await {
+                notices.push(notice.to_string());
+            }
+        });
+    });
+    use_hook(|| {
+        let session = session.clone();
+        spawn(async move {
+            let quit = Arc::new(Notify::new());
+            match MediaControls::connect(&session.player, &session.root, Arc::clone(&quit)).await {
+                Ok(controls) => {
+                    spawn(async move {
+                        if let Err(error) = controls.run().await {
+                            notices.push(format!("media controls: {error}"));
+                        }
+                    });
+                    quit.notified().await;
+                    window().close();
+                },
+                Err(error) => notices.push(format!("can't connect media controls: {error}")),
+            }
+        });
+    });
+
+    rsx! {
+        style { {STYLE} }
+        div { class: "app",
+            // Filled in by later steps: the artist list, the current page and the queue.
+            nav { class: "sidebar" }
+            main { class: "page" }
+            aside { class: "queue" }
+            Notices {}
+            Transport {}
+        }
+    }
+}
+
+/// Shows a time as `m:ss`, or `h:mm:ss` from an hour.
+fn format_time(time: Duration) -> String {
+    let seconds = time.as_secs();
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{minutes}:{seconds:02}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::format_time;
+
+    #[test]
+    fn times_are_formatted() {
+        for (seconds, expected) in [
+            (0, "0:00"),
+            (59, "0:59"),
+            (61, "1:01"),
+            (3599, "59:59"),
+            (3600, "1:00:00"),
+            (36_061, "10:01:01"),
+        ] {
+            assert_eq!(format_time(Duration::from_secs(seconds)), expected);
+        }
+        assert_eq!(format_time(Duration::from_millis(1999)), "0:01");
+    }
+}

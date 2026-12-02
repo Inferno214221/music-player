@@ -1,0 +1,144 @@
+html {
+    background-color: #000;
+    color: #eeeeef;
+    font-family: sans-serif;
+}
+
+body {
+    margin: 0;
+}
+
+button {
+    background: none;
+    border: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+button:hover {
+    color: #fff;
+    background-color: #ffffff1a;
+}
+
+input[type="range"] {
+    accent-color: #eeeeef;
+}
+
+.app {
+    display: grid;
+    grid-template-columns: 240px 1fr 320px;
+    grid-template-rows: 1fr auto auto;
+    grid-template-areas:
+        "sidebar page queue"
+        "notices notices notices"
+        "transport transport transport";
+    height: 100vh;
+}
+
+.sidebar {
+    grid-area: sidebar;
+    border-right: 1px solid #222;
+    overflow-y: auto;
+}
+
+.page {
+    grid-area: page;
+    overflow-y: auto;
+}
+
+.queue {
+    grid-area: queue;
+    border-left: 1px solid #222;
+    overflow-y: auto;
+}
+
+.notices {
+    grid-area: notices;
+    max-height: 120px;
+    overflow-y: auto;
+    padding: 4px 16px;
+    border-top: 1px solid #222;
+    background-color: #1a1308;
+}
+
+.notice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.dismiss-all {
+    float: right;
+}
+
+.transport {
+    grid-area: transport;
+    display: grid;
+    grid-template-columns: 1fr 2fr 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 16px;
+    border-top: 1px solid #222;
+    background-color: #0d0d0d;
+}
+
+.track-info {
+    min-width: 0;
+}
+
+.track-info > div {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.track-info .detail {
+    color: #999;
+    font-size: 0.9em;
+}
+
+.controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.buttons button {
+    font-size: 1.4em;
+    padding: 2px 10px;
+    border-radius: 4px;
+}
+
+.seek {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.seek input {
+    flex: 1;
+}
+
+.time {
+    font-variant-numeric: tabular-nums;
+    color: #999;
+    font-size: 0.85em;
+}
+
+.volume {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.percent {
+    width: 3em;
+    color: #999;
+    font-size: 0.85em;
+    font-variant-numeric: tabular-nums;
+}

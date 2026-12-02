@@ -1,12 +1,12 @@
-//! A headless player, controlled by media keys, until there is a GUI.
+//! The music player's window.
 //!
 //! `music-player [--volume <percent>] [--clear] [--shuffle] [path]...` adds each path to the queue,
-//! where a path is an artist, album, track or tracklist, relative to the library.
+//! where a path is an artist, album, track or tracklist, relative to the library. These arguments
+//! come from before there was a GUI, and might not stay.
 
-use std::{env, error::Error, path::Path, sync::Arc};
+use std::{env, error::Error, path::Path};
 
-use music_player::{audio::{RodioOutput, Volume}, history::History, library::Library, media_controls::MediaControls, player::{Command, Config, Player}, queue::{Enqueue, Entry}, state::State};
-use tokio::{signal, sync::Notify};
+use music_player::{audio::{RodioOutput, Volume}, gui, history::History, library::Library, player::{Command, Config, Player}, queue::{Enqueue, Entry}, state::State};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -65,46 +65,7 @@ impl Args {
     }
 }
 
-/// Prints what the player does until it is asked to quit.
-async fn run(player: Player, root: &Path) -> Result<()> {
-    let quit = Arc::new(Notify::new());
-    let controls = MediaControls::connect(&player, root, Arc::clone(&quit)).await?;
-    let controls = tokio::spawn(controls.run());
-
-    let mut state = player.state();
-    state.mark_changed();
-    let mut shown = None;
-    loop {
-        tokio::select! {
-            _ = quit.notified() => break,
-            result = signal::ctrl_c() => {
-                result?;
-                break;
-            },
-            Some(notice) = player.next_notice() => println!("{notice}"),
-            Ok(()) = state.changed() => {
-                let current = {
-                    let state = state.borrow_and_update();
-                    let track = state.current_track().map(|track| {
-                        format!("{} - {}", track.artist_text(), track.title())
-                    });
-                    (track.unwrap_or_else(|| "end of queue".to_owned()), state.paused)
-                };
-                if shown.as_ref() != Some(&current) {
-                    println!("{} {}", if current.1 { "paused: " } else { "playing:" }, current.0);
-                    shown = Some(current);
-                }
-            },
-        }
-    }
-    // Saves the position, and ends the controls' task by closing the state's channel.
-    drop(player);
-    controls.await??;
-    Ok(())
-}
-
-#[tokio::main(flavor = "multi_thread")]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
     let args = Args::parse(env::args().skip(1))?;
     let mut library = Library::open("./music", Path::new("./data"))?;
     print!("{}", library.rescan()?);
@@ -116,5 +77,6 @@ async fn main() -> Result<()> {
     let config = Config { volume: args.volume, ..Config::default() };
     let player = Player::spawn(root, config, history, state, saved, RodioOutput::open)?;
     args.apply(&player, &mut library)?;
-    run(player, library.root()).await
+    gui::launch(player, library.root());
+    Ok(())
 }
