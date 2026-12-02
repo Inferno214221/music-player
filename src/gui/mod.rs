@@ -29,6 +29,9 @@ use self::{artwork::Artwork, content::Content, enqueue::Enqueuer, library::Share
 
 const STYLE: &str = include_str!("style.css");
 
+/// Added to the page's head, before anything else runs.
+const HEAD: &str = concat!("<script>", include_str!("drag.js"), "</script>");
+
 /// What the interface is started with.
 #[derive(Clone)]
 struct Session {
@@ -48,6 +51,7 @@ pub fn launch(player: Player, library: Library) {
     let config = Config::new()
         .with_window(window)
         .with_menu(None)
+        .with_custom_head(HEAD.to_owned())
         // The app exits without dropping anything, so the core must be stopped here to save its
         // position.
         .with_custom_event_handler(move |event, _| {
