@@ -106,6 +106,30 @@ input[type="range"] {
     padding-left: 9px;
 }
 
+/* A track queued on its own, across both columns. */
+.entry-item.single {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    width: auto;
+    border-right: none;
+}
+
+.entry-item.single:hover {
+    background-color: #ffffff1a;
+}
+
+.entry.current .entry-item.single {
+    background-color: #ffffff22;
+    font-weight: bold;
+}
+
+.entry-text {
+    flex: 1;
+    min-width: 0;
+}
+
 .entry-title,
 .entry-detail {
     overflow: hidden;
@@ -191,7 +215,13 @@ input[type="range"] {
     padding: 16px;
 }
 
+.cover-frame {
+    width: 100%;
+    flex-shrink: 0;
+}
+
 .cover {
+    display: block;
     width: 100%;
     aspect-ratio: 1;
     object-fit: cover;
@@ -277,9 +307,8 @@ input[type="range"] {
     padding: 8px 32px 8px 8px;
 }
 
-.now-playing.collapsed .cover {
+.now-playing.collapsed .cover-frame {
     width: 40px;
-    flex-shrink: 0;
 }
 
 .now-playing.collapsed .cover.placeholder {
@@ -442,7 +471,6 @@ input[type="range"] {
     position: absolute;
     left: 0;
     bottom: 0;
-    max-width: 60%;
     padding: 30px;
 }
 
@@ -451,10 +479,11 @@ input[type="range"] {
     font-size: 50px;
 }
 
+/* The same height for every artist, so wider names are wider rather than shorter. */
 .stylised-name {
     display: block;
-    max-width: 100%;
-    max-height: 200px;
+    height: 150px;
+    width: auto;
 }
 
 .hero-actions {

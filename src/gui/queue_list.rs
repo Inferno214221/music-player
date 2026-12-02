@@ -95,6 +95,8 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
     let id = entry.id();
     let first = &entry.tracks()[0];
     let (title, detail) = describe(entry.item(), first);
+    // A track queued on its own takes both columns, and is selected through its item.
+    let single = is_track(entry.item());
     let drop_class = match drag() {
         Some(Drag { from, over: Some(over), .. }) if over == index && from < index => "drop-after",
         Some(Drag { from, over: Some(over), .. }) if over == index && from > index => "drop-before",
@@ -119,12 +121,22 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                 }
             },
             div {
-                class: "entry-item",
+                class: if single { "entry-item single" } else { "entry-item" },
                 draggable: "true",
                 ondragstart: move |_| drag.set(Some(Drag { id, from: index, over: None })),
                 ondragend: move |_| drag.set(None),
-                div { class: "entry-title", title: title.as_str(), {title.as_str()} }
-                div { class: "entry-detail", {detail} }
+                onclick: move |_| {
+                    if single {
+                        remote.send(Command::Select(id, 0));
+                    }
+                },
+                div { class: "entry-text",
+                    div { class: "entry-title", title: title.as_str(), {title.as_str()} }
+                    div { class: "entry-detail", {detail} }
+                }
+                if single {
+                    span { class: "time", {format_time(*first.duration())} }
+                }
                 div { class: "entry-actions",
                     if entry.tracks().len() > 1 {
                         button {
@@ -135,25 +147,40 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                     }
                     button {
                         title: "Remove from the queue",
-                        onclick: move |_| remote.send(Command::Remove(id)),
+                        onclick: move |event| {
+                            // Otherwise, a single track would also be selected.
+                            event.stop_propagation();
+                            remote.send(Command::Remove(id));
+                        },
                         "×"
                     }
                 }
             }
-            ol { class: "entry-tracks",
-                for (track_index, track) in entry.tracks().iter().enumerate() {
-                    li { key: "{track_index}",
-                        button {
-                            class: "queue-track {track_progress(progress, track_index, entry.cursor()).class()}",
-                            title: "{track.artist_text()} — {track.title()}",
-                            onclick: move |_| remote.send(Command::Select(id, track_index)),
-                            span { class: "queue-track-title", "{track.title()}" }
-                            span { class: "time", {format_time(*track.duration())} }
+            if !single {
+                ol { class: "entry-tracks",
+                    for (track_index, track) in entry.tracks().iter().enumerate() {
+                        li { key: "{track_index}",
+                            button {
+                                class: "queue-track {track_progress(progress, track_index, entry.cursor()).class()}",
+                                title: "{track.artist_text()} — {track.title()}",
+                                onclick: move |_| remote.send(Command::Select(id, track_index)),
+                                span { class: "queue-track-title", "{track.title()}" }
+                                span { class: "time", {format_time(*track.duration())} }
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/// Whether an item is a single track, with or without modifiers.
+fn is_track(item: &Enqueue) -> bool {
+    match item {
+        Enqueue::Track(_) => true,
+        Enqueue::Modified(_, inner) => is_track(inner),
+        _ => false,
     }
 }
 

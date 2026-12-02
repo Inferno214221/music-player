@@ -40,8 +40,12 @@ fn Cover() -> Element {
         .and_then(|track| track.album().cover())
         .map(|cover| cover.to_path_buf());
 
+    // As a direct flex item, WebKit makes the cover as tall as the whole panel is wide, ignoring
+    // its padding. Within a block, it is square.
     rsx! {
-        ArtworkImage { path, class: "cover" }
+        div { class: "cover-frame",
+            ArtworkImage { path, class: "cover" }
+        }
     }
 }
 
@@ -65,7 +69,7 @@ fn TrackInfo() -> Element {
     }
 }
 
-/// Previous, play or pause, and next, with stop between them if `full`.
+/// Previous, play or pause, and next, followed by stop if `full`.
 #[component]
 fn Buttons(full: bool) -> Element {
     let remote = use_context::<Remote>();
@@ -80,10 +84,10 @@ fn Buttons(full: bool) -> Element {
                 onclick: move |_| remote.send(Command::PlayPause),
                 if paused { "▶" } else { "⏸" }
             }
+            button { title: "Next", onclick: move |_| remote.send(Command::Next), "⏭" }
             if full {
                 button { title: "Stop", onclick: move |_| remote.send(Command::Stop), "⏹" }
             }
-            button { title: "Next", onclick: move |_| remote.send(Command::Next), "⏭" }
         }
     }
 }
