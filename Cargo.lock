@@ -2834,6 +2834,7 @@ dependencies = [
  "fastrand",
  "lofty",
  "mpris-server",
+ "percent-encoding",
  "rodio",
  "tempfile",
  "tokio",

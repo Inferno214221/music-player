@@ -1,5 +1,6 @@
 //! The desktop interface, which sends commands to the player core and shows its state.
 
+mod artwork;
 mod notices;
 mod now_playing;
 
@@ -16,7 +17,7 @@ use crate::{
     player::{Command, Commands, Player, PlayerState},
 };
 
-use self::{notices::{Notices, NoticeList}, now_playing::NowPlaying};
+use self::{artwork::Artwork, notices::{Notices, NoticeList}, now_playing::NowPlaying};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -88,6 +89,7 @@ fn use_watch<T: Clone + 'static>(receiver: impl FnOnce() -> watch::Receiver<T>) 
 #[component]
 fn App() -> Element {
     let session = use_context::<Session>();
+    Artwork::use_handler(Arc::clone(&session.root));
     use_context_provider(|| Remote(CopyValue::new(session.player.commands().clone())));
     let state = use_watch(|| session.player.state());
     let position = use_watch(|| session.player.position());

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use dioxus::prelude::*;
 
-use super::{Live, Remote, format_time};
+use super::{Live, Remote, artwork::ArtworkImage, format_time};
 use crate::{audio::Volume, player::Command};
 
 /// The current track and its controls, at the top of the sidebar. When collapsed, it is a single
@@ -14,8 +14,7 @@ pub(super) fn NowPlaying() -> Element {
 
     rsx! {
         section { class,
-            // Replaced by the cover once there is an asset handler for artwork.
-            div { class: "cover placeholder", "♪" }
+            Cover {}
             TrackInfo {}
             Buttons { full: !collapsed() }
             if !collapsed() {
@@ -29,6 +28,20 @@ pub(super) fn NowPlaying() -> Element {
                 if collapsed() { "▾" } else { "▴" }
             }
         }
+    }
+}
+
+/// The cover of the current track's album.
+#[component]
+fn Cover() -> Element {
+    let Live { state, .. } = use_context();
+    let path = state.read()
+        .current_track()
+        .and_then(|track| track.album().cover())
+        .map(|cover| cover.to_path_buf());
+
+    rsx! {
+        ArtworkImage { path, class: "cover" }
     }
 }
 
