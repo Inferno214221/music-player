@@ -348,6 +348,13 @@ input[type="range"] {
     right: 0;
 }
 
+/* Short enough to have faded out by the tracks, whatever the window's width. */
+.album-page .backdrop-image {
+    height: 320px;
+    object-fit: cover;
+    object-position: top;
+}
+
 .album-header,
 .alternates,
 .tracks {
