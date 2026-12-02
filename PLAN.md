@@ -220,17 +220,17 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Opens when an artist is selected, such as from the Artists grid.
 - Follows `./music/new.html`: a large background image across the top, fading at the bottom into a fixed theme colour, not one from the image. No biographies.
 - The stylised name sits over the image at the bottom left, falling back to the artist's name as text.
-- Play and Shuffle buttons sit over the image at the bottom right.
-- The artist's albums are a row or grid below, on the solid colour. Selecting one opens its album page.
-- A Back button at the top left returns to the previous view.
+- Play and Shuffle buttons sit over the image at the bottom right. They add the artist, or the artist shuffled, to the end of the queue, without changing what is playing.
+- The artist's albums are a grid below, on the solid colour, with their years. Selecting one opens its album page.
+- A Back button at the top left returns to the previous view. It follows the full navigation history, which opening a tab clears.
 
 ### Album page
 
 - Opens when an album is selected, from the Albums grid or an artist page.
-- The background is the album artist's image, fading into the same theme colour as the artist page.
-- The album's cover is shown large, over the background.
-- A list of the album's tracks, each with its track number.
-- Alternate tracklists are listed on the page, and each is a sub-page.
+- The background is the album artist's image, fading into the same theme colour as the artist page. It is cropped short, so that it fades out before the tracks.
+- The album's cover is shown large, over the background. Beside it are the title, the album artist, which opens their page, the date, and Play and Shuffle buttons that work as on the artist page.
+- A list of the tracks in the album's default tracklist, each with its track number, so tracks that it leaves out are hidden. Without a default, every track is listed. Selecting a track adds it alone to the end of the queue.
+- Alternate tracklists are listed on the page, and each is a sub-page, where Play and Shuffle queue that tracklist.
 - A Back button at the top left, as on the artist page.
 
 ### Window resizing
@@ -251,9 +251,6 @@ Collapsing because the window is too short lasts until it is resized again, and 
 - The exact width and height breakpoints.
 - When the window gets taller after collapsing the panel itself, does the panel return to the saved choice, or stay collapsed until toggled?
 - In the narrow layout, can the content area be reached other than by widening the window?
-- Does the album page have Play and Shuffle buttons? Where do the album's title and artist go?
-- Does selecting a track in an album's list play from that track, or add it to the queue?
-- Does Back follow the full navigation history, or go up one level?
 - Where is artist ordering chosen?
 
 ## Architecture
@@ -314,7 +311,7 @@ Not reused:
    1. The window, replacing the headless loop: the sidebar, with a collapsible now-playing panel holding the controls, the content area and notices. (done 2026-12-03)
    2. The artwork asset handler, with the cover in the now-playing panel. (done 2026-12-03)
    3. Tabs, with the Artists and Albums grids, and a placeholder for Playlists. (done 2026-12-03)
-   4. Artist pages, with Play and Shuffle, and album pages, with alternate tracklists as sub-pages. Back buttons.
+   4. Artist pages, with Play and Shuffle, and album pages, with alternate tracklists as sub-pages. Back buttons. (done 2026-12-03)
    5. The two-list queue.
    6. The History tab.
    7. Artist ordering.
