@@ -87,21 +87,26 @@ impl Artwork {
 }
 
 /// An image from the library, from its path relative to the library. Without one, or if it can't
-/// be loaded, this is a placeholder.
+/// be loaded, this is the fallback, or else a placeholder.
 #[component]
-pub(super) fn ArtworkImage(path: Option<PathBuf>, class: &'static str) -> Element {
+pub(super) fn ArtworkImage(
+    path: Option<PathBuf>,
+    class: &'static str,
+    fallback: Option<Element>,
+) -> Element {
     // The URL that failed, so that another one is tried.
     let mut failed = use_signal(|| None::<String>);
     let url = path.map(|path| Artwork::url(&path));
-    match url.filter(|url| failed.read().as_ref() != Some(url)) {
-        Some(url) => rsx! {
+    match (url.filter(|url| failed.read().as_ref() != Some(url)), fallback) {
+        (Some(url), _) => rsx! {
             img {
                 class,
                 src: url.clone(),
                 onerror: move |_| failed.set(Some(url.clone())),
             }
         },
-        None => rsx! {
+        (None, Some(fallback)) => fallback,
+        (None, None) => rsx! {
             div { class: "{class} placeholder", "♪" }
         },
     }

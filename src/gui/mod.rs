@@ -2,10 +2,13 @@
 
 mod artwork;
 mod content;
+mod enqueue;
 mod grids;
 mod library;
+mod navigation;
 mod notices;
 mod now_playing;
+mod pages;
 
 use std::{path::Path, sync::Arc, time::Duration};
 
@@ -21,7 +24,7 @@ use crate::{
     player::{Command, Commands, Player, PlayerState},
 };
 
-use self::{artwork::Artwork, content::Content, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying};
+use self::{artwork::Artwork, content::Content, enqueue::Enqueuer, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -96,11 +99,13 @@ fn use_watch<T: Clone + 'static>(receiver: impl FnOnce() -> watch::Receiver<T>) 
 fn App() -> Element {
     let session = use_context::<Session>();
     Artwork::use_handler(Arc::clone(&session.root));
-    use_context_provider(|| Remote(CopyValue::new(session.player.commands().clone())));
+    let remote = use_context_provider(|| Remote(CopyValue::new(session.player.commands().clone())));
     let state = use_watch(|| session.player.state());
     let position = use_watch(|| session.player.position());
     use_context_provider(|| Live { state, position });
     let mut notices = use_context_provider(NoticeList::default);
+    let library = use_context::<SharedLibrary>();
+    use_context_provider(|| Enqueuer::new(library, remote, notices));
 
     use_hook(|| {
         let player = Arc::clone(&session.player);

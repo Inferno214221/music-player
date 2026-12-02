@@ -2,6 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use derive_more::{Display, Error, From};
 use diesel::QueryResult;
+use dioxus::prelude::*;
 
 use crate::library::Library;
 
@@ -36,5 +37,30 @@ impl SharedLibrary {
         }).await;
         let rows = result.map_err(|_| QueryError::Stopped)?;
         Ok(rows?)
+    }
+}
+
+/// Reads from the library once, and again only if the component is recreated.
+pub(super) fn use_query<T, Q>(query: Q) -> Resource<Result<T, QueryError>>
+where
+    T: Send + 'static,
+    Q: Fn(&mut Library) -> QueryResult<T> + Clone + Send + 'static,
+{
+    let library = use_context::<SharedLibrary>();
+    use_resource(move || {
+        let (library, query) = (library.clone(), query.clone());
+        async move { library.query(query).await }
+    })
+}
+
+/// Shows rows once they have been read, or why they couldn't be.
+pub(super) fn loaded<T>(
+    rows: &Option<Result<T, QueryError>>,
+    show: impl FnOnce(&T) -> Element,
+) -> Element {
+    match rows {
+        None => rsx! { div { class: "status", "Loading…" } },
+        Some(Err(error)) => rsx! { div { class: "status", "{error}" } },
+        Some(Ok(rows)) => show(rows),
     }
 }

@@ -248,6 +248,195 @@ input[type="range"] {
     font-size: 0.9em;
 }
 
+.tile {
+    padding: 6px;
+    text-align: left;
+}
+
+.detail {
+    color: #999;
+}
+
+/* Artist and album pages */
+
+.backdrop {
+    position: relative;
+}
+
+.backdrop-image {
+    display: block;
+    width: 100%;
+}
+
+.backdrop-image.missing {
+    height: 240px;
+}
+
+.fade {
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(#0000, #000);
+}
+
+.back {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 1;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background-color: #0008;
+    font-size: 1.2em;
+}
+
+.play-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.action {
+    padding: 8px 18px;
+    border-radius: 20px;
+    background-color: #eeeeef;
+    color: #000;
+    font-weight: bold;
+}
+
+.action:hover {
+    background-color: #fff;
+    color: #000;
+}
+
+.hero {
+    position: relative;
+}
+
+.hero-name {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    max-width: 60%;
+    padding: 30px;
+}
+
+.hero-name h1 {
+    margin: 0;
+    font-size: 50px;
+}
+
+.stylised-name {
+    display: block;
+    max-width: 100%;
+    max-height: 200px;
+}
+
+.hero-actions {
+    position: absolute;
+    right: 30px;
+    bottom: 30px;
+}
+
+.album-page {
+    position: relative;
+}
+
+.album-page > .backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+}
+
+.album-header,
+.alternates,
+.tracks {
+    position: relative;
+}
+
+.album-header {
+    display: flex;
+    align-items: flex-end;
+    gap: 32px;
+    padding: 80px 30px 24px;
+}
+
+.album-cover {
+    display: flex;
+    flex-shrink: 0;
+    width: 240px;
+    aspect-ratio: 1;
+    object-fit: cover;
+    box-shadow: 0 4px 24px #000c;
+}
+
+.album-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+}
+
+.album-info h1 {
+    margin: 0;
+    font-size: 2.2em;
+}
+
+.album-info .play-buttons {
+    margin-top: 12px;
+}
+
+.tracklist-name {
+    font-size: 1.2em;
+    color: #ccc;
+}
+
+.link {
+    padding: 0;
+    font-size: 1.1em;
+}
+
+.link:hover {
+    background: none;
+    text-decoration: underline;
+}
+
+.alternates {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 0 30px 16px;
+}
+
+.chip {
+    padding: 4px 12px;
+    border: 1px solid #444;
+    border-radius: 14px;
+}
+
+.tracks {
+    margin: 0;
+    padding: 0 30px 30px;
+    list-style: none;
+}
+
+.track {
+    display: grid;
+    grid-template-columns: 3em 1fr auto;
+    gap: 12px;
+    width: 100%;
+    padding: 8px;
+    text-align: left;
+}
+
+.track .number {
+    color: #999;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
 /* Notices, as a popup at the bottom right */
 
 .notices {

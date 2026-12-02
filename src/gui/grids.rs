@@ -2,64 +2,81 @@
 
 use dioxus::prelude::*;
 
-use super::{artwork::ArtworkImage, library::{QueryError, SharedLibrary}};
-use crate::{library::Library, model::{Album, Artist}};
-
-/// Reads from the library once, and again only if the component is recreated.
-fn use_query<T: Send + 'static>(
-    query: fn(&mut Library) -> diesel::QueryResult<T>,
-) -> Resource<Result<T, QueryError>> {
-    let library = use_context::<SharedLibrary>();
-    use_resource(move || {
-        let library = library.clone();
-        async move { library.query(query).await }
-    })
-}
-
-/// Shows rows once they have been read, or why they couldn't be.
-fn loaded<T>(rows: &Option<Result<T, QueryError>>, show: impl FnOnce(&T) -> Element) -> Element {
-    match rows {
-        None => rsx! { div { class: "status", "Loading…" } },
-        Some(Err(error)) => rsx! { div { class: "status", "{error}" } },
-        Some(Ok(rows)) => show(rows),
-    }
-}
+use super::{
+    artwork::ArtworkImage,
+    library::{loaded, use_query},
+    navigation::{Navigator, View},
+};
+use crate::model::{Album, ArcStr, Artist};
 
 /// Every album artist, in library order.
 #[component]
 pub(super) fn ArtistGrid() -> Element {
+    let navigator = use_context::<Navigator>();
     let artists = use_query(|library| library.artists());
-    loaded(&artists.read(), |artists: &Vec<Artist>| rsx! {
-        div { class: "grid",
-            for artist in artists {
-                div { key: "{artist.dir()}", class: "tile",
-                    ArtworkImage {
-                        path: artist.mug().map(|mug| mug.to_path_buf()),
-                        class: "tile-image",
+
+    rsx! {
+        div { class: "page",
+            {loaded(&artists.read(), |artists: &Vec<Artist>| rsx! {
+                div { class: "grid",
+                    for artist in artists {
+                        button {
+                            key: "{artist.dir()}",
+                            class: "tile",
+                            onclick: {
+                                let view = View::Artist(artist.dir().clone());
+                                move |_| navigator.open(view.clone())
+                            },
+                            ArtworkImage {
+                                path: artist.mug().map(|mug| mug.to_path_buf()),
+                                class: "tile-image",
+                            }
+                            div { class: "tile-title", "{artist.name()}" }
+                        }
                     }
-                    div { class: "tile-title", "{artist.name()}" }
                 }
-            }
+            })}
         }
-    })
+    }
 }
 
 /// Every album, in library order.
 #[component]
 pub(super) fn AlbumGrid() -> Element {
     let albums = use_query(|library| library.all_albums());
-    loaded(&albums.read(), |albums: &Vec<(Album, Artist)>| rsx! {
-        div { class: "grid",
-            for (album, artist) in albums {
-                div { key: "{album.dir()}", class: "tile",
-                    ArtworkImage {
-                        path: album.cover().map(|cover| cover.to_path_buf()),
-                        class: "tile-image",
+
+    rsx! {
+        div { class: "page",
+            {loaded(&albums.read(), |albums: &Vec<(Album, Artist)>| rsx! {
+                div { class: "grid",
+                    for (album, artist) in albums {
+                        AlbumTile {
+                            key: "{album.dir()}",
+                            album: album.clone(),
+                            detail: artist.name().clone(),
+                        }
                     }
-                    div { class: "tile-title", "{album.title()}" }
-                    div { class: "tile-detail", "{artist.name()}" }
                 }
-            }
+            })}
         }
-    })
+    }
+}
+
+/// An album in a grid, which opens its page.
+#[component]
+pub(super) fn AlbumTile(album: Album, detail: ArcStr) -> Element {
+    let navigator = use_context::<Navigator>();
+    let view = View::Album(album.dir().clone());
+    rsx! {
+        button {
+            class: "tile",
+            onclick: move |_| navigator.open(view.clone()),
+            ArtworkImage {
+                path: album.cover().map(|cover| cover.to_path_buf()),
+                class: "tile-image",
+            }
+            div { class: "tile-title", "{album.title()}" }
+            div { class: "tile-detail", "{detail}" }
+        }
+    }
 }
