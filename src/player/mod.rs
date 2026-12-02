@@ -3,10 +3,10 @@ mod core;
 #[cfg(test)]
 mod tests;
 
-use std::{path::PathBuf, sync::{Arc, mpsc::{self, RecvTimeoutError}}, thread::{self, JoinHandle}, time::{Duration, Instant}};
+use std::{path::PathBuf, sync::{Arc, Mutex, mpsc::{self, RecvTimeoutError}}, thread::{self, JoinHandle}, time::{Duration, Instant}};
 
 use derive_more::{Display, Error};
-use tokio::sync::{mpsc as async_mpsc, watch};
+use tokio::sync::{Mutex as AsyncMutex, mpsc as async_mpsc, watch};
 
 use crate::{audio::{AudioEvent, AudioEvents, Output, OutputError, Volume}, history::History, model::TrackPath, queue::{Entry, EntryId, Play, Queue}, state::{Saved, State}};
 
@@ -108,13 +108,14 @@ impl Commands {
     }
 }
 
-/// The player core, which runs on its own thread until this is dropped.
+/// The player core, which runs on its own thread until this is shut down or dropped. Every method
+/// takes `&self`, so it can be shared.
 pub struct Player {
     commands: Commands,
     state: watch::Receiver<PlayerState>,
     position: watch::Receiver<Duration>,
-    notices: async_mpsc::UnboundedReceiver<Notice>,
-    thread: Option<JoinHandle<()>>,
+    notices: AsyncMutex<async_mpsc::UnboundedReceiver<Notice>>,
+    thread: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl Player {
@@ -164,8 +165,8 @@ impl Player {
             commands: Commands(messages),
             state: state_receiver,
             position: position_receiver,
-            notices,
-            thread: Some(thread),
+            notices: AsyncMutex::new(notices),
+            thread: Mutex::new(Some(thread)),
         };
         result.recv().unwrap_or_else(|_| {
             Err(OutputError::Device("the player core stopped while opening it".to_owned()))
@@ -215,16 +216,24 @@ impl Player {
         self.position.clone()
     }
 
-    pub async fn next_notice(&mut self) -> Option<Notice> {
-        self.notices.recv().await
+    /// Waits for a notice. If several tasks wait, each notice goes to only one of them.
+    pub async fn next_notice(&self) -> Option<Notice> {
+        self.notices.lock().await.recv().await
+    }
+
+    /// Stops the core, waiting for it to handle every command sent before, and to save its
+    /// position. Later commands fail. Does nothing if it has already stopped.
+    pub fn shutdown(&self) {
+        let _ = self.commands.0.send(Message::Shutdown);
+        let thread = self.thread.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
+        if let Some(thread) = thread {
+            let _ = thread.join();
+        }
     }
 }
 
 impl Drop for Player {
     fn drop(&mut self) {
-        let _ = self.commands.0.send(Message::Shutdown);
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
+        self.shutdown();
     }
 }

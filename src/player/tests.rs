@@ -622,9 +622,11 @@ fn runs_on_its_own_thread() {
     player.commands().send(Command::Play).unwrap();
     let commands = player.commands().clone();
     let state = player.state();
-    // Dropping waits for the core, which handles every command first.
-    drop(player);
+    // Shutting down waits for the core, which handles every command first.
+    player.shutdown();
     assert!(!state.borrow().paused);
     assert_eq!(state.borrow().current_track().unwrap().title().as_str(), "X1");
     assert!(commands.send(Command::Pause).is_err());
+    // Dropping after shutting down does nothing more.
+    drop(player);
 }

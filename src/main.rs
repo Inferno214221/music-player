@@ -66,7 +66,7 @@ impl Args {
 }
 
 /// Prints what the player does until it is asked to quit.
-async fn run(mut player: Player, root: &Path) -> Result<()> {
+async fn run(player: Player, root: &Path) -> Result<()> {
     let quit = Arc::new(Notify::new());
     let controls = MediaControls::connect(&player, root, Arc::clone(&quit)).await?;
     let controls = tokio::spawn(controls.run());
