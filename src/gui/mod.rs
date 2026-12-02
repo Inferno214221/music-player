@@ -9,6 +9,7 @@ mod navigation;
 mod notices;
 mod now_playing;
 mod pages;
+mod queue_list;
 
 use std::{path::Path, sync::Arc, time::Duration};
 
@@ -24,7 +25,7 @@ use crate::{
     player::{Command, Commands, Player, PlayerState},
 };
 
-use self::{artwork::Artwork, content::Content, enqueue::Enqueuer, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying};
+use self::{artwork::Artwork, content::Content, enqueue::Enqueuer, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -139,8 +140,7 @@ fn App() -> Element {
         div { class: "app",
             aside { class: "sidebar",
                 NowPlaying {}
-                // Filled in by a later step.
-                section { class: "queue" }
+                QueueList {}
             }
             Content {}
             Notices {}

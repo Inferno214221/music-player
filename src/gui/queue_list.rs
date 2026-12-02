@@ -1,0 +1,179 @@
+//! The queue, in the sidebar: each item beside the tracks that it yielded.
+
+use dioxus::prelude::*;
+
+use super::{Live, Remote, format_time};
+use crate::{
+    player::Command,
+    queue::{Enqueue, EntryId, Modifier, Play},
+};
+
+/// Where an entry or track is, relative to the current track.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Progress {
+    Played,
+    Current,
+    Upcoming,
+}
+
+impl Progress {
+    /// Compares two positions, where the first is being described.
+    fn of(index: usize, current: Option<usize>) -> Self {
+        match current {
+            // At the end of the queue, everything has played.
+            None => Progress::Played,
+            Some(current) if index < current => Progress::Played,
+            Some(current) if index == current => Progress::Current,
+            Some(_) => Progress::Upcoming,
+        }
+    }
+
+    fn class(self) -> &'static str {
+        match self {
+            Progress::Played => "played",
+            Progress::Current => "current",
+            Progress::Upcoming => "",
+        }
+    }
+}
+
+/// An entry being dragged to a new place.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Drag {
+    id: EntryId,
+    from: usize,
+    /// The index of the entry that it is over, which it would take the place of.
+    over: Option<usize>,
+}
+
+#[component]
+pub(super) fn QueueList() -> Element {
+    let remote = use_context::<Remote>();
+    let Live { state, .. } = use_context();
+    let drag = use_signal(|| None::<Drag>);
+
+    let state = state.read();
+    let current = state.queue.current_index();
+    let entries = state.queue.entries();
+
+    rsx! {
+        section { class: "queue",
+            div { class: "queue-header",
+                span { "Queue" }
+                if !entries.is_empty() {
+                    button {
+                        class: "clear",
+                        title: "Remove every entry",
+                        onclick: move |_| remote.send(Command::Clear),
+                        "Clear"
+                    }
+                }
+            }
+            if entries.is_empty() {
+                div { class: "status", "Nothing is queued." }
+            }
+            for (index, entry) in entries.iter().enumerate() {
+                QueueEntry {
+                    key: "{entry.id().number()}",
+                    index,
+                    progress: Progress::of(index, current),
+                    drag,
+                }
+            }
+        }
+    }
+}
+
+/// An item, beside its tracks. It can be dragged onto another entry to take its place.
+#[component]
+fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> Element {
+    let remote = use_context::<Remote>();
+    let Live { state, .. } = use_context();
+    let state = state.read();
+    // The entry is read here rather than passed in, because comparing entries would be slow.
+    let Some(entry) = state.queue.entries().get(index) else { return rsx! {} };
+    let id = entry.id();
+    let first = &entry.tracks()[0];
+    let (title, detail) = describe(entry.item(), first);
+    let drop_class = match drag() {
+        Some(Drag { from, over: Some(over), .. }) if over == index && from < index => "drop-after",
+        Some(Drag { from, over: Some(over), .. }) if over == index && from > index => "drop-before",
+        _ => "",
+    };
+
+    rsx! {
+        div {
+            class: "entry {progress.class()} {drop_class}",
+            draggable: "true",
+            ondragstart: move |_| drag.set(Some(Drag { id, from: index, over: None })),
+            ondragover: move |_| {
+                if let Some(current) = drag() && current.over != Some(index) {
+                    drag.set(Some(Drag { over: Some(index), ..current }));
+                }
+            },
+            ondrop: move |_| {
+                if let Some(Drag { id, from, .. }) = drag.take() && from != index {
+                    remote.send(Command::Move(id, index));
+                }
+            },
+            ondragend: move |_| drag.set(None),
+            div { class: "entry-item",
+                div { class: "entry-title", title: title.as_str(), {title.as_str()} }
+                div { class: "entry-detail", {detail} }
+                div { class: "entry-actions",
+                    if entry.tracks().len() > 1 {
+                        button {
+                            title: "Replace with an entry for each track",
+                            onclick: move |_| remote.send(Command::Decompose(id)),
+                            "⇉"
+                        }
+                    }
+                    button {
+                        title: "Remove from the queue",
+                        onclick: move |_| remote.send(Command::Remove(id)),
+                        "×"
+                    }
+                }
+            }
+            ol { class: "entry-tracks",
+                for (track_index, track) in entry.tracks().iter().enumerate() {
+                    li { key: "{track_index}",
+                        button {
+                            class: "queue-track {track_progress(progress, track_index, entry.cursor()).class()}",
+                            title: "{track.artist_text()} — {track.title()}",
+                            onclick: move |_| remote.send(Command::Select(id, track_index)),
+                            span { class: "queue-track-title", "{track.title()}" }
+                            span { class: "time", {format_time(*track.duration())} }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Only the current entry's cursor is meaningful. Every track of another entry has the same
+/// progress as the entry.
+fn track_progress(entry: Progress, index: usize, cursor: usize) -> Progress {
+    match entry {
+        Progress::Current => Progress::of(index, Some(cursor)),
+        other => other,
+    }
+}
+
+/// A title and detail for an item, from its first track.
+fn describe(item: &Enqueue, first: &Play) -> (String, String) {
+    match item {
+        Enqueue::Track(_) => (first.title().to_string(), first.artist_text().to_string()),
+        Enqueue::Album(_) => (first.album().title().to_string(), first.artist().name().to_string()),
+        Enqueue::Tracklist(path) => {
+            let name = path.as_path().file_stem().unwrap_or_default().to_string_lossy();
+            (format!("{} ({name})", first.album().title()), first.artist().name().to_string())
+        },
+        Enqueue::Artist(_) => (first.artist().name().to_string(), "Every album".to_owned()),
+        Enqueue::Modified(Modifier::Shuffled, inner) => {
+            let (title, detail) = describe(inner, first);
+            (format!("🔀 {title}"), detail)
+        },
+    }
+}
