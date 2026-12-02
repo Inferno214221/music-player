@@ -95,6 +95,10 @@ input[type="range"] {
     padding: 6px 8px 6px 12px;
     border-right: 1px solid #222;
     cursor: grab;
+    /* Otherwise WebKit selects and drags the text, rather than the entry. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: element;
 }
 
 .entry.current .entry-item {

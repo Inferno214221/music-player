@@ -102,22 +102,27 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
     };
 
     rsx! {
+        // The whole entry accepts drops, but only its item can be dragged.
         div {
             class: "entry {progress.class()} {drop_class}",
-            draggable: "true",
-            ondragstart: move |_| drag.set(Some(Drag { id, from: index, over: None })),
-            ondragover: move |_| {
+            ondragover: move |event| {
+                // Allows the drop.
+                event.prevent_default();
                 if let Some(current) = drag() && current.over != Some(index) {
                     drag.set(Some(Drag { over: Some(index), ..current }));
                 }
             },
-            ondrop: move |_| {
+            ondrop: move |event| {
+                event.prevent_default();
                 if let Some(Drag { id, from, .. }) = drag.take() && from != index {
                     remote.send(Command::Move(id, index));
                 }
             },
-            ondragend: move |_| drag.set(None),
-            div { class: "entry-item",
+            div {
+                class: "entry-item",
+                draggable: "true",
+                ondragstart: move |_| drag.set(Some(Drag { id, from: index, over: None })),
+                ondragend: move |_| drag.set(None),
                 div { class: "entry-title", title: title.as_str(), {title.as_str()} }
                 div { class: "entry-detail", {detail} }
                 div { class: "entry-actions",
