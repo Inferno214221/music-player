@@ -77,6 +77,6 @@ fn main() -> Result<()> {
     let config = Config { volume: args.volume, ..Config::default() };
     let player = Player::spawn(root, config, history, state, saved, RodioOutput::open)?;
     args.apply(&player, &mut library)?;
-    gui::launch(player, library.root());
+    gui::launch(player, library);
     Ok(())
 }

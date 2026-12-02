@@ -51,7 +51,7 @@ input[type="range"] {
 
 .content {
     min-width: 0;
-    overflow-y: auto;
+    min-height: 0;
 }
 
 /* Now playing, expanded */
@@ -71,12 +71,16 @@ input[type="range"] {
     object-fit: cover;
 }
 
-.cover.placeholder {
+.placeholder {
     display: flex;
     align-items: center;
     justify-content: center;
     background-color: #1a1a1a;
     color: #444;
+    font-size: 48px;
+}
+
+.cover.placeholder {
     font-size: 96px;
 }
 
@@ -168,6 +172,80 @@ input[type="range"] {
 .now-playing.collapsed .toggle {
     top: 50%;
     transform: translateY(-50%);
+}
+
+/* Tabs */
+
+.content {
+    display: flex;
+    flex-direction: column;
+}
+
+.tabs {
+    display: flex;
+    gap: 4px;
+    padding: 8px 16px 0;
+    border-bottom: 1px solid #222;
+}
+
+.tab {
+    padding: 8px 16px;
+    border-radius: 4px 4px 0 0;
+    border-bottom: 2px solid transparent;
+    color: #999;
+}
+
+.tab.open {
+    color: #eeeeef;
+    border-bottom-color: #eeeeef;
+}
+
+.page {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.status {
+    padding: 24px;
+    color: #999;
+}
+
+/* Grids of artists and albums */
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 24px 20px;
+    padding: 20px;
+}
+
+.tile {
+    min-width: 0;
+}
+
+.tile-image {
+    display: flex;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.tile-title,
+.tile-detail {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tile-title {
+    margin-top: 6px;
+}
+
+.tile-detail {
+    color: #999;
+    font-size: 0.9em;
 }
 
 /* Notices, as a popup at the bottom right */

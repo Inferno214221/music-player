@@ -1,6 +1,9 @@
 //! The desktop interface, which sends commands to the player core and shows its state.
 
 mod artwork;
+mod content;
+mod grids;
+mod library;
 mod notices;
 mod now_playing;
 
@@ -13,11 +16,12 @@ use dioxus::{
 use tokio::sync::{Notify, watch};
 
 use crate::{
+    library::Library,
     media_controls::MediaControls,
     player::{Command, Commands, Player, PlayerState},
 };
 
-use self::{artwork::Artwork, notices::{Notices, NoticeList}, now_playing::NowPlaying};
+use self::{artwork::Artwork, content::Content, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -30,7 +34,8 @@ struct Session {
 }
 
 /// Opens the window, which runs until it is closed. The player is shut down as the app exits.
-pub fn launch(player: Player, root: &Path) {
+pub fn launch(player: Player, library: Library) {
+    let root = library.root().into();
     let player = Arc::new(player);
     let on_exit = Arc::clone(&player);
     let window = WindowBuilder::new()
@@ -48,7 +53,8 @@ pub fn launch(player: Player, root: &Path) {
         });
     LaunchBuilder::desktop()
         .with_cfg(config)
-        .with_context(Session { player, root: root.into() })
+        .with_context(Session { player, root })
+        .with_context(SharedLibrary::new(library))
         .launch(App);
 }
 
@@ -131,8 +137,7 @@ fn App() -> Element {
                 // Filled in by a later step.
                 section { class: "queue" }
             }
-            // Filled in by later steps: the tabs and the current page.
-            main { class: "content" }
+            Content {}
             Notices {}
         }
     }
