@@ -312,7 +312,7 @@ Not reused:
 3. **Player core** (done 2026-12-01): queue with lazy audio loading, seek, previous, decompose, `Shuffled`, history, saved queue. *Done when it runs headless, with queue tests.* Media keys were brought forward from milestone 4, and volume control was added.
 4. **GUI, first daily version**: artist and album pages, two-list queue, history, transport controls, including volume, alternate tracklists, artist ordering and shuffle. "Artist ordering" is the order of an artist's albums when the artist is queued. Done in steps, checking in after each:
    1. The window, replacing the headless loop: the sidebar, with a collapsible now-playing panel holding the controls, the content area and notices. (done 2026-12-03)
-   2. The artwork asset handler, with the cover in the now-playing panel.
+   2. The artwork asset handler, with the cover in the now-playing panel. (done 2026-12-03)
    3. Tabs, with the Artists and Albums grids, and a placeholder for Playlists.
    4. Artist pages, with Play and Shuffle, and album pages, with alternate tracklists as sub-pages. Back buttons.
    5. The two-list queue.
