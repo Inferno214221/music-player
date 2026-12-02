@@ -1,7 +1,7 @@
 //! The desktop interface, which sends commands to the player core and shows its state.
 
 mod notices;
-mod transport;
+mod now_playing;
 
 use std::{path::Path, sync::Arc, time::Duration};
 
@@ -16,7 +16,7 @@ use crate::{
     player::{Command, Commands, Player, PlayerState},
 };
 
-use self::{notices::{Notices, NoticeList}, transport::Transport};
+use self::{notices::{Notices, NoticeList}, now_playing::NowPlaying};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -124,12 +124,14 @@ fn App() -> Element {
     rsx! {
         style { {STYLE} }
         div { class: "app",
-            // Filled in by later steps: the artist list, the current page and the queue.
-            nav { class: "sidebar" }
-            main { class: "page" }
-            aside { class: "queue" }
+            aside { class: "sidebar",
+                NowPlaying {}
+                // Filled in by a later step.
+                section { class: "queue" }
+            }
+            // Filled in by later steps: the tabs and the current page.
+            main { class: "content" }
             Notices {}
-            Transport {}
         }
     }
 }

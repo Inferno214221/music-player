@@ -1,0 +1,145 @@
+use std::time::Duration;
+
+use dioxus::prelude::*;
+
+use super::{Live, Remote, format_time};
+use crate::{audio::Volume, player::Command};
+
+/// The current track and its controls, at the top of the sidebar. When collapsed, it is a single
+/// row, without the stop button, seek bar or volume.
+#[component]
+pub(super) fn NowPlaying() -> Element {
+    let mut collapsed = use_signal(|| false);
+    let class = if collapsed() { "now-playing collapsed" } else { "now-playing" };
+
+    rsx! {
+        section { class,
+            // Replaced by the cover once there is an asset handler for artwork.
+            div { class: "cover placeholder", "♪" }
+            TrackInfo {}
+            Buttons { full: !collapsed() }
+            if !collapsed() {
+                SeekBar {}
+                VolumeSlider {}
+            }
+            button {
+                class: "toggle",
+                title: if collapsed() { "Expand" } else { "Collapse" },
+                onclick: move |_| collapsed.toggle(),
+                if collapsed() { "▾" } else { "▴" }
+            }
+        }
+    }
+}
+
+#[component]
+fn TrackInfo() -> Element {
+    let Live { state, .. } = use_context();
+    let state = state.read();
+
+    rsx! {
+        div { class: "track-info",
+            match state.current_track() {
+                Some(track) => rsx! {
+                    div { class: "title", "{track.title()}" }
+                    div { class: "detail", "{track.artist_text()} — {track.album().title()}" }
+                },
+                None => rsx! {
+                    div { class: "title", "Nothing playing" }
+                },
+            }
+        }
+    }
+}
+
+/// Previous, play or pause, and next, with stop between them if `full`.
+#[component]
+fn Buttons(full: bool) -> Element {
+    let remote = use_context::<Remote>();
+    let Live { state, .. } = use_context();
+    let paused = state.read().paused;
+
+    rsx! {
+        div { class: "buttons",
+            button { title: "Previous", onclick: move |_| remote.send(Command::Previous), "⏮" }
+            button {
+                title: if paused { "Play" } else { "Pause" },
+                onclick: move |_| remote.send(Command::PlayPause),
+                if paused { "▶" } else { "⏸" }
+            }
+            if full {
+                button { title: "Stop", onclick: move |_| remote.send(Command::Stop), "⏹" }
+            }
+            button { title: "Next", onclick: move |_| remote.send(Command::Next), "⏭" }
+        }
+    }
+}
+
+/// The position in the current track, which is only sought once the slider is released. This is
+/// the only part that changes as the track plays.
+#[component]
+fn SeekBar() -> Element {
+    let remote = use_context::<Remote>();
+    let Live { state, position } = use_context();
+    // A position being dragged to.
+    let mut dragging = use_signal(|| None::<Duration>);
+
+    let length = state.read().current_track().map(|track| *track.duration());
+    let shown = dragging().unwrap_or(position()).min(length.unwrap_or_default());
+
+    rsx! {
+        div { class: "seek",
+            span { class: "time", {format_time(shown)} }
+            input {
+                r#type: "range",
+                min: 0,
+                max: millis(length.unwrap_or_default()),
+                value: millis(shown),
+                disabled: length.is_none(),
+                oninput: move |event| dragging.set(parse_millis(&event.value())),
+                onchange: move |event| {
+                    if let Some(position) = parse_millis(&event.value()) {
+                        remote.send(Command::Seek(position));
+                    }
+                    dragging.set(None);
+                },
+            }
+            span { class: "time", {format_time(length.unwrap_or_default())} }
+        }
+    }
+}
+
+#[component]
+fn VolumeSlider() -> Element {
+    let remote = use_context::<Remote>();
+    let Live { state, .. } = use_context();
+    let volume = (state.read().volume.position() * 100.0).round();
+
+    rsx! {
+        div { class: "volume",
+            span { title: "Volume", "🔊" }
+            input {
+                r#type: "range",
+                min: 0,
+                max: 100,
+                value: volume,
+                oninput: move |event| {
+                    let volume = event.value().parse().ok().and_then(Volume::from_percent);
+                    if let Some(volume) = volume {
+                        remote.send(Command::SetVolume(volume));
+                    }
+                },
+            }
+            span { class: "percent", "{volume}%" }
+        }
+    }
+}
+
+/// A range input's value, which can't hold a `u128`.
+fn millis(time: Duration) -> u64 {
+    time.as_millis().try_into().unwrap_or(u64::MAX)
+}
+
+fn parse_millis(value: &str) -> Option<Duration> {
+    value.parse().ok().map(Duration::from_millis)
+}

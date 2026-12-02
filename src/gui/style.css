@@ -14,6 +14,7 @@ button {
     color: inherit;
     font: inherit;
     cursor: pointer;
+    border-radius: 4px;
 }
 
 button:hover {
@@ -27,65 +28,62 @@ input[type="range"] {
 
 .app {
     display: grid;
-    grid-template-columns: 240px 1fr 320px;
-    grid-template-rows: 1fr auto auto;
-    grid-template-areas:
-        "sidebar page queue"
-        "notices notices notices"
-        "transport transport transport";
+    grid-template-columns: 360px 1fr;
     height: 100vh;
 }
 
+/* Sidebar */
+
 .sidebar {
-    grid-area: sidebar;
-    border-right: 1px solid #222;
-    overflow-y: auto;
-}
-
-.page {
-    grid-area: page;
-    overflow-y: auto;
-}
-
-.queue {
-    grid-area: queue;
-    border-left: 1px solid #222;
-    overflow-y: auto;
-}
-
-.notices {
-    grid-area: notices;
-    max-height: 120px;
-    overflow-y: auto;
-    padding: 4px 16px;
-    border-top: 1px solid #222;
-    background-color: #1a1308;
-}
-
-.notice {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.dismiss-all {
-    float: right;
-}
-
-.transport {
-    grid-area: transport;
-    display: grid;
-    grid-template-columns: 1fr 2fr 1fr;
-    align-items: center;
-    gap: 16px;
-    padding: 12px 16px;
-    border-top: 1px solid #222;
+    flex-direction: column;
+    min-height: 0;
+    border-right: 1px solid #222;
     background-color: #0d0d0d;
 }
 
-.track-info {
+.queue {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    border-top: 1px solid #222;
+}
+
+.content {
     min-width: 0;
+    overflow-y: auto;
+}
+
+/* Now playing, expanded */
+
+.now-playing {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 16px;
+}
+
+.cover {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+}
+
+.cover.placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #1a1a1a;
+    color: #444;
+    font-size: 96px;
+}
+
+.track-info {
+    width: 100%;
+    min-width: 0;
+    text-align: center;
 }
 
 .track-info > div {
@@ -99,46 +97,107 @@ input[type="range"] {
     font-size: 0.9em;
 }
 
-.controls {
+.buttons {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
 }
 
 .buttons button {
     font-size: 1.4em;
     padding: 2px 10px;
-    border-radius: 4px;
 }
 
-.seek {
+.seek,
+.volume {
     display: flex;
     align-items: center;
     gap: 8px;
     width: 100%;
 }
 
-.seek input {
+.seek input,
+.volume input {
     flex: 1;
+    min-width: 0;
 }
 
-.time {
-    font-variant-numeric: tabular-nums;
+.time,
+.percent {
     color: #999;
     font-size: 0.85em;
-}
-
-.volume {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
+    font-variant-numeric: tabular-nums;
 }
 
 .percent {
     width: 3em;
+    text-align: right;
+}
+
+.toggle {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    padding: 0 6px;
     color: #999;
+}
+
+/* Now playing, collapsed into one row */
+
+.now-playing.collapsed {
+    flex-direction: row;
+    padding: 8px 32px 8px 8px;
+}
+
+.now-playing.collapsed .cover {
+    width: 40px;
+    flex-shrink: 0;
+}
+
+.now-playing.collapsed .cover.placeholder {
+    font-size: 24px;
+}
+
+.now-playing.collapsed .track-info {
+    text-align: left;
+}
+
+.now-playing.collapsed .buttons button {
+    font-size: 1.1em;
+    padding: 2px 6px;
+}
+
+.now-playing.collapsed .toggle {
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+/* Notices, as a popup at the bottom right */
+
+.notices {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    max-width: 360px;
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+.notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 8px 8px 12px;
+    border-radius: 6px;
+    background-color: #2a2010;
+    box-shadow: 0 2px 8px #000c;
+    font-size: 0.9em;
+}
+
+.dismiss-all {
     font-size: 0.85em;
-    font-variant-numeric: tabular-nums;
+    color: #999;
 }
