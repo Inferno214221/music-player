@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory.
-- Milestones 1 to 3 have been approved so far, and are done. Later ones haven't been approved.
+- Milestones 1 to 4 have been approved so far, and 1 to 3 are done. Later ones haven't been approved.
 
 ## Library
 
@@ -180,13 +180,17 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 
 ## Interface
 
-- Desktop GUI, probably Dioxus. Linux only.
+- Desktop GUI, with Dioxus. Linux only.
+- To begin with, the layout is an artist list on the left, the current page in the centre and the queue on the right, with notices and a transport bar along the bottom.
+- The transport bar shows the current track, with previous, play or pause, stop and next buttons, a seek bar that seeks when released, and a volume slider.
+- Notices from the player are shown until dismissed.
 - The queue is two lists side by side: `Enqueue` items, and the `Play` items within the selected one.
 - History is hidden by default.
 - Artist pages follow `./music/new.html`: full-width background fading to black, with the stylised name at the bottom left. No biographies.
 - Media keys are required, through MPRIS.
 - MPRIS publishes the title, artist, length, track and disc numbers, album title, Album Artist and cover of the current track. The cover is a `file://` URL.
-- Until there is a GUI, the app is headless and controlled by media keys. Its arguments are `[--volume <percent>] [--clear] [--shuffle] [path]...`, where a path is an artist, album, track or tracklist to add to the queue.
+- The app's arguments are `[--volume <percent>] [--clear] [--shuffle] [path]...`, where a path is an artist, album, track or tracklist to add to the queue. They come from the headless version, which the GUI replaced, and apply at startup. They are kept for now, but should be reconsidered.
+- The app exits without dropping anything, so the player core is shut down explicitly when the event loop ends, to save its position.
 
 ## Architecture
 
@@ -198,8 +202,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 ### Runtime
 
 - Dioxus desktop provides a multi-thread Tokio runtime, so the app does not create its own. If one is ever started first, it must be multi-thread.
-- Until then, the headless `main.rs` starts a multi-thread runtime, and needs some extra features of `tokio`.
-- Otherwise, `tokio` is a direct dependency for channels only, such as `watch` for player state. The player core uses them from its own thread, so it can run and be tested without the GUI.
+- `tokio` is a direct dependency for channels only, such as `watch` for player state. The player core uses them from its own thread, so it can run and be tested without the GUI.
 - Diesel and scanning are synchronous. They run on ordinary threads or with `spawn_blocking`, never directly in a UI task.
 - A Dioxus task awaits state changes from the player core and updates signals.
 - Media keys are async, through MPRIS on D-Bus.
@@ -243,7 +246,12 @@ Not reused:
 1. **Spikes** (done 2026-12-01, on the `spikes` branch): gapless FLAC, local artwork in Dioxus, media keys, tags, Diesel read-only and attached databases. *Done when each crate is confirmed or replaced.* All were confirmed.
 2. **Library** (done 2026-12-01): scanner, schema, tracklists, ordering. *Done when every album and tracklist loads, with outliers reported.* All load, with no problems found in the collection. `history.sqlite` was left for milestone 3.
 3. **Player core** (done 2026-12-01): queue with lazy audio loading, seek, previous, decompose, `Shuffled`, history, saved queue. *Done when it runs headless, with queue tests.* Media keys were brought forward from milestone 4, and volume control was added.
-4. **GUI, first daily version**: artist and album pages, two-list queue, history, transport controls, including volume, alternate tracklists, artist ordering and shuffle.
+4. **GUI, first daily version**: artist and album pages, two-list queue, history, transport controls, including volume, alternate tracklists, artist ordering and shuffle. "Artist ordering" is the order of an artist's albums when the artist is queued. Done in steps, checking in after each:
+   1. The window, replacing the headless loop, with the player's state and transport controls. (done 2026-12-03)
+   2. The artwork asset handler, and the artist list, artist pages and album pages.
+   3. The two-list queue.
+   4. History.
+   5. Alternate tracklists, artist ordering and shuffle.
 5. **Playlists and sets**
 6. **SQL queries**
 7. **Further modifiers**: track and duration limits, and nesting in the GUI.
