@@ -204,7 +204,10 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 
 ### Queue
 
-- Two lists side by side: `Enqueue` items, and the `Play` items within the selected one.
+- Two columns: each `Enqueue` item on the left, beside every `Play` item that it yielded on the right. The whole queue is shown, not only a selected entry.
+- Played entries and tracks are dimmed, and the current entry and track are highlighted. The queue doesn't scroll by itself.
+- Selecting a track jumps to it. An entry can be removed or decomposed, and the queue can be cleared.
+- Entries are reordered by dragging an item onto another entry, which it takes the place of.
 
 ### Content area
 
@@ -272,7 +275,7 @@ Collapsing because the window is too short lasts until it is resized again, and 
 
 | Purpose | Candidate | Status |
 | --- | --- | --- |
-| GUI | Dioxus desktop 0.7 (webview) | Confirmed, with images outside the bundle |
+| GUI | Dioxus desktop 0.7 (webview) | Confirmed, with images outside the bundle. On desktop, its `DataTransfer` setters do nothing, but WebKitGTK only drops drags that carry data, so `gui/drag.js` gives each drag some |
 | Audio | rodio 0.23, decoding with Symphonia | Confirmed. Gapless, with exact seeking. FLAC output is sample-exact |
 | Database | Diesel 2.4 (SQLite) | Confirmed. 2.4 is required for the authorizer |
 | Tags | `lofty` 0.25 | Confirmed. Reads every file. FLAC values match `metaflac`, but MP3 values were only looked over |
