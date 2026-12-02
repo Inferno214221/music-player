@@ -181,16 +181,80 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 ## Interface
 
 - Desktop GUI, with Dioxus. Linux only.
-- To begin with, the layout is an artist list on the left, the current page in the centre and the queue on the right, with notices and a transport bar along the bottom.
-- The transport bar shows the current track, with previous, play or pause, stop and next buttons, a seek bar that seeks when released, and a volume slider.
-- Notices from the player are shown until dismissed.
-- The queue is two lists side by side: `Enqueue` items, and the `Play` items within the selected one.
-- History is hidden by default.
-- Artist pages follow `./music/new.html`: full-width background fading to black, with the stylised name at the bottom left. No biographies.
 - Media keys are required, through MPRIS.
 - MPRIS publishes the title, artist, length, track and disc numbers, album title, Album Artist and cover of the current track. The cover is a `file://` URL.
 - The app's arguments are `[--volume <percent>] [--clear] [--shuffle] [path]...`, where a path is an artist, album, track or tracklist to add to the queue. They come from the headless version, which the GUI replaced, and apply at startup. They are kept for now, but should be reconsidered.
 - The app exits without dropping anything, so the player core is shut down explicitly when the event loop ends, to save its position.
+
+### Layout
+
+Taken from whiteboard sketches. These describe layout and behaviour, not exact designs.
+
+- The window is a fixed-width **sidebar** on the left, the same on every page, and a **content area** on the right, which changes as the user navigates.
+- The sidebar holds the now-playing panel, with the queue below it filling the rest of its height.
+- **Notices** from the player are a small popup at the bottom right of the window, shown until dismissed.
+
+### Now-playing panel
+
+- **Expanded:** a large cover of the current track's album, the track's details, then previous, play or pause, stop and next buttons, a seek bar that seeks when released, and a volume slider.
+- **Collapsed:** a single row with a small cover, the track's details and the previous, play or pause and next buttons. Stop, the seek bar and volume are hidden.
+- The user switches between them with a manual toggle. Changing page doesn't collapse it, but resizing the window can (see [Window resizing](#window-resizing)).
+- The user's choice is saved in `state.sqlite`.
+- When the panel collapses, the queue grows upward into the space.
+
+### Queue
+
+- Two lists side by side: `Enqueue` items, and the `Play` items within the selected one.
+
+### Content area
+
+- Tabs across the top switch between top-level pages. More can be added later, so adding one should be easy.
+  1. **Artists**: a grid of album artists, in [order](#order). Other sort options may come later.
+  2. **Albums**: a grid of albums, like the artists' grid, in [order](#order).
+  3. **Playlists**: a placeholder until milestone 5.
+  4. **History**.
+- The last open tab is saved in `state.sqlite` and reopened at the next launch. Otherwise, it opens on Artists.
+
+### Artist page
+
+- Opens when an artist is selected, such as from the Artists grid.
+- Follows `./music/new.html`: a large background image across the top, fading at the bottom into a fixed theme colour, not one from the image. No biographies.
+- The stylised name sits over the image at the bottom left, falling back to the artist's name as text.
+- Play and Shuffle buttons sit over the image at the bottom right.
+- The artist's albums are a row or grid below, on the solid colour. Selecting one opens its album page.
+- A Back button at the top left returns to the previous view.
+
+### Album page
+
+- Opens when an album is selected, from the Albums grid or an artist page.
+- The background is the album artist's image, fading into the same theme colour as the artist page.
+- The album's cover is shown large, over the background.
+- A list of the album's tracks, each with its track number.
+- Alternate tracklists are listed on the page, and each is a sub-page.
+- A Back button at the top left, as on the artist page.
+
+### Window resizing
+
+The layout drops regions as the window gets smaller:
+
+| Window size | What's shown |
+| --- | --- |
+| Wide and tall enough | Everything |
+| Too narrow | The sidebar only: now playing and the queue |
+| Too narrow and too short | The now-playing panel only |
+| Wide enough but too short | Everything, with the now-playing panel collapsed |
+
+Collapsing because the window is too short lasts until it is resized again, and doesn't change the saved choice.
+
+### Open questions
+
+- The exact width and height breakpoints.
+- When the window gets taller after collapsing the panel itself, does the panel return to the saved choice, or stay collapsed until toggled?
+- In the narrow layout, can the content area be reached other than by widening the window?
+- Does the album page have Play and Shuffle buttons? Where do the album's title and artist go?
+- Does selecting a track in an album's list play from that track, or add it to the queue?
+- Does Back follow the full navigation history, or go up one level?
+- Where is artist ordering chosen?
 
 ## Architecture
 
@@ -247,11 +311,15 @@ Not reused:
 2. **Library** (done 2026-12-01): scanner, schema, tracklists, ordering. *Done when every album and tracklist loads, with outliers reported.* All load, with no problems found in the collection. `history.sqlite` was left for milestone 3.
 3. **Player core** (done 2026-12-01): queue with lazy audio loading, seek, previous, decompose, `Shuffled`, history, saved queue. *Done when it runs headless, with queue tests.* Media keys were brought forward from milestone 4, and volume control was added.
 4. **GUI, first daily version**: artist and album pages, two-list queue, history, transport controls, including volume, alternate tracklists, artist ordering and shuffle. "Artist ordering" is the order of an artist's albums when the artist is queued. Done in steps, checking in after each:
-   1. The window, replacing the headless loop, with the player's state and transport controls. (done 2026-12-03)
-   2. The artwork asset handler, and the artist list, artist pages and album pages.
-   3. The two-list queue.
-   4. History.
-   5. Alternate tracklists, artist ordering and shuffle.
+   1. The window, replacing the headless loop: the sidebar, with a collapsible now-playing panel holding the controls, the content area and notices. (done 2026-12-03)
+   2. The artwork asset handler, with the cover in the now-playing panel.
+   3. Tabs, with the Artists and Albums grids, and a placeholder for Playlists.
+   4. Artist pages, with Play and Shuffle, and album pages, with alternate tracklists as sub-pages. Back buttons.
+   5. The two-list queue.
+   6. The History tab.
+   7. Artist ordering.
+   8. Saving the panel's state and the last tab in `state.sqlite`.
+   9. Window resizing, once the breakpoints are decided. This may move to a later milestone.
 5. **Playlists and sets**
 6. **SQL queries**
 7. **Further modifiers**: track and duration limits, and nesting in the GUI.
