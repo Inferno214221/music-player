@@ -471,6 +471,7 @@ input[type="range"] {
     position: absolute;
     left: 0;
     bottom: 0;
+    max-width: 60%;
     padding: 30px;
 }
 
@@ -479,11 +480,10 @@ input[type="range"] {
     font-size: 50px;
 }
 
-/* The same height for every artist, so wider names are wider rather than shorter. */
 .stylised-name {
     display: block;
-    height: 150px;
-    width: auto;
+    max-width: 100%;
+    max-height: 200px;
 }
 
 .hero-actions {
