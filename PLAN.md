@@ -73,7 +73,7 @@ One directory per library, outside the music directory:
 <data dir>/<library>/
   library.sqlite    rebuildable from files
   history.sqlite    permanent
-  state.sqlite      queue, playback position and the interface's settings
+  state.sqlite      queue, playback position, volume and the interface's settings
   playlists/*.m3u
   sets/*.m3u
   queries/*.sql
@@ -155,7 +155,8 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - Output is fixed at 44.1 kHz, the CD rate, to begin with. Tracks at other rates are resampled before they are queued.
 - A decoder is wrapped to report a single span. Otherwise, rodio starts its resampler again for each packet, which stretches the audio.
 - If the next track is withdrawn too late, because it has already started, the core moves on to it before editing the queue.
-- Volume can be changed. To begin with, it is set by a command line argument. Full volume leaves samples unchanged. The argument is a percentage, full by default, and MPRIS can read and change it. Samples are multiplied by its cube, because loudness is perceived roughly logarithmically. It isn't saved.
+- Volume can be changed, by the slider and MPRIS. Full volume leaves samples unchanged. Samples are multiplied by its cube, because loudness is perceived roughly logarithmically.
+- Volume is saved in `state.sqlite` with the playback position, so it is written whenever the position is, including at shutdown, but not on every change. It starts at the saved value, or full if none is saved. A `--volume` argument, a percentage, replaces it for that launch.
 
 ### History
 
