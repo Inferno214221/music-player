@@ -193,7 +193,8 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 
 Taken from whiteboard sketches. These describe layout and behaviour, not exact designs.
 
-- The window is a fixed-width **sidebar** on the left, the same on every page, and a **content area** on the right, which changes as the user navigates.
+- The window is a **sidebar** on the left, the same on every page, and a **content area** on the right, which changes as the user navigates.
+- The sidebar is resized by dragging its edge, from 360 px up to half the window. Its width is saved in `state.sqlite` when a drag ends. The cover fills its width.
 - The sidebar holds the now-playing panel, with the queue below it filling the rest of its height.
 - **Notices** from the player are a small popup at the bottom right of the window, shown until dismissed.
 
@@ -269,9 +270,10 @@ The layout drops regions as the window gets smaller:
 | Too narrow and too short | The full now-playing panel only, with the cover the largest square that fits |
 | Wide enough but too short | Everything, with the queue expanded |
 
-- Too narrow is below 700 px, so half of a 1920 px screen has the full layout. Too short is below 650 px, which leaves a few of the queue's rows below the full panel.
-- The window can't be smaller than 360 px square, the sidebar's width.
-- Without the content area, the sidebar fills the window, but the cover is no larger than beside the content area. With only the now-playing panel, the cover instead grows or shrinks to fit the space that the rest of the panel leaves.
+- Too narrow is when the content area would be under 340 px. With the sidebar at 360 px, that is below 700 px, so half of a 1920 px screen has the full layout.
+- Too short is when the full panel, whose cover is as tall as the panel is wide, and a few of the queue's rows don't fit: below the panel's width plus 290 px. With the sidebar at 360 px, that is below 650 px. Without the content area, the panel is as wide as the window, so a narrow window needs to be taller.
+- The window can't be smaller than 360 px square, the sidebar's narrowest width.
+- Without the content area, the sidebar fills the window, and so does the cover. With only the now-playing panel, the cover instead grows or shrinks to fit the space that the rest of the panel leaves.
 - Expanding the queue because the window is too short lasts until it is resized again, and doesn't change the saved choice. Meanwhile, the queue's toggle is hidden. Once the window is tall enough, the saved choice applies, so a queue that the user expanded stays expanded.
 - Hidden regions keep their state, such as the pages that led to the current one.
 - The sort menus move below the tabs when they don't fit beside them.
@@ -347,6 +349,7 @@ Not reused:
    10. Moving the panel's toggle into the queue's header, after Clear, and naming it after the queue's state. (done 2026-12-03)
    11. Saving whether the queue is expanded, and the last tab, in `state.sqlite`. (done 2026-12-03)
    12. Window resizing, with breakpoints of 700 px wide and 650 px tall. The sort menus drop their labels when the tab bar is narrower than 840 px, and wrap below the tabs when they still don't fit. (done 2026-12-03)
+   13. Resizing the sidebar by dragging its edge, with the cover filling its width and the breakpoints scaling with it. Its width is saved in `state.sqlite`.
 5. **Playlists and sets**
 6. **SQL queries**
 7. **Further modifiers**: track and duration limits, and nesting in the GUI.
