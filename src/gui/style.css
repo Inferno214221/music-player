@@ -363,12 +363,18 @@ input[type="range"] {
     margin-left: auto;
     padding-bottom: 4px;
     font-size: 0.9em;
+    white-space: nowrap;
 }
 
 /* WebKitGTK otherwise draws menus with the light GTK theme, under our light text. */
 .sort select {
     -webkit-appearance: none;
     appearance: none;
+    /* The same on every tab, whatever the labels, which are cut short if they don't fit. */
+    width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     padding: 4px 24px 4px 8px;
     border: 1px solid #333;
     border-radius: 4px;
