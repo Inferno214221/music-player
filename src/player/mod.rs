@@ -80,6 +80,8 @@ pub struct PlayerState {
     pub volume: Volume,
     /// Increases whenever the position changes by other than playing the current track.
     pub seeks: u64,
+    /// Increases whenever a play is added to the history.
+    pub recorded: u64,
 }
 
 impl PlayerState {

@@ -45,6 +45,7 @@ pub(super) struct Core<O> {
     paused: bool,
     volume: Volume,
     seeks: u64,
+    recorded: u64,
     /// The position is only up to date while nothing is playing.
     progress: Progress,
     /// The current track, if the output has it.
@@ -85,6 +86,7 @@ impl<O: Output> Core<O> {
             paused: true,
             volume,
             seeks: 0,
+            recorded: 0,
             progress: saved.progress,
             playing: None,
             current: None,
@@ -106,6 +108,7 @@ impl<O: Output> Core<O> {
             paused: self.paused,
             volume: self.volume,
             seeks: self.seeks,
+            recorded: self.recorded,
         }
     }
 
@@ -419,8 +422,12 @@ impl<O: Output> Core<O> {
         if mem::replace(&mut self.progress.recorded, true) {
             return;
         }
-        if let Err(error) = self.history.record(track.path()) {
-            (self.notify)(Notice::History { error: error.to_string() });
+        match self.history.record(track.path()) {
+            Ok(()) => {
+                self.recorded += 1;
+                self.changed = true;
+            },
+            Err(error) => (self.notify)(Notice::History { error: error.to_string() }),
         }
         self.save_progress();
     }

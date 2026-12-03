@@ -505,12 +505,15 @@ fn records_once_past_the_threshold() {
     let mut player = Player::playing();
     player.play_to(999);
     assert!(player.history().is_empty());
+    assert_eq!(player.core.state().recorded, 0);
     player.play_to(1000);
     assert_eq!(player.history(), ["X1"]);
+    assert_eq!(player.core.state().recorded, 1);
     player.send(Command::Seek(Duration::ZERO));
     player.play_to(1500);
     player.finish();
     assert_eq!(player.history(), ["X1"]);
+    assert_eq!(player.core.state().recorded, 1);
 }
 
 #[test]
