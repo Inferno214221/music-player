@@ -338,7 +338,7 @@ Not reused:
    4. Artist pages, with Play and Shuffle, and album pages, with alternate tracklists as sub-pages. Back buttons. (done 2026-12-03)
    5. The two-list queue. (done 2026-12-03)
    6. The History tab. (done 2026-12-03)
-   7. Sorting the Artists and Albums grids, with the choices saved in `state.sqlite`.
+   7. Sorting the Artists and Albums grids, and an artist's albums, with the choices saved in `state.sqlite`. (done 2026-12-03)
    8. Saving the panel's state and the last tab in `state.sqlite`.
    9. Window resizing, once the breakpoints are decided. This may move to a later milestone.
 5. **Playlists and sets**
