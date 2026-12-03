@@ -24,6 +24,20 @@ impl Tab {
             Tab::History => "History",
         }
     }
+
+    /// The name that it is saved as.
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Tab::Artists => "artists",
+            Tab::Albums => "albums",
+            Tab::Playlists => "playlists",
+            Tab::History => "history",
+        }
+    }
+
+    pub(super) fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|tab| tab.name() == name)
+    }
 }
 
 /// What the content area shows.
@@ -44,8 +58,9 @@ pub(super) struct Navigator {
 }
 
 impl Navigator {
-    pub(super) fn new() -> Self {
-        Navigator { history: Signal::new(vec![View::Tab(Tab::default())]) }
+    /// Starts on a tab.
+    pub(super) fn new(tab: Tab) -> Self {
+        Navigator { history: Signal::new(vec![View::Tab(tab)]) }
     }
 
     pub(super) fn current(self) -> View {

@@ -5,6 +5,7 @@ mod content;
 mod enqueue;
 mod grids;
 mod history_tab;
+mod layout;
 mod library;
 mod navigation;
 mod notices;
@@ -30,7 +31,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::Artwork, content::Content, enqueue::Enqueuer, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
+use self::{artwork::Artwork, content::Content, enqueue::Enqueuer, layout::SavedLayout, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -53,8 +54,10 @@ pub fn launch(player: Player, mut library: Library) -> Result<(), storage::Error
     let history = History::open(library.data_dir())?;
     let mut settings = Settings::open(library.data_dir())?;
     library.attach_history()?;
-    // Read before the window opens, so that the grids start in the right order.
+    // Read before the window opens, so that the grids start in the right order, and the window in
+    // the right layout.
     let sorts = SavedSorts::load(&mut settings);
+    let layout = SavedLayout::load(&mut settings);
     let root = library.root().into();
     let player = Arc::new(player);
     let on_exit = Arc::clone(&player);
@@ -77,6 +80,7 @@ pub fn launch(player: Player, mut library: Library) -> Result<(), storage::Error
         .with_context(Session { player, root })
         .with_context(SharedLibrary::new(library, history, settings))
         .with_context(sorts)
+        .with_context(layout)
         .launch(App);
     Ok(())
 }
@@ -130,7 +134,8 @@ fn App() -> Element {
     use_context_provider(|| Sorts::new(saved));
     // Whether the queue is expanded, taking space from the now-playing panel. Its toggle is in the
     // queue's header.
-    let queue_expanded = use_signal(|| false);
+    let layout = use_context::<SavedLayout>();
+    let queue_expanded = use_signal(|| layout.queue_expanded);
     let sidebar_class = if queue_expanded() { "sidebar queue-expanded" } else { "sidebar" };
 
     use_hook(|| {

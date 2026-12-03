@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use super::{Live, Remote, format_time};
+use super::{Live, Remote, format_time, layout::SavedLayout, library::SharedLibrary, notices::NoticeList};
 use crate::{
     player::Command,
     queue::{Enqueue, EntryId, Modifier, Play},
@@ -91,11 +91,17 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
 /// Expands the queue upward, reducing the now-playing panel to a single row, or collapses it again.
 #[component]
 fn QueueToggle(expanded: Signal<bool>) -> Element {
+    let library = use_context::<SharedLibrary>();
+    let notices = use_context::<NoticeList>();
+
     rsx! {
         button {
             class: "toggle",
             title: if expanded() { "Collapse queue" } else { "Expand queue" },
-            onclick: move |_| expanded.toggle(),
+            onclick: move |_| {
+                expanded.toggle();
+                SavedLayout::save_queue_expanded(library.clone(), notices, expanded());
+            },
             if expanded() { "▾" } else { "▴" }
         }
     }

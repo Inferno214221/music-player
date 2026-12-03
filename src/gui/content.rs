@@ -3,7 +3,10 @@ use dioxus::prelude::*;
 use super::{
     grids::{AlbumGrid, ArtistGrid},
     history_tab::HistoryTab,
+    layout::SavedLayout,
+    library::SharedLibrary,
     navigation::{Navigator, Tab, View},
+    notices::NoticeList,
     pages::{AlbumPage, ArtistPage},
     sorting::{AlbumSortControls, ArtistAlbumSortControls, ArtistSortControls},
 };
@@ -11,7 +14,10 @@ use super::{
 /// The right side of the window: the tabs, and the page that is open.
 #[component]
 pub(super) fn Content() -> Element {
-    let navigator = use_context_provider(Navigator::new);
+    let saved = use_context::<SavedLayout>();
+    let navigator = use_context_provider(|| Navigator::new(saved.tab));
+    let library = use_context::<SharedLibrary>();
+    let notices = use_context::<NoticeList>();
     let tab = navigator.tab();
     let view = navigator.current();
 
@@ -22,7 +28,13 @@ pub(super) fn Content() -> Element {
                     button {
                         key: "{each.label()}",
                         class: if each == tab { "tab open" } else { "tab" },
-                        onclick: move |_| navigator.open_tab(each),
+                        onclick: {
+                            let library = library.clone();
+                            move |_| {
+                                navigator.open_tab(each);
+                                SavedLayout::save_tab(library.clone(), notices, each);
+                            }
+                        },
                         {each.label()}
                     }
                 }
