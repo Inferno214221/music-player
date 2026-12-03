@@ -1,7 +1,30 @@
 html {
-    background-color: #000;
-    color: #eeeeef;
-    font-family: sans-serif;
+    /* Titlebar */
+    --inf-grey1: #16171e;
+    /* Side-est-bar */
+    --inf-grey2: #1a1c23;
+    /* Sidebar */
+    --inf-grey3: #23252e;
+    /* Body */
+    --inf-grey4: #272a34;
+    /* Buttons */
+    --inf-grey5: #323643;
+    
+    /* Primary Blue */
+    --inf-blue1: #2777ff;
+    /* Secondary Blue */
+    --inf-blue2: #005af3;
+    
+    /* Text */
+    --inf-white3: #eeeeec;
+    /* Sidebar Icons */
+    --inf-white2: #bbbbbd;
+    /* Inactive (Used with sidebar) */
+    --inf-white1: #888a8d;
+    
+    background-color: var(--inf-grey4);
+    color: var(--inf-white3);
+    font-family: "Ubuntu", sans-serif;
     /* No text can be selected anywhere, as in a native app. */
     -webkit-user-select: none;
     user-select: none;
@@ -41,15 +64,15 @@ input[type="range"] {
     display: flex;
     flex-direction: column;
     min-height: 0;
-    border-right: 1px solid #222;
-    background-color: #0d0d0d;
+    border-right: 1px solid #000;
+    background-color: var(--inf-grey2);
 }
 
 .queue {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    border-top: 1px solid #222;
+    border-top: 1px solid var(--inf-grey1);
     font-size: 0.9em;
 }
 
@@ -61,9 +84,9 @@ input[type="range"] {
     align-items: center;
     justify-content: space-between;
     padding: 6px 8px 6px 12px;
-    background-color: #0d0d0d;
-    border-bottom: 1px solid #222;
-    color: #999;
+    background-color: var(--inf-grey3);
+    border-bottom: 1px solid #000;
+    color: var(--inf-white2);
 }
 
 .clear {
@@ -74,20 +97,20 @@ input[type="range"] {
 /* Each entry is a row: its item on the left, and its tracks on the right. */
 .entry {
     display: flex;
-    border-bottom: 1px solid #222;
+    border-bottom: 1px solid #000;
     border-top: 2px solid transparent;
 }
 
 .entry.played {
-    color: #777;
+    color: var(--inf-white1);
 }
 
 .entry.drop-before {
-    border-top-color: #eeeeef;
+    border-top-color: var(--inf-blue1);
 }
 
 .entry.drop-after {
-    border-bottom: 2px solid #eeeeef;
+    border-bottom: 2px solid var(--inf-blue1);
 }
 
 .entry-item {
@@ -96,14 +119,14 @@ input[type="range"] {
     flex-shrink: 0;
     min-width: 0;
     padding: 6px 8px 6px 12px;
-    border-right: 1px solid #222;
+    border-right: 1px solid #000;
     cursor: grab;
     /* Otherwise WebKit drags the text, rather than the entry. */
     -webkit-user-drag: element;
 }
 
 .entry.current .entry-item {
-    border-left: 3px solid #eeeeef;
+    border-left: 3px solid var(--inf-blue1);
     padding-left: 9px;
 }
 
@@ -139,12 +162,12 @@ input[type="range"] {
 }
 
 .entry-detail {
-    color: #999;
+    color: var(--inf-white2);
     font-size: 0.9em;
 }
 
 .entry.played .entry-detail {
-    color: #555;
+    color: var(--inf-white3);
 }
 
 /* Over the item's top right, so that they don't make single tracks taller. */
@@ -154,7 +177,7 @@ input[type="range"] {
     right: 4px;
     display: flex;
     gap: 2px;
-    background-color: #0d0d0d;
+    background-color: var(--inf-grey2);
     visibility: hidden;
 }
 
@@ -184,7 +207,7 @@ input[type="range"] {
 }
 
 .queue-track.played {
-    color: #777;
+    color: var(--inf-white1);
 }
 
 .queue-track.current {
@@ -232,8 +255,8 @@ input[type="range"] {
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: #1a1a1a;
-    color: #444;
+    background-color: var(--inf-grey1);
+    color: var(--inf-white2);
     font-size: 48px;
 }
 
@@ -254,7 +277,7 @@ input[type="range"] {
 }
 
 .track-info .detail {
-    color: #999;
+    color: var(--inf-white2);
     font-size: 0.9em;
 }
 
@@ -283,7 +306,7 @@ input[type="range"] {
 
 .time,
 .percent {
-    color: #999;
+    color: var(--inf-white3);
     font-size: 0.85em;
     font-variant-numeric: tabular-nums;
 }
@@ -298,7 +321,7 @@ input[type="range"] {
     top: 4px;
     right: 4px;
     padding: 0 6px;
-    color: #999;
+    color: var(--inf-white3);
 }
 
 /* Now playing, collapsed into one row */
@@ -341,7 +364,8 @@ input[type="range"] {
     display: flex;
     gap: 4px;
     padding: 8px 16px 0;
-    border-bottom: 1px solid #222;
+    border-bottom: 1px solid #000;
+    background-color: var(--inf-grey1);
     /* So that the sort menus can drop their labels as it narrows. */
     container-type: inline-size;
 }
@@ -350,12 +374,12 @@ input[type="range"] {
     padding: 8px 16px;
     border-radius: 4px 4px 0 0;
     border-bottom: 2px solid transparent;
-    color: #999;
+    color: var(--inf-white3);
 }
 
 .tab.open {
-    color: #eeeeef;
-    border-bottom-color: #eeeeef;
+    color: var(--inf-white3);
+    border-bottom-color: var(--inf-blue1);
 }
 
 /* How a grid is sorted, at the right of the tabs. */
@@ -379,12 +403,12 @@ input[type="range"] {
     text-overflow: ellipsis;
     white-space: nowrap;
     padding: 4px 24px 4px 8px;
-    border: 1px solid #333;
+    border: 1px solid #000;
     border-radius: 4px;
-    background-color: #111;
+    background-color: var(--inf-grey4);
     /* A small arrow, as the native one is gone. */
-    background-image: linear-gradient(45deg, transparent 50%, #999 50%),
-        linear-gradient(135deg, #999 50%, transparent 50%);
+    background-image: linear-gradient(45deg, transparent 50%, var(--inf-white2) 50%),
+        linear-gradient(135deg, var(--inf-white2) 50%, transparent 50%);
     background-position: right 12px center, right 7px center;
     background-size: 5px 5px;
     background-repeat: no-repeat;
@@ -394,7 +418,7 @@ input[type="range"] {
 }
 
 .sort select:hover {
-    border-color: #555;
+    background-color: var(--inf-grey5);
 }
 
 .sort .direction {
@@ -417,7 +441,7 @@ input[type="range"] {
 
 .status {
     padding: 24px;
-    color: #999;
+    color: var(--inf-white2);
 }
 
 /* Grids of artists and albums */
@@ -453,7 +477,7 @@ input[type="range"] {
 }
 
 .tile-detail {
-    color: #999;
+    color: var(--inf-white2);
     font-size: 0.9em;
 }
 
@@ -463,7 +487,7 @@ input[type="range"] {
 }
 
 .detail {
-    color: #999;
+    color: var(--inf-white2);
 }
 
 /* Artist and album pages */
@@ -484,7 +508,7 @@ input[type="range"] {
 .fade {
     position: absolute;
     inset: 0;
-    background-image: linear-gradient(#0000, #000);
+    background-image: linear-gradient(#0000, var(--inf-grey4));
 }
 
 .back {
@@ -507,14 +531,14 @@ input[type="range"] {
 .action {
     padding: 8px 18px;
     border-radius: 20px;
-    background-color: #eeeeef;
+    background-color: var(--inf-white3);
     color: #000;
     font-weight: bold;
 }
 
 .action:hover {
-    background-color: #fff;
-    color: #000;
+    background-color: var(--inf-white3);
+    color: var(--inf-grey4);
 }
 
 .hero {
@@ -559,7 +583,7 @@ input[type="range"] {
 
 /* Darker sooner than the artist page's, so that the tracks over it are easy to read. */
 .album-page .fade {
-    background-image: linear-gradient(#0000, #0006 20%, #000c 50%, #000 100%);
+    background-image: linear-gradient(#0000, #272a3460 20%, #272a34c0 50%, var(--inf-grey4) 100%);
 }
 
 .album-header,
@@ -663,7 +687,6 @@ input[type="range"] {
     z-index: 1;
     margin: 0;
     padding: 16px 8px 8px;
-    background-color: #000;
     font-size: 1.1em;
 }
 
@@ -697,7 +720,7 @@ input[type="range"] {
 }
 
 .history-row .link {
-    color: #ccc;
+    color: var(--inf-white2);
     font-size: 0.95em;
 }
 
@@ -730,5 +753,5 @@ input[type="range"] {
 
 .dismiss-all {
     font-size: 0.85em;
-    color: #999;
+    color: var(--inf-white2);
 }
