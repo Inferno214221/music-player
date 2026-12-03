@@ -6,6 +6,7 @@ diesel::table! {
         entry -> Nullable<Integer>,
         position_ms -> BigInt,
         recorded -> Bool,
+        volume -> Double,
     }
 }
 

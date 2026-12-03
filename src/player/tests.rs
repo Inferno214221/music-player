@@ -126,10 +126,14 @@ impl Player {
                 ("TITLE", name), ("TRACKNUMBER", &name[1..]),
             ]);
         }
-        Self::open(files, Duration::from_secs(1))
+        Self::open(files, Self::config())
     }
 
-    fn open(files: Fixture, history_threshold: Duration) -> Self {
+    fn config() -> Config {
+        Config { history_threshold: Duration::from_secs(1), ..Config::default() }
+    }
+
+    fn open(files: Fixture, config: Config) -> Self {
         let (mut library, _) = files.scan();
         let mut state = State::open(library.data_dir()).unwrap();
         let saved = state.load(&mut library).unwrap();
@@ -139,19 +143,22 @@ impl Player {
         let sent = Arc::clone(&notices);
         let core = Core::new(
             library.root().to_owned(),
-            Config { history_threshold, ..Config::default() },
-            output.clone(), history, state, saved,
+            config, output.clone(), history, state, saved,
             move |notice| sent.lock().unwrap().push(notice),
         );
         Player { files, library, output, core, notices }
     }
 
     /// Closes the app, then opens it again.
-    fn restart(mut self) -> Self {
+    fn restart(self) -> Self {
+        self.restart_with(Self::config())
+    }
+
+    fn restart_with(mut self, config: Config) -> Self {
         self.core.save_progress();
         let Player { files, library, core, .. } = self;
         drop((library, core));
-        Self::open(files, Duration::from_secs(1))
+        Self::open(files, config)
     }
 
     /// With the albums X and Y queued, and playing.
@@ -327,6 +334,24 @@ fn volume_changes_without_affecting_what_is_next() {
     assert_eq!(player.output.0.borrow().volume, volume);
     assert_eq!(player.core.state().volume, volume);
     player.assert_playing("X1", Some("X2"));
+}
+
+#[test]
+fn volume_is_restored_unless_overridden() {
+    let mut player = Player::new();
+    let volume = Volume::new(0.5);
+    player.send(Command::SetVolume(volume));
+    let player = player.restart();
+    assert_eq!(player.output.0.borrow().volume, volume);
+    assert_eq!(player.core.state().volume, volume);
+
+    let overridden = Volume::new(0.25);
+    let config = Config { volume: Some(overridden), ..Player::config() };
+    let player = player.restart_with(config);
+    assert_eq!(player.output.0.borrow().volume, overridden);
+    // The override is saved like any other change.
+    let player = player.restart();
+    assert_eq!(player.core.state().volume, overridden);
 }
 
 #[test]
@@ -538,7 +563,8 @@ fn finishing_a_short_track_records() {
     let mut player = Player::playing();
     player.core.save_progress();
     let Player { files, .. } = player;
-    let mut player = Player::open(files, Duration::from_secs(30));
+    let config = Config { history_threshold: Duration::from_secs(30), ..Config::default() };
+    let mut player = Player::open(files, config);
     player.send(Command::Play);
     player.play_to(1999);
     assert!(player.history().is_empty());

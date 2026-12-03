@@ -12,7 +12,7 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 #[derive(Default)]
 struct Args {
-    volume: Volume,
+    volume: Option<Volume>,
     clear: bool,
     shuffle: bool,
     items: Vec<Enqueue>,
@@ -24,10 +24,10 @@ impl Args {
         while let Some(arg) = args.next() {
             match arg.as_str() {
                 "--volume" => {
-                    parsed.volume = args.next()
+                    parsed.volume = Some(args.next()
                         .and_then(|percent| percent.parse().ok())
                         .and_then(Volume::from_percent)
-                        .ok_or("--volume needs a percentage, from 0 to 100")?;
+                        .ok_or("--volume needs a percentage, from 0 to 100")?);
                 },
                 "--clear" => parsed.clear = true,
                 "--shuffle" => parsed.shuffle = true,

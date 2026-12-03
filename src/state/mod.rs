@@ -6,7 +6,7 @@ use std::{path::{Path, PathBuf}, time};
 use diesel::prelude::*;
 use diesel_migrations::{EmbeddedMigrations, embed_migrations};
 
-use crate::{library::Database, model::{ArcStr, Duration, TrackPath}, queue::{Enqueue, Entry, Modifier, PlayReader, Queue, Slot}, storage::{self, Error}};
+use crate::{audio::Volume, library::Database, model::{ArcStr, Duration, TrackPath}, queue::{Enqueue, Entry, Modifier, PlayReader, Queue, Slot}, storage::{self, Error}};
 
 pub use settings::Settings;
 
@@ -23,11 +23,12 @@ pub struct Progress {
 pub struct Saved {
     pub queue: Queue,
     pub progress: Progress,
+    pub volume: Volume,
     /// Tracks that were left out, because they aren't in the library.
     pub missing: Vec<TrackPath>,
 }
 
-/// `state.sqlite`, which keeps the queue and playback position.
+/// `state.sqlite`, which keeps the queue, playback position and volume.
 pub struct State(SqliteConnection);
 
 #[derive(HasQuery, Insertable)]
@@ -104,7 +105,7 @@ impl State {
     }
 
     /// Saves everything, in one transaction.
-    pub fn save(&mut self, queue: &Queue, progress: Progress) -> QueryResult<()> {
+    pub fn save(&mut self, queue: &Queue, progress: Progress, volume: Volume) -> QueryResult<()> {
         self.0.transaction(|conn| {
             diesel::delete(schema::queue_track::table).execute(conn)?;
             diesel::delete(schema::queue_modifier::table).execute(conn)?;
@@ -112,14 +113,19 @@ impl State {
             for (index, entry) in (0..).zip(queue.entries()) {
                 Self::save_entry(conn, index, entry)?;
             }
-            Self::save_playback(conn, queue, progress)
+            Self::save_playback(conn, queue, progress, volume)
         })
     }
 
-    /// Saves only which track is current and how far through it playback is. The entries must be
-    /// those that were last saved.
-    pub fn save_progress(&mut self, queue: &Queue, progress: Progress) -> QueryResult<()> {
-        self.0.transaction(|conn| Self::save_playback(conn, queue, progress))
+    /// Saves only which track is current, how far through it playback is, and the volume. The
+    /// entries must be those that were last saved.
+    pub fn save_progress(
+        &mut self,
+        queue: &Queue,
+        progress: Progress,
+        volume: Volume,
+    ) -> QueryResult<()> {
+        self.0.transaction(|conn| Self::save_playback(conn, queue, progress, volume))
     }
 
     fn save_entry(conn: &mut SqliteConnection, index: i32, saved: &Entry) -> QueryResult<()> {
@@ -158,6 +164,7 @@ impl State {
         conn: &mut SqliteConnection,
         queue: &Queue,
         progress: Progress,
+        volume: Volume,
     ) -> QueryResult<()> {
         use schema::{playback, queue_entry};
 
@@ -167,6 +174,7 @@ impl State {
                 playback::entry.eq(index),
                 playback::position_ms.eq(Duration::from(progress.position)),
                 playback::recorded.eq(progress.recorded),
+                playback::volume.eq(volume.position()),
             ))
             .execute(conn)?;
         if let Some((index, entry)) = index.zip(queue.current_entry()) {
@@ -182,9 +190,10 @@ impl State {
     pub fn load(&mut self, library: &mut Database) -> Result<Saved, Error> {
         use schema::{playback, queue_entry};
 
-        let (saved_current, position, recorded): (Option<i32>, Duration, bool) = playback::table
-            .select((playback::entry, playback::position_ms, playback::recorded))
-            .first(&mut self.0)?;
+        let (saved_current, position, recorded, volume): (Option<i32>, Duration, bool, f64) =
+            playback::table
+                .select((playback::entry, playback::position_ms, playback::recorded, playback::volume))
+                .first(&mut self.0)?;
         let rows: Vec<EntryRow> = EntryRow::query()
             .order(queue_entry::entry)
             .load(&mut self.0)?;
@@ -236,7 +245,7 @@ impl State {
         if replaced && let Some(entry) = queue.current_index() {
             queue.select(Slot { entry, track: 0 });
         }
-        Ok(Saved { queue, progress, missing })
+        Ok(Saved { queue, progress, volume: Volume::new(volume), missing })
     }
 
     fn load_item(&mut self, row: &EntryRow) -> Result<Enqueue, Error> {
@@ -268,9 +277,13 @@ mod tests {
     use std::{fs, time::Duration};
 
     use super::{Progress, Saved, State};
-    use crate::{fixture::Fixture, library::Library, queue::{Enqueue, Entry, Queue, Slot}};
+    use crate::{audio::Volume, fixture::Fixture, library::Library, queue::{Enqueue, Entry, Queue, Slot}};
 
     const PROGRESS: Progress = Progress { position: Duration::from_millis(1234), recorded: true };
+
+    fn volume() -> Volume {
+        Volume::new(0.25)
+    }
 
     /// Artist A, with albums X and Y of three tracks each.
     fn library() -> (Fixture, Library) {
@@ -315,7 +328,7 @@ mod tests {
         let shuffled = queue.entries()[1].id();
         queue.remove(shuffled);
         queue.select(slot);
-        State::open(library.data_dir()).unwrap().save(&queue, PROGRESS).unwrap();
+        State::open(library.data_dir()).unwrap().save(&queue, PROGRESS, volume()).unwrap();
         for file in files {
             fs::remove_file(fixture.music.path().join(file)).unwrap();
         }
@@ -333,18 +346,20 @@ mod tests {
         let saved = reload(&mut library);
         assert!(saved.queue.entries().is_empty());
         assert_eq!(saved.progress, Progress::default());
+        assert_eq!(saved.volume, Volume::FULL);
     }
 
     #[test]
-    fn restores_the_queue_and_progress() {
+    fn restores_the_queue_progress_and_volume() {
         let (_fixture, mut library) = library();
         let mut queue = queue(&mut library);
         queue.select(Slot { entry: 1, track: 4 });
-        State::open(library.data_dir()).unwrap().save(&queue, PROGRESS).unwrap();
+        State::open(library.data_dir()).unwrap().save(&queue, PROGRESS, volume()).unwrap();
         let saved = reload(&mut library);
         assert_eq!(describe(&saved.queue), describe(&queue));
         assert_eq!(saved.queue.current_slot(), queue.current_slot());
         assert_eq!(saved.progress, PROGRESS);
+        assert_eq!(saved.volume, volume());
         assert!(saved.missing.is_empty());
     }
 
@@ -354,22 +369,25 @@ mod tests {
         let mut queue = queue(&mut library);
         queue.select(Slot { entry: 2, track: 2 });
         queue.advance();
-        State::open(library.data_dir()).unwrap().save(&queue, Progress::default()).unwrap();
+        State::open(library.data_dir()).unwrap()
+            .save(&queue, Progress::default(), Volume::FULL)
+            .unwrap();
         let saved = reload(&mut library);
         assert_eq!((saved.queue.entries().len(), saved.queue.current_index()), (3, None));
     }
 
     #[test]
-    fn progress_can_be_saved_alone() {
+    fn progress_and_volume_can_be_saved_alone() {
         let (_fixture, mut library) = library();
         let mut queue = queue(&mut library);
         let mut state = State::open(library.data_dir()).unwrap();
-        state.save(&queue, Progress::default()).unwrap();
+        state.save(&queue, Progress::default(), Volume::FULL).unwrap();
         queue.select(Slot { entry: 2, track: 1 });
-        state.save_progress(&queue, PROGRESS).unwrap();
+        state.save_progress(&queue, PROGRESS, volume()).unwrap();
         let saved = reload(&mut library);
         assert_eq!(saved.queue.current_slot(), Some(Slot { entry: 2, track: 1 }));
         assert_eq!(saved.progress, PROGRESS);
+        assert_eq!(saved.volume, volume());
     }
 
     #[test]

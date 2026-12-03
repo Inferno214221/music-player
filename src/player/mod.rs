@@ -18,8 +18,8 @@ pub struct Config {
     pub history_threshold: Duration,
     /// How often the playback position is saved while playing.
     pub save_interval: Duration,
-    /// The volume to start at.
-    pub volume: Volume,
+    /// The volume to start at, instead of the saved one.
+    pub volume: Option<Volume>,
 }
 
 impl Default for Config {
@@ -27,7 +27,7 @@ impl Default for Config {
         Config {
             history_threshold: Duration::from_secs(30),
             save_interval: Duration::from_secs(5),
-            volume: Volume::FULL,
+            volume: None,
         }
     }
 }

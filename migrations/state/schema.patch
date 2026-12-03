@@ -1,13 +1,15 @@
 --- a/src/state/schema.rs
 +++ b/src/state/schema.rs
-@@ -4,8 +4,8 @@
+@@ -4,9 +4,9 @@
      playback (id) {
          id -> Integer,
          entry -> Nullable<Integer>,
 -        position_ms -> Integer,
 -        recorded -> Integer,
+-        volume -> Float,
 +        position_ms -> BigInt,
 +        recorded -> Bool,
++        volume -> Double,
      }
  }
- 
+

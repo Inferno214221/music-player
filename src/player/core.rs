@@ -69,7 +69,7 @@ impl<O: Output> Core<O> {
         saved: Saved,
         notify: impl Fn(Notice) + Send + 'static,
     ) -> Self {
-        let volume = config.volume;
+        let volume = config.volume.unwrap_or(saved.volume);
         output.set_volume(volume);
         let restored_all = saved.missing.is_empty();
         for track in saved.missing {
@@ -224,13 +224,13 @@ impl<O: Output> Core<O> {
 
     pub fn save_progress(&mut self) {
         let progress = Progress { position: self.position(), ..self.progress };
-        let result = self.state.save_progress(&self.queue, progress);
+        let result = self.state.save_progress(&self.queue, progress, self.volume);
         self.saved(result);
     }
 
     fn save(&mut self) {
         let progress = Progress { position: self.position(), ..self.progress };
-        let result = self.state.save(&self.queue, progress);
+        let result = self.state.save(&self.queue, progress, self.volume);
         self.saved(result);
     }
 
