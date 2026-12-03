@@ -118,6 +118,22 @@ fn sorts_artists_by_each_key() {
 }
 
 #[test]
+fn sorts_an_artists_albums() {
+    let (_fixture, mut library) = sortable();
+    let mut titles = |primary| -> Vec<String> {
+        let sorting = Sorting { primary, secondary: SortBy::new(AlbumKey::Title) };
+        library.sorted_albums_of(&ArtistDir::from("C"), sorting).unwrap()
+            .iter()
+            .map(|album| album.title().to_string())
+            .collect()
+    };
+    assert_eq!(titles(SortBy::new(AlbumKey::Release)), ["X", "Y"]);
+    // Only Y has been played, so X comes last.
+    assert_eq!(titles(SortBy::new(AlbumKey::RecentlyPlayed)), ["Y", "X"]);
+    assert_eq!(titles(SortBy { descending: true, ..SortBy::new(AlbumKey::Title) }), ["Y", "X"]);
+}
+
+#[test]
 fn breaks_ties_with_the_secondary_sort_then_library_order() {
     let (_fixture, mut library) = sortable();
     let titles = |library: &mut Library, sorting| -> Vec<String> {

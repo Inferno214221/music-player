@@ -200,6 +200,24 @@ impl Database {
             .load(&mut self.0)
     }
 
+    /// An artist's albums, sorted as chosen.
+    pub fn sorted_albums_of(
+        &mut self,
+        artist_dir: &ArtistDir,
+        sorting: Sorting<AlbumKey>,
+    ) -> QueryResult<Vec<Album>> {
+        use schema::{album, artist};
+
+        // The artist is joined, as sorting by its name refers to it.
+        album::table
+            .inner_join(artist::table)
+            .filter(album::artist_dir.eq(artist_dir))
+            .select(Album::as_select())
+            .order(sql::<Bool>(&sorting.order_by()))
+            .then_order_by((coalesce(album::original_date, album::date), album::title, album::album_dir))
+            .load(&mut self.0)
+    }
+
     /// An album's tracks, in library order, including any that aren't in a tracklist.
     pub fn tracks(&mut self, album: &AlbumDir) -> QueryResult<Vec<Track>> {
         use schema::track::dsl::*;
