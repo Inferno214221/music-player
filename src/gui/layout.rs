@@ -27,12 +27,12 @@ pub(super) struct WindowFit {
 impl WindowFit {
     /// The smallest width with the content area, which fits it beside the sidebar at half the
     /// width of a 1920 px screen.
-    const WIDTH: f64 = 800.0;
+    const WIDTH: f64 = 700.0;
     /// The smallest height with the full now-playing panel above the queue, leaving a few of the
     /// queue's rows below the panel.
     const HEIGHT: f64 = 650.0;
-    /// The sidebar's width, by the single-row panel and the queue's header.
-    pub(super) const MIN_SIZE: LogicalSize<f64> = LogicalSize::new(360.0, 200.0);
+    /// The sidebar's width, in both directions. The full panel fits, with its cover shrunk.
+    pub(super) const MIN_SIZE: LogicalSize<f64> = LogicalSize::new(360.0, 360.0);
 
     pub(super) fn of(size: LogicalSize<f64>) -> Self {
         WindowFit { narrow: size.width < Self::WIDTH, short: size.height < Self::HEIGHT }
@@ -135,10 +135,10 @@ mod tests {
     #[test]
     fn breakpoints_are_the_smallest_sizes_that_fit() {
         let fit = |width, height| WindowFit::of(LogicalSize::new(width, height));
-        assert_eq!(fit(800.0, 650.0), WindowFit { narrow: false, short: false });
-        assert_eq!(fit(799.0, 650.0), WindowFit { narrow: true, short: false });
-        assert_eq!(fit(800.0, 649.0), WindowFit { narrow: false, short: true });
-        assert_eq!(fit(799.0, 649.0), WindowFit { narrow: true, short: true });
+        assert_eq!(fit(700.0, 650.0), WindowFit { narrow: false, short: false });
+        assert_eq!(fit(699.0, 650.0), WindowFit { narrow: true, short: false });
+        assert_eq!(fit(700.0, 649.0), WindowFit { narrow: false, short: true });
+        assert_eq!(fit(699.0, 649.0), WindowFit { narrow: true, short: true });
     }
 
     #[test]

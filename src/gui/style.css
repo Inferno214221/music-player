@@ -811,15 +811,38 @@ input[type="range"] {
     display: none;
 }
 
-/* Narrow and short: only the full now-playing panel, which scrolls if it doesn't fit. */
+/* Narrow and short: only the full now-playing panel, filling the sidebar. */
 .app.narrow.short .queue {
     display: none;
 }
 
-.app.narrow.short .sidebar {
-    overflow-y: auto;
+.app.narrow.short .now-playing {
+    flex: 1;
+    min-height: 0;
 }
 
-.app.narrow.short .now-playing {
+.app.narrow.short .now-playing > * {
     flex-shrink: 0;
+}
+
+/* The cover takes the height that the rest of the panel leaves. */
+.app.narrow.short .cover-frame {
+    flex: 1;
+    min-height: 0;
+    max-width: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Sized by the panel rather than the cover, so that the cover can be sized from it. */
+    container-type: size;
+}
+
+/* The largest square that fits. */
+.app.narrow.short .cover {
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+}
+
+.app.narrow.short .cover.placeholder {
+    font-size: min(96px, 30cqw, 30cqh);
 }
