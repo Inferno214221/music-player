@@ -73,7 +73,7 @@ One directory per library, outside the music directory:
 <data dir>/<library>/
   library.sqlite    rebuildable from files
   history.sqlite    permanent
-  state.sqlite      queue and playback position
+  state.sqlite      queue, playback position and the interface's settings
   playlists/*.m3u
   sets/*.m3u
   queries/*.sql
@@ -103,6 +103,8 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - `track_performer` is the per-track table, from `PERFORMER`. When reading tags, each value is split on `;`, then the role, a final bracketed group which can contain others, is removed from each name. Names are trimmed, and repeats on the same track are merged. `Erwan Castex (Rone) (electronic instruments)` becomes `Erwan Castex (Rone)`.
 - Tables are `STRICT`, and dates are text. Otherwise SQLite would turn a date of only a year into a number.
 - `sort_name` is never empty, and artwork columns hold paths.
+- `album.track_count` is the number of tracks in the album's default tracklist, or of every track if it doesn't have one.
+- `state.sqlite` has a `setting` table of names and text values, for choices made in the interface. Values that can't be read fall back to a default.
 
 ### Database creation
 
@@ -212,11 +214,22 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 ### Content area
 
 - Tabs across the top switch between top-level pages. More can be added later, so adding one should be easy.
-  1. **Artists**: a grid of album artists, in [order](#order). Other sort options may come later.
-  2. **Albums**: a grid of albums, like the artists' grid, in [order](#order).
+  1. **Artists**: a grid of album artists, sorted as chosen (see [Sorting the grids](#sorting-the-grids)).
+  2. **Albums**: a grid of albums, like the artists' grid, sorted as chosen.
   3. **Playlists**: a placeholder until milestone 5.
   4. **History**.
 - The last open tab is saved in `state.sqlite` and reopened at the next launch. Otherwise, it opens on Artists.
+
+### Sorting the grids
+
+- While the Artists or Albums grid is open, menus at the right of the tabs choose how it is sorted: a primary sort, and a secondary one to break ties. Each has a button that reverses it.
+- Artists: Name, First Album Release, Number of Albums, Number of Tracks and Recently Played. By default, Name then First Album Release.
+- Albums: Artist Name, Album Name, Release Date, Number of Tracks and Recently Played. By default, Artist Name then Release Date, which is library order.
+- Choosing a key starts it in its usual direction: names and dates ascending, and counts and recent plays descending.
+- Missing values, such as no date or never having been played, come last in either direction. Rows that still tie are in library order.
+- Numbers of tracks count default tracklists, as `album.track_count` does.
+- Choices are saved in `state.sqlite`, and read before the window opens.
+- Sorting is done in SQL. Each key is a fixed expression, so nothing the user enters reaches the query. Recently Played reads the history, which is attached read-only to the interface's library connection.
 
 ### History tab
 
@@ -262,7 +275,6 @@ Collapsing because the window is too short lasts until it is resized again, and 
 - The exact width and height breakpoints.
 - When the window gets taller after collapsing the panel itself, does the panel return to the saved choice, or stay collapsed until toggled?
 - In the narrow layout, can the content area be reached other than by widening the window?
-- Where is artist ordering chosen?
 
 ## Architecture
 
@@ -318,14 +330,14 @@ Not reused:
 1. **Spikes** (done 2026-12-01, on the `spikes` branch): gapless FLAC, local artwork in Dioxus, media keys, tags, Diesel read-only and attached databases. *Done when each crate is confirmed or replaced.* All were confirmed.
 2. **Library** (done 2026-12-01): scanner, schema, tracklists, ordering. *Done when every album and tracklist loads, with outliers reported.* All load, with no problems found in the collection. `history.sqlite` was left for milestone 3.
 3. **Player core** (done 2026-12-01): queue with lazy audio loading, seek, previous, decompose, `Shuffled`, history, saved queue. *Done when it runs headless, with queue tests.* Media keys were brought forward from milestone 4, and volume control was added.
-4. **GUI, first daily version**: artist and album pages, two-list queue, history, transport controls, including volume, alternate tracklists, artist ordering and shuffle. "Artist ordering" is the order of an artist's albums when the artist is queued. Done in steps, checking in after each:
+4. **GUI, first daily version**: artist and album pages, two-list queue, history, transport controls, including volume, alternate tracklists, artist ordering and shuffle. Queueing an album or artist already plays in the expected order, so "artist ordering" became sorting the Artists and Albums grids. Done in steps, checking in after each:
    1. The window, replacing the headless loop: the sidebar, with a collapsible now-playing panel holding the controls, the content area and notices. (done 2026-12-03)
    2. The artwork asset handler, with the cover in the now-playing panel. (done 2026-12-03)
    3. Tabs, with the Artists and Albums grids, and a placeholder for Playlists. (done 2026-12-03)
    4. Artist pages, with Play and Shuffle, and album pages, with alternate tracklists as sub-pages. Back buttons. (done 2026-12-03)
    5. The two-list queue. (done 2026-12-03)
    6. The History tab. (done 2026-12-03)
-   7. Artist ordering.
+   7. Sorting the Artists and Albums grids, with the choices saved in `state.sqlite`.
    8. Saving the panel's state and the last tab in `state.sqlite`.
    9. Window resizing, once the breakpoints are decided. This may move to a later milestone.
 5. **Playlists and sets**
