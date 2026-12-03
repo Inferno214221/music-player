@@ -342,7 +342,7 @@ Not reused:
    8. Saving the volume in `state.sqlite`, with the playback position. `--volume` replaces it for a launch. (done 2026-12-03)
    9. The volume button, left of the controls, which shows or hides the slider and whose icon reflects the volume. (done 2026-12-03)
    10. Moving the panel's toggle into the queue's header, after Clear, and naming it after the queue's state. (done 2026-12-03)
-   11. Saving whether the queue is expanded, and the last tab, in `state.sqlite`.
+   11. Saving whether the queue is expanded, and the last tab, in `state.sqlite`. (done 2026-12-03)
    12. Window resizing, once the breakpoints are decided. This may move to a later milestone. The sort menus already drop their labels when the tab bar is narrower than 840 px, but below a window width of about 1050 px, the second menu still runs off the right edge.
 5. **Playlists and sets**
 6. **SQL queries**
