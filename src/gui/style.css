@@ -363,7 +363,7 @@ input[type="range"] {
 .tabs {
     display: flex;
     gap: 4px;
-    padding: 8px 16px 0;
+    padding: 6px;
     border-bottom: 1px solid #000;
     background-color: var(--inf-grey1);
     /* So that the sort menus can drop their labels as it narrows. */
@@ -372,14 +372,12 @@ input[type="range"] {
 
 .tab {
     padding: 8px 16px;
-    border-radius: 4px 4px 0 0;
-    border-bottom: 2px solid transparent;
+    border-radius: 4px;
     color: var(--inf-white3);
 }
 
 .tab.open {
-    color: var(--inf-white3);
-    border-bottom-color: var(--inf-blue1);
+    background-color: var(--inf-grey4);
 }
 
 /* How a grid is sorted, at the right of the tabs. */
@@ -388,7 +386,6 @@ input[type="range"] {
     align-items: center;
     gap: 6px;
     margin-left: auto;
-    padding-bottom: 4px;
     font-size: 0.9em;
     white-space: nowrap;
 }
