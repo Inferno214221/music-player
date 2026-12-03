@@ -6,20 +6,23 @@ use super::{Live, Remote, artwork::ArtworkImage, format_time};
 use crate::{audio::Volume, player::Command};
 
 /// The current track and its controls, at the top of the sidebar. When collapsed, it is a single
-/// row, without the stop button, seek bar or volume.
+/// row, without the stop and volume buttons, seek bar or volume slider.
 #[component]
 pub(super) fn NowPlaying() -> Element {
     let mut collapsed = use_signal(|| false);
+    let volume_shown = use_signal(|| false);
     let class = if collapsed() { "now-playing collapsed" } else { "now-playing" };
 
     rsx! {
         section { class,
             Cover {}
             TrackInfo {}
-            Buttons { full: !collapsed() }
+            Buttons { full: !collapsed(), volume_shown }
             if !collapsed() {
+                if volume_shown() {
+                    VolumeSlider {}
+                }
                 SeekBar {}
-                VolumeSlider {}
             }
             button {
                 class: "toggle",
@@ -69,9 +72,9 @@ fn TrackInfo() -> Element {
     }
 }
 
-/// Previous, play or pause, and next, followed by stop if `full`.
+/// Previous, play or pause, and next, followed by stop and the volume toggle if `full`.
 #[component]
-fn Buttons(full: bool) -> Element {
+fn Buttons(full: bool, volume_shown: Signal<bool>) -> Element {
     let remote = use_context::<Remote>();
     let Live { state, .. } = use_context();
     let paused = state.read().paused;
@@ -87,8 +90,34 @@ fn Buttons(full: bool) -> Element {
             button { title: "Next", onclick: move |_| remote.send(Command::Next), "⏭" }
             if full {
                 button { title: "Stop", onclick: move |_| remote.send(Command::Stop), "⏹" }
+                VolumeToggle { shown: volume_shown }
             }
         }
+    }
+}
+
+/// Shows or hides the volume slider. Its icon reflects the volume.
+#[component]
+fn VolumeToggle(shown: Signal<bool>) -> Element {
+    let Live { state, .. } = use_context();
+    let icon = volume_icon(state.read().volume);
+
+    rsx! {
+        button {
+            class: if shown() { "open" },
+            title: if shown() { "Hide volume" } else { "Show volume" },
+            onclick: move |_| shown.toggle(),
+            {icon}
+        }
+    }
+}
+
+fn volume_icon(volume: Volume) -> &'static str {
+    match volume.position() {
+        0.0 => "🔇",
+        position if position < 1.0 / 3.0 => "🔈",
+        position if position < 2.0 / 3.0 => "🔉",
+        _ => "🔊",
     }
 }
 
@@ -134,8 +163,8 @@ fn VolumeSlider() -> Element {
 
     rsx! {
         div { class: "volume",
-            span { title: "Volume", "🔊" }
             input {
+                title: "Volume",
                 r#type: "range",
                 min: 0,
                 max: 100,

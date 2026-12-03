@@ -311,6 +311,11 @@ input[type="range"] {
     padding: 2px 10px;
 }
 
+/* The volume toggle, while the slider is shown. */
+.buttons button.open {
+    background-color: var(--inf-grey4);
+}
+
 .seek,
 .volume {
     display: flex;
