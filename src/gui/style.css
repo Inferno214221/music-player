@@ -75,18 +75,37 @@ input[type="range"] {
 
 .app {
     display: grid;
-    grid-template-columns: 360px 1fr;
+    /* The width is set from WindowFit. */
+    grid-template-columns: var(--sidebar-width, 360px) 1fr;
     height: 100vh;
+}
+
+/* While the sidebar's edge is dragged, wherever the pointer is. */
+.app.resizing,
+.app.resizing * {
+    cursor: col-resize;
 }
 
 /* Sidebar */
 
 .sidebar {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-height: 0;
     border-right: 1px solid #000;
     background-color: var(--inf-grey2);
+}
+
+/* Dragged to resize the sidebar. It straddles the border, so it is easy to grab. */
+.sidebar-edge {
+    position: absolute;
+    top: 0;
+    right: -4px;
+    z-index: 2;
+    width: 8px;
+    height: 100%;
+    cursor: col-resize;
 }
 
 .queue {
@@ -801,9 +820,8 @@ input[type="range"] {
     border-right: none;
 }
 
-/* No larger than beside the content area. */
-.app.narrow .cover-frame {
-    max-width: 328px;
+.app.narrow .sidebar-edge {
+    display: none;
 }
 
 /* Short: the queue is expanded, so its toggle would have no effect. */
@@ -829,7 +847,6 @@ input[type="range"] {
 .app.narrow.short .cover-frame {
     flex: 1;
     min-height: 0;
-    max-width: none;
     display: flex;
     align-items: center;
     justify-content: center;

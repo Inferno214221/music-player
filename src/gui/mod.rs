@@ -31,7 +31,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::Artwork, content::Content, enqueue::Enqueuer, layout::{SavedLayout, WindowFit}, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
+use self::{artwork::Artwork, content::Content, enqueue::Enqueuer, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -130,16 +130,21 @@ fn App() -> Element {
     use_context_provider(|| Live { state, position });
     let mut notices = use_context_provider(NoticeList::default);
     let library = use_context::<SharedLibrary>();
-    use_context_provider(|| Enqueuer::new(library, remote, notices));
+    use_context_provider(|| Enqueuer::new(library.clone(), remote, notices));
     let saved = use_context::<SavedSorts>();
     use_context_provider(|| Sorts::new(saved));
     // Whether the user chose to expand the queue, taking space from the now-playing panel. Its toggle
     // is in the queue's header. A short window can override the choice without changing it.
     let layout = use_context::<SavedLayout>();
     let queue_chosen = use_signal(|| layout.queue_expanded);
-    let fit = WindowFit::use_current();
+    let sidebar_width = SidebarWidth::use_new(layout.sidebar_width);
+    let fit = WindowFit::use_current(sidebar_width.chosen.into());
     let queue_expanded = fit().queue_expanded(queue_chosen());
     let sidebar_class = if queue_expanded { "sidebar queue-expanded" } else { "sidebar" };
+    // Saves the width when the button is released, even if that was outside the window.
+    let finish_resize = move |library: &SharedLibrary| {
+        sidebar_width.finish(fit(), library.clone(), notices);
+    };
 
     use_hook(|| {
         let player = Arc::clone(&session.player);
@@ -170,8 +175,34 @@ fn App() -> Element {
 
     rsx! {
         style { {STYLE} }
-        div { class: fit().class(),
+        div {
+            class: "{fit().class()}",
+            class: if sidebar_width.dragging() { "resizing" },
+            style: "--sidebar-width: {fit().sidebar}px",
+            onmousemove: {
+                let library = library.clone();
+                move |event: MouseEvent| {
+                    if !sidebar_width.dragging() {
+                        return;
+                    }
+                    if event.held_buttons().is_empty() {
+                        finish_resize(&library);
+                    } else {
+                        sidebar_width.drag_to(event.client_coordinates().x);
+                    }
+                }
+            },
+            onmouseup: move |_| {
+                if sidebar_width.dragging() {
+                    finish_resize(&library);
+                }
+            },
             aside { class: sidebar_class,
+                div {
+                    class: "sidebar-edge",
+                    title: "Resize",
+                    onmousedown: move |_| sidebar_width.start(),
+                }
                 NowPlaying { queue_expanded }
                 QueueList { expanded: queue_chosen }
             }
