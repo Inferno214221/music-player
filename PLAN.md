@@ -199,7 +199,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 
 ### Now-playing panel
 
-- **Expanded:** a large cover of the current track's album, the track's details, then previous, play or pause, next, stop and volume buttons, and a seek bar that seeks when released. The volume button's icon reflects the volume, and it shows or hides a volume slider between the buttons and the seek bar.
+- **Expanded:** a large cover of the current track's album, the track's details, then volume, previous, play or pause, next and stop buttons, and a seek bar that seeks when released. The volume button's icon reflects the volume, and it shows or hides a volume slider between the buttons and the seek bar.
 - **Collapsed:** a single row with a small cover, the track's details and the previous, play or pause and next buttons. Stop, volume and the seek bar are hidden.
 - The user switches between them with a manual toggle. Changing page doesn't collapse it, but resizing the window can (see [Window resizing](#window-resizing)).
 - The user's choice is saved in `state.sqlite`.

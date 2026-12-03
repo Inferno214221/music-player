@@ -72,7 +72,8 @@ fn TrackInfo() -> Element {
     }
 }
 
-/// Previous, play or pause, and next, followed by stop and the volume toggle if `full`.
+/// Previous, play or pause, and next. If `full`, the volume toggle is before them and stop after,
+/// to balance the row.
 #[component]
 fn Buttons(full: bool, volume_shown: Signal<bool>) -> Element {
     let remote = use_context::<Remote>();
@@ -81,6 +82,9 @@ fn Buttons(full: bool, volume_shown: Signal<bool>) -> Element {
 
     rsx! {
         div { class: "buttons",
+            if full {
+                VolumeToggle { shown: volume_shown }
+            }
             button { title: "Previous", onclick: move |_| remote.send(Command::Previous), "⏮" }
             button {
                 title: if paused { "Play" } else { "Pause" },
@@ -90,7 +94,6 @@ fn Buttons(full: bool, volume_shown: Signal<bool>) -> Element {
             button { title: "Next", onclick: move |_| remote.send(Command::Next), "⏭" }
             if full {
                 button { title: "Stop", onclick: move |_| remote.send(Command::Stop), "⏹" }
-                VolumeToggle { shown: volume_shown }
             }
         }
     }
