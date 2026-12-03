@@ -613,7 +613,13 @@ input[type="range"] {
     display: flex;
     align-items: flex-end;
     gap: 32px;
-    padding: 80px 30px 24px;
+    /* The same inset from the bottom right as the artist page's buttons. */
+    padding: 80px 30px 30px;
+}
+
+.album-actions {
+    margin-left: auto;
+    flex-shrink: 0;
 }
 
 .album-cover {
@@ -638,9 +644,6 @@ input[type="range"] {
     font-size: 2.2em;
 }
 
-.album-info .play-buttons {
-    margin-top: 12px;
-}
 
 .tracklist-name {
     font-size: 1.2em;

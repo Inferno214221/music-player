@@ -172,6 +172,9 @@ pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Elem
                                 if let Some(date) = album.original_date() {
                                     div { class: "detail", "{date}" }
                                 }
+                            }
+                            // At the bottom right, as on the artist page.
+                            div { class: "album-actions",
                                 PlayButtons { item: item.clone() }
                             }
                         }
