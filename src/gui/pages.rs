@@ -224,7 +224,7 @@ fn TrackList(tracks: Vec<Track>, album_artist: ArcStr) -> Element {
                         span { class: "track-title",
                             "{track.title()}"
                             if *track.artist_text() != album_artist {
-                                span { class: "detail", " — {track.artist_text()}" }
+                                span { class: "detail", " - {track.artist_text()}" }
                             }
                         }
                         span { class: "time", {format_time(*track.duration())} }

@@ -186,7 +186,7 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                         li { key: "{track_index}",
                             button {
                                 class: "queue-track {track_progress(progress, track_index, entry.cursor()).class()}",
-                                title: "{track.artist_text()} — {track.title()}",
+                                title: "{track.artist_text()} - {track.title()}",
                                 onclick: move |_| remote.send(Command::Select(id, track_index)),
                                 span { class: "queue-track-title", "{track.title()}" }
                                 span { class: "time", {format_time(*track.duration())} }

@@ -54,7 +54,7 @@ fn TrackInfo() -> Element {
             match state.current_track() {
                 Some(track) => rsx! {
                     div { class: "title", "{track.title()}" }
-                    div { class: "detail", "{track.artist_text()} — {track.album().title()}" }
+                    div { class: "detail", "{track.artist_text()} - {track.album().title()}" }
                 },
                 None => rsx! {
                     div { class: "title", "Nothing playing" }
