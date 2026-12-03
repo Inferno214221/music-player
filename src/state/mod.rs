@@ -1,11 +1,14 @@
 mod schema;
+mod settings;
 
-use std::{path::Path, time};
+use std::{path::{Path, PathBuf}, time};
 
 use diesel::prelude::*;
 use diesel_migrations::{EmbeddedMigrations, embed_migrations};
 
 use crate::{library::Database, model::{ArcStr, Duration, TrackPath}, queue::{Enqueue, Entry, Modifier, PlayReader, Queue, Slot}, storage::{self, Error}};
+
+pub use settings::Settings;
 
 /// How far playback is through the current track.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -92,8 +95,12 @@ impl State {
     const MIGRATIONS: EmbeddedMigrations = embed_migrations!("migrations/state");
 
     pub fn open(data_dir: &Path) -> Result<Self, Error> {
-        let path = data_dir.join("state.sqlite");
-        storage::connect_migrated(&path, Self::MIGRATIONS).map(State)
+        storage::connect_migrated(&Self::path(data_dir), Self::MIGRATIONS).map(State)
+    }
+
+    /// Where a library's state is, within its data directory.
+    fn path(data_dir: &Path) -> PathBuf {
+        data_dir.join("state.sqlite")
     }
 
     /// Saves everything, in one transaction.
