@@ -225,7 +225,7 @@ impl Player {
 
     fn history(&mut self) -> Vec<String> {
         let mut history = History::open(self.library.data_dir()).unwrap();
-        let page = history.recent(100, &mut self.library).unwrap();
+        let page = history.before(None, 100, &mut self.library).unwrap();
         page.played.iter().rev().map(|played| played.track.title().to_string()).collect()
     }
 
