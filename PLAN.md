@@ -253,7 +253,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 
 - Opens when an album is selected, from the Albums grid or an artist page.
 - The background is the album artist's image, fading into the same theme colour as the artist page. It fades sooner than on the artist page, so that the tracks over it are easy to read.
-- The album's cover is shown large, over the background. Beside it are the title, the album artist, which opens their page, the date, and Play and Shuffle buttons that work as on the artist page.
+- The album's cover is shown large, over the background. Beside it are the title, the album artist, which opens their page, and the date. Play and Shuffle buttons, which work as on the artist page, are at the bottom right, in the same place as the artist page's.
 - A list of the tracks in the album's default tracklist, each with its track number, so tracks that it leaves out are hidden. Without a default, every track is listed. Selecting a track adds it alone to the end of the queue.
 - Alternate tracklists are listed on the page, and each is a sub-page, where Play and Shuffle queue that tracklist.
 - A Back button at the top left, as on the artist page.
