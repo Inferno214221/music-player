@@ -218,6 +218,14 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
   4. **History**.
 - The last open tab is saved in `state.sqlite` and reopened at the next launch. Otherwise, it opens on Artists.
 
+### History tab
+
+- Every play, newest first, grouped under a heading for each day, in local time. More are read as the list is scrolled to its end.
+- Each row has the time, a small cover, the title and track artist, and the album artist and album, which open their pages. Selecting a row adds its track alone to the end of the queue.
+- New plays appear at the top as they are recorded. The player's state counts them, so the tab reads only those after the newest it has.
+- The number of plays hidden, because their tracks aren't in the library, is shown at the top.
+- The interface reads the history through its own connection, while the player core writes through another.
+
 ### Artist page
 
 - Opens when an artist is selected, such as from the Artists grid.
@@ -316,7 +324,7 @@ Not reused:
    3. Tabs, with the Artists and Albums grids, and a placeholder for Playlists. (done 2026-12-03)
    4. Artist pages, with Play and Shuffle, and album pages, with alternate tracklists as sub-pages. Back buttons. (done 2026-12-03)
    5. The two-list queue. (done 2026-12-03)
-   6. The History tab.
+   6. The History tab. (done 2026-12-03)
    7. Artist ordering.
    8. Saving the panel's state and the last tab in `state.sqlite`.
    9. Window resizing, once the breakpoints are decided. This may move to a later milestone.
