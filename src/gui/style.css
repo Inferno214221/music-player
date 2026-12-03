@@ -597,6 +597,56 @@ input[type="range"] {
     font-variant-numeric: tabular-nums;
 }
 
+/* History */
+
+.history {
+    padding: 0 20px 20px;
+}
+
+.day {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 16px 8px 8px;
+    background-color: #000;
+    font-size: 1.1em;
+}
+
+.history-row {
+    display: grid;
+    grid-template-columns: 3em 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.history-row:hover {
+    background-color: #ffffff1a;
+}
+
+.history-cover {
+    display: flex;
+    width: 40px;
+    aspect-ratio: 1;
+    object-fit: cover;
+    font-size: 20px;
+}
+
+.history-title > div,
+.history-row .link {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.history-row .link {
+    color: #ccc;
+    font-size: 0.95em;
+}
+
 /* Notices, as a popup at the bottom right */
 
 .notices {

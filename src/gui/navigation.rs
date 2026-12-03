@@ -9,17 +9,19 @@ pub(super) enum Tab {
     Artists,
     Albums,
     Playlists,
+    History,
 }
 
 impl Tab {
     /// Every tab, in the order shown.
-    pub(super) const ALL: [Tab; 3] = [Tab::Artists, Tab::Albums, Tab::Playlists];
+    pub(super) const ALL: [Tab; 4] = [Tab::Artists, Tab::Albums, Tab::Playlists, Tab::History];
 
     pub(super) fn label(self) -> &'static str {
         match self {
             Tab::Artists => "Artists",
             Tab::Albums => "Albums",
             Tab::Playlists => "Playlists",
+            Tab::History => "History",
         }
     }
 }

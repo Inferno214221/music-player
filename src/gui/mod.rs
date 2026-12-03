@@ -4,6 +4,7 @@ mod artwork;
 mod content;
 mod enqueue;
 mod grids;
+mod history_tab;
 mod library;
 mod navigation;
 mod notices;
@@ -20,6 +21,7 @@ use dioxus::{
 use tokio::sync::{Notify, watch};
 
 use crate::{
+    history::History,
     library::Library,
     media_controls::MediaControls,
     player::{Command, Commands, Player, PlayerState},
@@ -41,7 +43,8 @@ struct Session {
 }
 
 /// Opens the window, which runs until it is closed. The player is shut down as the app exits.
-pub fn launch(player: Player, library: Library) {
+/// `history` is read by the interface, through a connection other than the player's.
+pub fn launch(player: Player, library: Library, history: History) {
     let root = library.root().into();
     let player = Arc::new(player);
     let on_exit = Arc::clone(&player);
@@ -62,7 +65,7 @@ pub fn launch(player: Player, library: Library) {
     LaunchBuilder::desktop()
         .with_cfg(config)
         .with_context(Session { player, root })
-        .with_context(SharedLibrary::new(library))
+        .with_context(SharedLibrary::new(library, history))
         .launch(App);
 }
 

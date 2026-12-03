@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 
 use super::{
     grids::{AlbumGrid, ArtistGrid},
+    history_tab::HistoryTab,
     navigation::{Navigator, Tab, View},
     pages::{AlbumPage, ArtistPage},
 };
@@ -33,6 +34,7 @@ pub(super) fn Content() -> Element {
                         div { class: "status", "Playlists come in a later milestone." }
                     }
                 },
+                View::Tab(Tab::History) => rsx! { HistoryTab {} },
                 View::Artist(dir) => rsx! { ArtistPage { key: "{dir}", dir } },
                 View::Album(dir) => rsx! { AlbumPage { key: "{dir}", dir, tracklist: None } },
                 View::Tracklist(dir, tracklist) => rsx! {

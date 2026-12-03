@@ -14,6 +14,12 @@ pub struct History(SqliteConnection);
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PlayId(i64);
 
+impl PlayId {
+    pub fn number(self) -> i64 {
+        self.0
+    }
+}
+
 /// A track in the history, when it was played.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Played {

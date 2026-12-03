@@ -4,7 +4,7 @@ use derive_more::{Display, Error, From};
 use diesel::QueryResult;
 use dioxus::prelude::*;
 
-use crate::library::Library;
+use crate::{history::History, library::Library};
 
 #[derive(Debug, Display, Error, From)]
 pub(super) enum QueryError {
@@ -14,14 +14,22 @@ pub(super) enum QueryError {
     Stopped,
 }
 
-/// The library, shared with the interface. It is only queried on blocking threads, never in a UI
-/// task. Cheap to clone.
+/// The library and its history, shared with the interface. They are only queried on blocking
+/// threads, never in a UI task. Cheap to clone.
 #[derive(Clone)]
-pub(super) struct SharedLibrary(Arc<Mutex<Library>>);
+pub(super) struct SharedLibrary {
+    library: Arc<Mutex<Library>>,
+    /// A connection of its own, as the player core writes through another. Locked before the
+    /// library when both are needed.
+    history: Arc<Mutex<History>>,
+}
 
 impl SharedLibrary {
-    pub(super) fn new(library: Library) -> Self {
-        SharedLibrary(Arc::new(Mutex::new(library)))
+    pub(super) fn new(library: Library, history: History) -> Self {
+        SharedLibrary {
+            library: Arc::new(Mutex::new(library)),
+            history: Arc::new(Mutex::new(history)),
+        }
     }
 
     /// Runs a query on a blocking thread, waiting for any other query to finish first.
@@ -29,15 +37,31 @@ impl SharedLibrary {
         &self,
         query: impl FnOnce(&mut Library) -> QueryResult<T> + Send + 'static,
     ) -> Result<T, QueryError> {
-        let library = Arc::clone(&self.0);
-        let result = tokio::task::spawn_blocking(move || {
-            // The interface only reads, so a query that panicked can't have left changes behind.
-            let mut library = library.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-            query(&mut library)
-        }).await;
+        let library = Arc::clone(&self.library);
+        Self::run(move || query(&mut lock(&library))).await
+    }
+
+    /// Runs a query of the history, which can also read the library.
+    pub(super) async fn query_history<T: Send + 'static>(
+        &self,
+        query: impl FnOnce(&mut History, &mut Library) -> QueryResult<T> + Send + 'static,
+    ) -> Result<T, QueryError> {
+        let (history, library) = (Arc::clone(&self.history), Arc::clone(&self.library));
+        Self::run(move || query(&mut lock(&history), &mut lock(&library))).await
+    }
+
+    async fn run<T: Send + 'static>(
+        query: impl FnOnce() -> QueryResult<T> + Send + 'static,
+    ) -> Result<T, QueryError> {
+        let result = tokio::task::spawn_blocking(query).await;
         let rows = result.map_err(|_| QueryError::Stopped)?;
         Ok(rows?)
     }
+}
+
+/// The interface only reads, so a query that panicked can't have left changes behind.
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// Reads from the library once, and again only if the component is recreated.
