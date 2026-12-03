@@ -59,9 +59,11 @@ impl SharedLibrary {
     }
 }
 
-/// The interface only reads, so a query that panicked can't have left changes behind.
+/// Queries return errors rather than panicking, so a poisoned lock means a bug, which could have left
+/// a transaction open. Rather than hide that, every later query panics too, on its blocking thread,
+/// and is reported as having stopped.
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    mutex.lock().expect("an earlier query panicked")
 }
 
 /// Reads from the library once, and again only if the component is recreated.
