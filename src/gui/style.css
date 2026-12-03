@@ -387,6 +387,8 @@ input[type="range"] {
 
 .tabs {
     display: flex;
+    /* The sort menus move below the tabs when they don't fit beside them. */
+    flex-wrap: wrap;
     gap: 4px;
     padding: 6px;
     border-bottom: 1px solid #000;
@@ -782,4 +784,42 @@ input[type="range"] {
 .dismiss-all {
     font-size: 0.85em;
     color: var(--inf-white2);
+}
+
+/* Smaller windows, from WindowFit. These come last, to override the rules above. */
+
+/* Narrow: only the sidebar, filling the window. */
+.app.narrow {
+    grid-template-columns: 1fr;
+}
+
+.app.narrow .content {
+    display: none;
+}
+
+.app.narrow .sidebar {
+    border-right: none;
+}
+
+/* No larger than beside the content area. */
+.app.narrow .cover-frame {
+    max-width: 328px;
+}
+
+/* Short: the queue is expanded, so its toggle would have no effect. */
+.app.short .toggle {
+    display: none;
+}
+
+/* Narrow and short: only the full now-playing panel, which scrolls if it doesn't fit. */
+.app.narrow.short .queue {
+    display: none;
+}
+
+.app.narrow.short .sidebar {
+    overflow-y: auto;
+}
+
+.app.narrow.short .now-playing {
+    flex-shrink: 0;
 }

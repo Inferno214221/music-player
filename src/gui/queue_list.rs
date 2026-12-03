@@ -46,7 +46,8 @@ struct Drag {
     over: Option<usize>,
 }
 
-/// `expanded` is whether the queue takes space from the now-playing panel.
+/// `expanded` is whether the user chose to expand the queue, taking space from the now-playing
+/// panel. A short window overrides it, and hides the toggle.
 #[component]
 pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
     let remote = use_context::<Remote>();

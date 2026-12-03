@@ -31,7 +31,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::Artwork, content::Content, enqueue::Enqueuer, layout::SavedLayout, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
+use self::{artwork::Artwork, content::Content, enqueue::Enqueuer, layout::{SavedLayout, WindowFit}, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -63,7 +63,8 @@ pub fn launch(player: Player, mut library: Library) -> Result<(), storage::Error
     let on_exit = Arc::clone(&player);
     let window = WindowBuilder::new()
         .with_title("Music Player")
-        .with_inner_size(LogicalSize::new(1200.0, 800.0));
+        .with_inner_size(LogicalSize::new(1200.0, 800.0))
+        .with_min_inner_size(WindowFit::MIN_SIZE);
     let config = Config::new()
         .with_window(window)
         .with_menu(None)
@@ -132,11 +133,13 @@ fn App() -> Element {
     use_context_provider(|| Enqueuer::new(library, remote, notices));
     let saved = use_context::<SavedSorts>();
     use_context_provider(|| Sorts::new(saved));
-    // Whether the queue is expanded, taking space from the now-playing panel. Its toggle is in the
-    // queue's header.
+    // Whether the user chose to expand the queue, taking space from the now-playing panel. Its toggle
+    // is in the queue's header. A short window can override the choice without changing it.
     let layout = use_context::<SavedLayout>();
-    let queue_expanded = use_signal(|| layout.queue_expanded);
-    let sidebar_class = if queue_expanded() { "sidebar queue-expanded" } else { "sidebar" };
+    let queue_chosen = use_signal(|| layout.queue_expanded);
+    let fit = WindowFit::use_current();
+    let queue_expanded = fit().queue_expanded(queue_chosen());
+    let sidebar_class = if queue_expanded { "sidebar queue-expanded" } else { "sidebar" };
 
     use_hook(|| {
         let player = Arc::clone(&session.player);
@@ -167,10 +170,10 @@ fn App() -> Element {
 
     rsx! {
         style { {STYLE} }
-        div { class: "app",
+        div { class: fit().class(),
             aside { class: sidebar_class,
-                NowPlaying { queue_expanded: queue_expanded() }
-                QueueList { expanded: queue_expanded }
+                NowPlaying { queue_expanded }
+                QueueList { expanded: queue_chosen }
             }
             Content {}
             Notices {}

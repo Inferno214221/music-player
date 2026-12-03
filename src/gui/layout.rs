@@ -1,10 +1,80 @@
-//! The last open tab and whether the queue is expanded, which are saved and restored at the next
-//! launch.
+//! How the window is laid out: the last open tab and whether the queue is expanded, which are saved
+//! and restored at the next launch, and which regions fit in the window.
 
-use dioxus::prelude::*;
+use dioxus::{
+    desktop::{
+        LogicalSize,
+        tao::event::{Event, WindowEvent},
+        use_wry_event_handler,
+        window,
+    },
+    prelude::*,
+};
 
 use super::{library::SharedLibrary, navigation::Tab, notices::NoticeList};
 use crate::state::Settings;
+
+/// Which of the breakpoints the window is below. Each region is hidden rather than removed, so that
+/// it keeps its state, such as the pages that led to the current one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct WindowFit {
+    /// Only the sidebar is shown.
+    pub(super) narrow: bool,
+    /// The queue is expanded, or if the window is also narrow, only the now-playing panel is shown.
+    pub(super) short: bool,
+}
+
+impl WindowFit {
+    /// The smallest width with the content area, which fits it beside the sidebar at half the
+    /// width of a 1920 px screen.
+    const WIDTH: f64 = 800.0;
+    /// The smallest height with the full now-playing panel above the queue, leaving a few of the
+    /// queue's rows below the panel.
+    const HEIGHT: f64 = 650.0;
+    /// The sidebar's width, by the single-row panel and the queue's header.
+    pub(super) const MIN_SIZE: LogicalSize<f64> = LogicalSize::new(360.0, 200.0);
+
+    pub(super) fn of(size: LogicalSize<f64>) -> Self {
+        WindowFit { narrow: size.width < Self::WIDTH, short: size.height < Self::HEIGHT }
+    }
+
+    /// The fit of the window, kept up to date as it is resized.
+    pub(super) fn use_current() -> ReadSignal<Self> {
+        let mut fit = use_signal(|| {
+            let window = window();
+            Self::of(window.inner_size().to_logical(window.scale_factor()))
+        });
+        use_wry_event_handler(move |event, _| {
+            if let Event::WindowEvent { event: WindowEvent::Resized(size), .. } = event {
+                let new = Self::of(size.to_logical(window().scale_factor()));
+                // Only a change of fit renders again, not every step of a resize.
+                if *fit.peek() != new {
+                    fit.set(new);
+                }
+            }
+        });
+        fit.into()
+    }
+
+    /// Whether the queue is expanded, given the user's choice. While the window is short, the queue
+    /// is expanded if it is shown, and otherwise hidden, leaving the full panel.
+    pub(super) fn queue_expanded(self, chosen: bool) -> bool {
+        match self {
+            WindowFit { short: false, .. } => chosen,
+            WindowFit { narrow, short: true } => !narrow,
+        }
+    }
+
+    /// The classes of the app's root, which the stylesheet hides regions by.
+    pub(super) fn class(self) -> &'static str {
+        match (self.narrow, self.short) {
+            (false, false) => "app",
+            (true, false) => "app narrow",
+            (false, true) => "app short",
+            (true, true) => "app narrow short",
+        }
+    }
+}
 
 /// The layout that was saved, read before the window opens.
 #[derive(Debug, Clone, Copy, Default)]
@@ -57,8 +127,30 @@ impl SavedLayout {
 
 #[cfg(test)]
 mod tests {
-    use super::{SavedLayout, Tab};
+    use dioxus::desktop::LogicalSize;
+
+    use super::{SavedLayout, Tab, WindowFit};
     use crate::{fixture::Fixture, state::Settings};
+
+    #[test]
+    fn breakpoints_are_the_smallest_sizes_that_fit() {
+        let fit = |width, height| WindowFit::of(LogicalSize::new(width, height));
+        assert_eq!(fit(800.0, 650.0), WindowFit { narrow: false, short: false });
+        assert_eq!(fit(799.0, 650.0), WindowFit { narrow: true, short: false });
+        assert_eq!(fit(800.0, 649.0), WindowFit { narrow: false, short: true });
+        assert_eq!(fit(799.0, 649.0), WindowFit { narrow: true, short: true });
+    }
+
+    #[test]
+    fn the_queue_follows_the_choice_unless_the_window_is_short() {
+        for chosen in [false, true] {
+            let fits = |narrow, short| WindowFit { narrow, short }.queue_expanded(chosen);
+            assert_eq!(fits(false, false), chosen);
+            assert_eq!(fits(true, false), chosen);
+            assert!(fits(false, true));
+            assert!(!fits(true, true));
+        }
+    }
 
     fn load(values: &[(&str, &str)]) -> SavedLayout {
         let fixture = Fixture::new();
