@@ -536,7 +536,7 @@ input[type="range"] {
     z-index: 1;
     width: 36px;
     height: 36px;
-    border-radius: 50%;
+    border-radius: 8px;
     background-color: #0008;
     font-size: 1.2em;
 }
@@ -548,15 +548,14 @@ input[type="range"] {
 
 .action {
     padding: 8px 18px;
-    border-radius: 20px;
-    background-color: var(--inf-white3);
-    color: #000;
+    border-radius: 8px;
+    background-color: #0000;
+    color: var(--inf-white3);
     font-weight: bold;
 }
 
 .action:hover {
-    background-color: var(--inf-white3);
-    color: var(--inf-grey4);
+    background-color: var(--inf-grey5-hover);
 }
 
 .hero {
