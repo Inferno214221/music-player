@@ -21,6 +21,8 @@ html {
     --inf-white2: #bbbbbd;
     /* Inactive (Used with sidebar) */
     --inf-white1: #888a8d;
+
+    --inf-grey5-hover: #32364360;
     
     background-color: var(--inf-grey4);
     color: var(--inf-white3);
@@ -28,6 +30,25 @@ html {
     /* No text can be selected anywhere, as in a native app. */
     -webkit-user-select: none;
     user-select: none;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--inf-grey1);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--inf-grey5);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--inf-blue1);
 }
 
 body {
@@ -44,12 +65,12 @@ button {
 }
 
 button:hover {
-    color: #fff;
-    background-color: #ffffff1a;
+    color: var(--inf-white3);
+    background-color: var(--inf-grey5);
 }
 
 input[type="range"] {
-    accent-color: #eeeeef;
+    accent-color: var(--inf-white3);
 }
 
 .app {
@@ -141,11 +162,11 @@ input[type="range"] {
 }
 
 .entry-item.single:hover {
-    background-color: #ffffff1a;
+    background-color: var(--inf-grey5-hover);
 }
 
 .entry.current .entry-item.single {
-    background-color: #ffffff22;
+    background-color: var(--inf-grey5-hover);
     font-weight: bold;
 }
 
@@ -211,7 +232,7 @@ input[type="range"] {
 }
 
 .queue-track.current {
-    background-color: #ffffff22;
+    background-color: var(--inf-grey4);
     font-weight: bold;
 }
 
@@ -624,7 +645,7 @@ input[type="range"] {
 
 .tracklist-name {
     font-size: 1.2em;
-    color: #ccc;
+    color: var(--inf-white3);
 }
 
 .link {
@@ -647,7 +668,7 @@ input[type="range"] {
 
 .chip {
     padding: 4px 12px;
-    border: 1px solid #444;
+    border: 1px solid #000;
     border-radius: 14px;
 }
 
@@ -666,8 +687,12 @@ input[type="range"] {
     text-align: left;
 }
 
+.track:hover {
+    background-color: var(--inf-grey5-hover);
+}
+
 .track .number {
-    color: #999;
+    color: var(--inf-white2);
     text-align: right;
     font-variant-numeric: tabular-nums;
 }
@@ -698,7 +723,7 @@ input[type="range"] {
 }
 
 .history-row:hover {
-    background-color: #ffffff1a;
+    background-color: var(--inf-grey5);
 }
 
 .history-cover {
