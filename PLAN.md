@@ -315,7 +315,7 @@ Not reused:
    2. The artwork asset handler, with the cover in the now-playing panel. (done 2026-12-03)
    3. Tabs, with the Artists and Albums grids, and a placeholder for Playlists. (done 2026-12-03)
    4. Artist pages, with Play and Shuffle, and album pages, with alternate tracklists as sub-pages. Back buttons. (done 2026-12-03)
-   5. The two-list queue.
+   5. The two-list queue. (done 2026-12-03)
    6. The History tab.
    7. Artist ordering.
    8. Saving the panel's state and the last tab in `state.sqlite`.
