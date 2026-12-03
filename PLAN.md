@@ -222,9 +222,10 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 
 ### Sorting the grids
 
-- While the Artists or Albums grid is open, menus at the right of the tabs choose how it is sorted: a primary sort, and a secondary one to break ties. Each has a button that reverses it.
+- While the Artists or Albums grid, or an artist's page, is open, menus at the right of the tabs choose how it is sorted: a primary sort, and a secondary one to break ties. Each has a button that reverses it.
 - Artists: Name, First Album Release, Number of Albums, Number of Tracks and Recently Played. By default, Name then First Album Release.
 - Albums: Artist Name, Album Name, Release Date, Number of Tracks and Recently Played. By default, Artist Name then Release Date, which is library order.
+- An artist's albums, on their page: the same as Albums, except Artist Name. One choice is used for every artist. By default, Release Date then Album Name.
 - Choosing a key starts it in its usual direction: names and dates ascending, and counts and recent plays descending.
 - Missing values, such as no date or never having been played, come last in either direction. Rows that still tie are in library order.
 - Numbers of tracks count default tracklists, as `album.track_count` does.
@@ -245,7 +246,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Follows `./music/new.html`: a large background image across the top, fading at the bottom into a fixed theme colour, not one from the image. No biographies.
 - The stylised name sits over the image at the bottom left, falling back to the artist's name as text.
 - Play and Shuffle buttons sit over the image at the bottom right. They add the artist, or the artist shuffled, to the end of the queue, without changing what is playing.
-- The artist's albums are a grid below, on the solid colour, with their years. Selecting one opens its album page.
+- The artist's albums are a grid below, on the solid colour, with their years, sorted as chosen. Selecting one opens its album page.
 - A Back button at the top left returns to the previous view. It follows the full navigation history, which opening a tab clears.
 
 ### Album page
