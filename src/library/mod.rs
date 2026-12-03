@@ -3,6 +3,7 @@ mod m3u;
 mod report;
 mod scanner;
 pub(crate) mod schema;
+mod sort;
 mod tags;
 
 #[cfg(test)]
@@ -12,10 +13,11 @@ use std::{fs, path::{Path, PathBuf}};
 
 use derive_more::{Deref, DerefMut};
 
-use crate::storage::Error;
+use crate::{history::History, storage::Error};
 
 pub use database::Database;
 pub use report::{Problem, ScanReport};
+pub use sort::{AlbumKey, ArtistKey, SortBy, SortKey, Sorting};
 pub use tags::{Field, IgnoredTag, TagError};
 
 use scanner::Scan;
@@ -56,5 +58,12 @@ impl Library {
         let scan = Scan::run(&self.root)?;
         self.database.replace(&scan)?;
         Ok(scan.into_report())
+    }
+
+    /// Makes the library's history readable in queries, as `history.history`, without allowing
+    /// changes to it. Sorting by recent plays needs it.
+    pub fn attach_history(&mut self) -> Result<(), Error> {
+        let path = History::path(&self.data_dir);
+        self.database.attach_history(&path)
     }
 }

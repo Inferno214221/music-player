@@ -1,6 +1,6 @@
 mod schema;
 
-use std::{path::Path, sync::Arc};
+use std::{path::{Path, PathBuf}, sync::Arc};
 
 use diesel::{dsl::sql, prelude::*, sql_types::Text};
 use diesel_migrations::{EmbeddedMigrations, embed_migrations};
@@ -44,8 +44,12 @@ impl History {
     const MIGRATIONS: EmbeddedMigrations = embed_migrations!("migrations/history");
 
     pub fn open(data_dir: &Path) -> Result<Self, Error> {
-        let path = data_dir.join("history.sqlite");
-        storage::connect_migrated(&path, Self::MIGRATIONS).map(History)
+        storage::connect_migrated(&Self::path(data_dir), Self::MIGRATIONS).map(History)
+    }
+
+    /// Where a library's history is, within its data directory.
+    pub fn path(data_dir: &Path) -> PathBuf {
+        data_dir.join("history.sqlite")
     }
 
     /// Adds a track to the end, as played now.

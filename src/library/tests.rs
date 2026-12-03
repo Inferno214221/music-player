@@ -1,7 +1,7 @@
 use std::{fs, path::Path};
 
-use super::{Library, Problem};
-use crate::{fixture::Fixture, model::{AlbumDir, ArtistDir}};
+use super::{AlbumKey, ArtistKey, Library, Problem, SortBy, Sorting};
+use crate::{fixture::Fixture, history::History, model::{AlbumDir, ArtistDir}};
 
 fn album(library: &mut Library, dir: &str) -> Vec<String> {
     library.tracks(&AlbumDir::from(dir)).unwrap()
@@ -70,6 +70,69 @@ fn orders_all_albums_by_artist_then_date() {
         .map(|(album, artist)| format!("{} {}", artist.name(), album.title()))
         .collect();
     assert_eq!(albums, ["a Z", "B Y", "B X"]);
+}
+
+/// Artists A, B and C, with one, three and two albums, of which B's are the latest. Only C has been
+/// played, and only after A.
+fn sortable() -> (Fixture, Library) {
+    let fixture = Fixture::new();
+    for (path, artist, album, date) in [
+        ("A/X/1.flac", "A", "X", "1990"),
+        ("B/X/1.flac", "B", "X", "2000"),
+        ("B/Y/1.flac", "B", "Y", "2001"),
+        ("B/Z/1.flac", "B", "Z", "2002"),
+        ("C/X/1.flac", "C", "X", "1980"),
+        ("C/Y/1.flac", "C", "Y", "1981"),
+    ] {
+        fixture.track(path, &[("ALBUMARTIST", artist), ("ALBUM", album), ("DATE", date)]);
+    }
+    let (mut library, _) = fixture.scan();
+    let mut history = History::open(library.data_dir()).unwrap();
+    for path in ["A/X/1.flac", "C/Y/1.flac"] {
+        history.record(&path.into()).unwrap();
+    }
+    library.attach_history().unwrap();
+    (fixture, library)
+}
+
+fn sorted_artists(library: &mut Library, primary: SortBy<ArtistKey>) -> Vec<String> {
+    let sorting = Sorting { primary, ..Sorting::default() };
+    library.sorted_artists(sorting).unwrap().iter().map(|artist| artist.name().to_string()).collect()
+}
+
+#[test]
+fn sorts_artists_by_each_key() {
+    let (_fixture, mut library) = sortable();
+    for (key, expected) in [
+        (ArtistKey::Name, ["A", "B", "C"]),
+        (ArtistKey::FirstRelease, ["C", "A", "B"]),
+        (ArtistKey::AlbumCount, ["B", "C", "A"]),
+        (ArtistKey::TrackCount, ["B", "C", "A"]),
+        // B has never been played, so it comes last either way.
+        (ArtistKey::RecentlyPlayed, ["C", "A", "B"]),
+    ] {
+        assert_eq!(sorted_artists(&mut library, SortBy::new(key)), expected, "{key:?}");
+    }
+    let reversed = SortBy { descending: false, ..SortBy::new(ArtistKey::RecentlyPlayed) };
+    assert_eq!(sorted_artists(&mut library, reversed), ["A", "C", "B"]);
+}
+
+#[test]
+fn breaks_ties_with_the_secondary_sort_then_library_order() {
+    let (_fixture, mut library) = sortable();
+    let titles = |library: &mut Library, sorting| -> Vec<String> {
+        library.sorted_albums(sorting).unwrap()
+            .iter()
+            .map(|(album, artist)| format!("{} {}", artist.name(), album.title()))
+            .collect()
+    };
+    // Every album has one track, so the secondary sort decides.
+    let by_tracks = SortBy::new(AlbumKey::TrackCount);
+    let sorting = Sorting { primary: by_tracks, secondary: SortBy::new(AlbumKey::Title) };
+    assert_eq!(titles(&mut library, sorting), ["A X", "B X", "C X", "B Y", "C Y", "B Z"]);
+    // Every album ties, so library order decides.
+    let sorting = Sorting { primary: by_tracks, secondary: by_tracks };
+    assert_eq!(titles(&mut library, sorting), ["A X", "B X", "B Y", "B Z", "C X", "C Y"]);
 }
 
 #[test]

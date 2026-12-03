@@ -1,9 +1,9 @@
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{fs, io, path::{self as std_path, Path, PathBuf}};
 
-use diesel::{connection::SimpleConnection, dsl::sql, prelude::*, sql_types::{Integer, Nullable, Text}};
+use diesel::{connection::SimpleConnection, dsl::sql, prelude::*, sql_types::{Bool, Integer, Nullable, Text}};
 
-use super::{scanner::Scan, schema};
-use crate::{model::{Album, AlbumDir, AlbumType, ArcStr, Artist, ArtistDir, Track, TrackArtist, TrackPath, TrackPerformer, Tracklist, TracklistPath, TracklistTrack}, storage::{self, Error}};
+use super::{scanner::Scan, schema, sort::{AlbumKey, ArtistKey, Sorting}};
+use crate::{model::{Album, AlbumDir, AlbumType, ArcStr, Artist, ArtistDir, Track, TrackArtist, TrackPath, TrackPerformer, Tracklist, TracklistPath, TracklistTrack}, storage::{self, Error}, util};
 
 #[diesel::declare_sql_function]
 extern "SQL" {
@@ -159,6 +159,41 @@ impl Database {
             .inner_join(artist::table)
             .select((Album::as_select(), Artist::as_select()))
             .order((
+                (artist::sort_name, artist::artist_dir),
+                (coalesce(album::original_date, album::date), album::title, album::album_dir),
+            ))
+            .load(&mut self.0)
+    }
+
+    /// Makes a history readable in queries, as `history.history`, without allowing changes to it.
+    pub(super) fn attach_history(&mut self, path: &Path) -> Result<(), Error> {
+        // Unlike canonicalising, this doesn't follow symlinks.
+        let uri = format!("{}?mode=ro", util::file_url(&std_path::absolute(path)?));
+        diesel::sql_query("ATTACH DATABASE ? AS history")
+            .bind::<Text, _>(uri)
+            .execute(&mut self.0)?;
+        Ok(())
+    }
+
+    /// Every artist, sorted as chosen.
+    pub fn sorted_artists(&mut self, sorting: Sorting<ArtistKey>) -> QueryResult<Vec<Artist>> {
+        use schema::artist;
+
+        Artist::query()
+            .order(sql::<Bool>(&sorting.order_by()))
+            .then_order_by((artist::sort_name, artist::artist_dir))
+            .load(&mut self.0)
+    }
+
+    /// Every album with its artist, sorted as chosen.
+    pub fn sorted_albums(&mut self, sorting: Sorting<AlbumKey>) -> QueryResult<Vec<(Album, Artist)>> {
+        use schema::{album, artist};
+
+        album::table
+            .inner_join(artist::table)
+            .select((Album::as_select(), Artist::as_select()))
+            .order(sql::<Bool>(&sorting.order_by()))
+            .then_order_by((
                 (artist::sort_name, artist::artist_dir),
                 (coalesce(album::original_date, album::date), album::title, album::album_dir),
             ))
