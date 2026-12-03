@@ -340,7 +340,7 @@ Not reused:
    6. The History tab. (done 2026-12-03)
    7. Sorting the Artists and Albums grids, and an artist's albums, with the choices saved in `state.sqlite`. (done 2026-12-03)
    8. Saving the panel's state and the last tab in `state.sqlite`.
-   9. Window resizing, once the breakpoints are decided. This may move to a later milestone.
+   9. Window resizing, once the breakpoints are decided. This may move to a later milestone. The sort menus already drop their labels when the tab bar is narrower than 840 px, but below a window width of about 1050 px, the second menu still runs off the right edge.
 5. **Playlists and sets**
 6. **SQL queries**
 7. **Further modifiers**: track and duration limits, and nesting in the GUI.
