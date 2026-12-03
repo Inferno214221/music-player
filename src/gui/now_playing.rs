@@ -6,30 +6,37 @@ use super::{Live, Remote, artwork::ArtworkImage, format_time};
 use crate::{audio::Volume, player::Command};
 
 /// The current track and its controls, at the top of the sidebar. When collapsed, it is a single
-/// row, without the stop and volume buttons, seek bar or volume slider.
+/// row, without the stop and volume buttons, seek bar or volume slider. It is collapsed by
+/// [`CollapseToggle`], in the queue's header.
 #[component]
-pub(super) fn NowPlaying() -> Element {
-    let mut collapsed = use_signal(|| false);
+pub(super) fn NowPlaying(collapsed: bool) -> Element {
     let volume_shown = use_signal(|| false);
-    let class = if collapsed() { "now-playing collapsed" } else { "now-playing" };
+    let class = if collapsed { "now-playing collapsed" } else { "now-playing" };
 
     rsx! {
         section { class,
             Cover {}
             TrackInfo {}
-            Buttons { full: !collapsed(), volume_shown }
-            if !collapsed() {
+            Buttons { full: !collapsed, volume_shown }
+            if !collapsed {
                 if volume_shown() {
                     VolumeSlider {}
                 }
                 SeekBar {}
             }
-            button {
-                class: "toggle",
-                title: if collapsed() { "Expand" } else { "Collapse" },
-                onclick: move |_| collapsed.toggle(),
-                if collapsed() { "▾" } else { "▴" }
-            }
+        }
+    }
+}
+
+/// Collapses or expands the now-playing panel.
+#[component]
+pub(super) fn CollapseToggle(collapsed: Signal<bool>) -> Element {
+    rsx! {
+        button {
+            class: "toggle",
+            title: if collapsed() { "Expand" } else { "Collapse" },
+            onclick: move |_| collapsed.toggle(),
+            if collapsed() { "▾" } else { "▴" }
         }
     }
 }

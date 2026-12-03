@@ -110,9 +110,22 @@ input[type="range"] {
     color: var(--inf-white2);
 }
 
+.queue-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
 .clear {
     padding: 2px 8px;
     font-size: 0.9em;
+}
+
+/* Collapses the now-playing panel. */
+.toggle {
+    padding: 2px 6px;
+    font-size: 0.9em;
+    color: var(--inf-white3);
 }
 
 /* Each entry is a row: its item on the left, and its tracks on the right. */
@@ -252,7 +265,6 @@ input[type="range"] {
 /* Now playing, expanded */
 
 .now-playing {
-    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -342,19 +354,11 @@ input[type="range"] {
     text-align: right;
 }
 
-.toggle {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    padding: 0 6px;
-    color: var(--inf-white3);
-}
-
 /* Now playing, collapsed into one row */
 
 .now-playing.collapsed {
     flex-direction: row;
-    padding: 8px 32px 8px 8px;
+    padding: 8px;
 }
 
 .now-playing.collapsed .cover-frame {
@@ -372,11 +376,6 @@ input[type="range"] {
 .now-playing.collapsed .buttons button {
     font-size: 1.1em;
     padding: 2px 6px;
-}
-
-.now-playing.collapsed .toggle {
-    top: 50%;
-    transform: translateY(-50%);
 }
 
 /* Tabs */

@@ -128,6 +128,8 @@ fn App() -> Element {
     use_context_provider(|| Enqueuer::new(library, remote, notices));
     let saved = use_context::<SavedSorts>();
     use_context_provider(|| Sorts::new(saved));
+    // Whether the now-playing panel is collapsed. Its toggle is in the queue's header.
+    let collapsed = use_signal(|| false);
 
     use_hook(|| {
         let player = Arc::clone(&session.player);
@@ -160,8 +162,8 @@ fn App() -> Element {
         style { {STYLE} }
         div { class: "app",
             aside { class: "sidebar",
-                NowPlaying {}
-                QueueList {}
+                NowPlaying { collapsed: collapsed() }
+                QueueList { collapsed }
             }
             Content {}
             Notices {}

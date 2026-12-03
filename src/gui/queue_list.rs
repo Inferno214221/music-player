@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use super::{Live, Remote, format_time};
+use super::{Live, Remote, format_time, now_playing::CollapseToggle};
 use crate::{
     player::Command,
     queue::{Enqueue, EntryId, Modifier, Play},
@@ -47,7 +47,7 @@ struct Drag {
 }
 
 #[component]
-pub(super) fn QueueList() -> Element {
+pub(super) fn QueueList(collapsed: Signal<bool>) -> Element {
     let remote = use_context::<Remote>();
     let Live { state, .. } = use_context();
     let drag = use_signal(|| None::<Drag>);
@@ -60,13 +60,16 @@ pub(super) fn QueueList() -> Element {
         section { class: "queue",
             div { class: "queue-header",
                 span { "Queue" }
-                if !entries.is_empty() {
-                    button {
-                        class: "clear",
-                        title: "Remove every entry",
-                        onclick: move |_| remote.send(Command::Clear),
-                        "Clear"
+                div { class: "queue-actions",
+                    if !entries.is_empty() {
+                        button {
+                            class: "clear",
+                            title: "Remove every entry",
+                            onclick: move |_| remote.send(Command::Clear),
+                            "Clear"
+                        }
                     }
+                    CollapseToggle { collapsed }
                 }
             }
             if entries.is_empty() {
