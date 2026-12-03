@@ -13,6 +13,7 @@ pub struct Album {
     pub(crate) date: Option<Date>,
     pub(crate) media: Option<ArcStr>,
     pub(crate) cover: Option<PathBuf>,
+    pub(crate) track_count: i32,
 }
 
 impl Album {
@@ -44,6 +45,12 @@ impl Album {
 
     pub fn cover(&self) -> Option<&PathBuf> {
         self.cover.as_ref()
+    }
+
+    /// The number of tracks in the default tracklist, or of every track if there isn't one.
+    pub fn track_count(&self) -> u32 {
+        // Never negative, as the schema checks.
+        self.track_count.try_into().unwrap_or_default()
     }
 }
 

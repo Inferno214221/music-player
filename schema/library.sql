@@ -23,7 +23,9 @@ CREATE TABLE album (
     original_date   TEXT,
     date            TEXT,
     media           TEXT,
-    cover           TEXT
+    cover           TEXT,
+    -- In the default tracklist, or every track if there isn't one.
+    track_count     INTEGER NOT NULL CHECK (track_count >= 0)
 ) STRICT;
 
 CREATE TABLE track (

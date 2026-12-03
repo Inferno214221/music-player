@@ -154,7 +154,8 @@ impl Scanner<'_> {
             self.scan.problems.push(Problem::NoTracks { album: album_dir });
             return;
         };
-        self.scan_tracklists(&album_dir, dir_name, &listing, &track_paths);
+        let default_count = self.scan_tracklists(&album_dir, dir_name, &listing, &track_paths);
+        let track_count = default_count.unwrap_or(track_paths.len());
         self.scan.albums.push(ScannedAlbum {
             album: Album {
                 cover: listing.artwork(album_dir.as_str(), "cover.jpg"),
@@ -164,6 +165,7 @@ impl Scanner<'_> {
                 original_date,
                 date,
                 media,
+                track_count: track_count.try_into().unwrap_or(i32::MAX),
             },
             release_types,
         });
@@ -206,15 +208,16 @@ impl Scanner<'_> {
         });
     }
 
+    /// Returns the number of tracks in the default tracklist, if there is one.
     fn scan_tracklists(
         &mut self,
         album_dir: &AlbumDir,
         dir_name: &str,
         listing: &Listing,
         track_paths: &HashSet<TrackPath>,
-    ) {
+    ) -> Option<usize> {
         let default_name = format!("{dir_name}.m3u");
-        let mut has_default = false;
+        let mut default_count = None;
         for file_name in &listing.files {
             if FileKind::of(file_name) != Some(FileKind::Tracklist) {
                 continue;
@@ -229,8 +232,10 @@ impl Scanner<'_> {
                 },
             };
             let is_default = *file_name == default_name;
-            has_default |= is_default;
             let tracks = self.resolve_entries(album_dir, &path, &m3u, track_paths);
+            if is_default {
+                default_count = Some(tracks.len());
+            }
             // The extension is known to be four bytes long, with the dot.
             let name = &file_name[..file_name.len() - ".m3u".len()];
             self.scan.tracklists.push(ScannedTracklist {
@@ -243,9 +248,10 @@ impl Scanner<'_> {
                 tracks,
             });
         }
-        if !has_default {
+        if default_count.is_none() {
             self.scan.problems.push(Problem::NoDefaultTracklist { album: album_dir.clone() });
         }
+        default_count
     }
 
     fn resolve_entries(

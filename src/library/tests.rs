@@ -114,6 +114,22 @@ fn loads_tracklists() {
 }
 
 #[test]
+fn counts_the_default_tracklist_else_every_track() {
+    let fixture = Fixture::new();
+    fixture.track("A/X/1.flac", &[("ALBUM", "X")])
+        .track("A/X/hidden.flac", &[("ALBUM", "X")])
+        .write("A/X/X.m3u", "1.flac\nmissing.flac\n")
+        .track("A/Y/1.flac", &[("ALBUM", "Y")])
+        .track("A/Y/2.flac", &[("ALBUM", "Y")]);
+    let (mut library, _) = fixture.scan();
+    let counts: Vec<_> = library.albums(&ArtistDir::from("A")).unwrap()
+        .iter()
+        .map(|album| (album.title().to_string(), album.track_count()))
+        .collect();
+    assert_eq!(counts, [("X".to_owned(), 1), ("Y".to_owned(), 2)]);
+}
+
+#[test]
 fn skips_and_reports_bad_tracks() {
     let fixture = Fixture::new();
     fixture.track("A/X/1.flac", &[])
