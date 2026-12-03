@@ -809,7 +809,8 @@ input[type="range"] {
 
 /* Narrow: only the sidebar, filling the window. */
 .app.narrow {
-    grid-template-columns: 1fr;
+    /* Not 1fr, whose minimum is the cover's natural width, which would scroll the window. */
+    grid-template-columns: minmax(0, 1fr);
 }
 
 .app.narrow .content {
