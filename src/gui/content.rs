@@ -5,7 +5,7 @@ use super::{
     history_tab::HistoryTab,
     navigation::{Navigator, Tab, View},
     pages::{AlbumPage, ArtistPage},
-    sorting::{AlbumSortControls, ArtistSortControls},
+    sorting::{AlbumSortControls, ArtistAlbumSortControls, ArtistSortControls},
 };
 
 /// The right side of the window: the tabs, and the page that is open.
@@ -26,10 +26,11 @@ pub(super) fn Content() -> Element {
                         {each.label()}
                     }
                 }
-                // Only while a grid is open, at the right.
+                // Only while a grid of artists or albums is open, at the right.
                 match view {
                     View::Tab(Tab::Artists) => rsx! { ArtistSortControls {} },
                     View::Tab(Tab::Albums) => rsx! { AlbumSortControls {} },
+                    View::Artist(_) => rsx! { ArtistAlbumSortControls {} },
                     _ => rsx! {},
                 }
             }

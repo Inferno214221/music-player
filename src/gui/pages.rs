@@ -9,6 +9,7 @@ use super::{
     grids::AlbumTile,
     library::{loaded, use_query},
     navigation::{Navigator, View},
+    sorting::Sorts,
 };
 use crate::{
     library::Library,
@@ -61,12 +62,14 @@ struct ArtistDetails {
 /// An artist, with their albums.
 #[component]
 pub(super) fn ArtistPage(dir: ArtistDir) -> Element {
+    let sorting = use_context::<Sorts>().artist_albums;
     let details = use_query({
         let dir = dir.clone();
         move || {
-            let dir = dir.clone();
+            let (dir, sorting) = (dir.clone(), sorting());
             move |library: &mut Library| {
-                Ok(ArtistDetails { artist: library.artist(&dir)?, albums: library.albums(&dir)? })
+                let artist = library.artist(&dir)?;
+                Ok(ArtistDetails { artist, albums: library.sorted_albums_of(&dir, sorting)? })
             }
         }
     });

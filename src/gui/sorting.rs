@@ -56,29 +56,37 @@ impl Part {
 }
 
 /// The sorts chosen for each grid.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy)]
 pub(super) struct SavedSorts {
     pub(super) artists: Sorting<ArtistKey>,
     pub(super) albums: Sorting<AlbumKey>,
+    /// Used for every artist's page.
+    pub(super) artist_albums: Sorting<AlbumKey>,
 }
 
 impl SavedSorts {
     const ARTISTS: &str = "artists";
     const ALBUMS: &str = "albums";
+    const ARTIST_ALBUMS: &str = "artist_albums";
+
+    /// Every key that sorts an artist's albums, which all have the same artist.
+    const ARTIST_ALBUM_KEYS: &[AlbumKey] =
+        &[AlbumKey::Title, AlbumKey::Release, AlbumKey::TrackCount, AlbumKey::RecentlyPlayed];
 
     /// Reads the sorts that were saved, using the default for any that weren't or can't be read.
     pub(super) fn load(settings: &mut Settings) -> Self {
+        let artist_albums = Sorting {
+            primary: SortBy::new(AlbumKey::Release),
+            secondary: SortBy::new(AlbumKey::Title),
+        };
         SavedSorts {
-            artists: Self::load_one(settings, Self::ARTISTS),
-            albums: Self::load_one(settings, Self::ALBUMS),
+            artists: Self::load_one(settings, Self::ARTISTS, Sorting::default()),
+            albums: Self::load_one(settings, Self::ALBUMS, Sorting::default()),
+            artist_albums: Self::load_one(settings, Self::ARTIST_ALBUMS, artist_albums),
         }
     }
 
-    fn load_one<K: SortKey>(settings: &mut Settings, grid: &str) -> Sorting<K>
-    where
-        Sorting<K>: Default,
-    {
-        let default = Sorting::default();
+    fn load_one<K: SortKey>(settings: &mut Settings, grid: &str, default: Sorting<K>) -> Sorting<K> {
         let mut read = |part: Part| {
             settings.get(&part.setting(grid)).ok().flatten().and_then(|name| SortBy::from_name(&name))
         };
@@ -94,11 +102,16 @@ impl SavedSorts {
 pub(super) struct Sorts {
     pub(super) artists: Signal<Sorting<ArtistKey>>,
     pub(super) albums: Signal<Sorting<AlbumKey>>,
+    pub(super) artist_albums: Signal<Sorting<AlbumKey>>,
 }
 
 impl Sorts {
     pub(super) fn new(saved: SavedSorts) -> Self {
-        Sorts { artists: Signal::new(saved.artists), albums: Signal::new(saved.albums) }
+        Sorts {
+            artists: Signal::new(saved.artists),
+            albums: Signal::new(saved.albums),
+            artist_albums: Signal::new(saved.artist_albums),
+        }
     }
 }
 
@@ -106,19 +119,40 @@ impl Sorts {
 #[component]
 pub(super) fn ArtistSortControls() -> Element {
     let sorts = use_context::<Sorts>();
-    rsx! { SortControls::<ArtistKey> { sorting: sorts.artists, grid: SavedSorts::ARTISTS } }
+    rsx! {
+        SortControls::<ArtistKey> { sorting: sorts.artists, grid: SavedSorts::ARTISTS, keys: ArtistKey::ALL }
+    }
 }
 
 /// Chooses how the Albums grid is sorted.
 #[component]
 pub(super) fn AlbumSortControls() -> Element {
     let sorts = use_context::<Sorts>();
-    rsx! { SortControls::<AlbumKey> { sorting: sorts.albums, grid: SavedSorts::ALBUMS } }
+    rsx! {
+        SortControls::<AlbumKey> { sorting: sorts.albums, grid: SavedSorts::ALBUMS, keys: AlbumKey::ALL }
+    }
 }
 
-/// A primary and a secondary sort, each saved as it changes.
+/// Chooses how the albums on every artist's page are sorted.
 #[component]
-fn SortControls<K: Label + std::fmt::Debug>(sorting: Signal<Sorting<K>>, grid: &'static str) -> Element {
+pub(super) fn ArtistAlbumSortControls() -> Element {
+    let sorts = use_context::<Sorts>();
+    rsx! {
+        SortControls::<AlbumKey> {
+            sorting: sorts.artist_albums,
+            grid: SavedSorts::ARTIST_ALBUMS,
+            keys: SavedSorts::ARTIST_ALBUM_KEYS,
+        }
+    }
+}
+
+/// A primary and a secondary sort, from `keys`, each saved as it changes.
+#[component]
+fn SortControls<K: Label + std::fmt::Debug>(
+    sorting: Signal<Sorting<K>>,
+    grid: &'static str,
+    keys: &'static [K],
+) -> Element {
     let library = use_context::<SharedLibrary>();
     let mut notices = use_context::<NoticeList>();
     let current = sorting();
@@ -142,19 +176,25 @@ fn SortControls<K: Label + std::fmt::Debug>(sorting: Signal<Sorting<K>>, grid: &
     rsx! {
         div { class: "sort",
             span { class: "detail", "Sort by" }
-            SortChoice { sort: current.primary, onchange: move |sort| choose(Part::Primary, sort) }
+            SortChoice { sort: current.primary, keys, onchange: move |sort| choose(Part::Primary, sort) }
             span { class: "detail", "then" }
             SortChoice {
                 sort: current.secondary,
+                keys,
                 onchange: move |sort| choose_secondary(Part::Secondary, sort),
             }
         }
     }
 }
 
-/// A key, and a button to reverse its direction. Choosing a key starts in its usual direction.
+/// A key from `keys`, and a button to reverse its direction. Choosing a key starts in its usual
+/// direction.
 #[component]
-fn SortChoice<K: Label + std::fmt::Debug>(sort: SortBy<K>, onchange: EventHandler<SortBy<K>>) -> Element {
+fn SortChoice<K: Label + std::fmt::Debug>(
+    sort: SortBy<K>,
+    keys: &'static [K],
+    onchange: EventHandler<SortBy<K>>,
+) -> Element {
     rsx! {
         select {
             onchange: move |event| {
@@ -162,7 +202,7 @@ fn SortChoice<K: Label + std::fmt::Debug>(sort: SortBy<K>, onchange: EventHandle
                     onchange.call(SortBy::new(key));
                 }
             },
-            for &key in K::ALL {
+            for &key in keys {
                 option { key: "{key.name()}", value: key.name(), selected: key == sort.key, {key.label()} }
             }
         }
