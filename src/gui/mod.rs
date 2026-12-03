@@ -128,8 +128,10 @@ fn App() -> Element {
     use_context_provider(|| Enqueuer::new(library, remote, notices));
     let saved = use_context::<SavedSorts>();
     use_context_provider(|| Sorts::new(saved));
-    // Whether the now-playing panel is collapsed. Its toggle is in the queue's header.
-    let collapsed = use_signal(|| false);
+    // Whether the queue is expanded, taking space from the now-playing panel. Its toggle is in the
+    // queue's header.
+    let queue_expanded = use_signal(|| false);
+    let sidebar_class = if queue_expanded() { "sidebar queue-expanded" } else { "sidebar" };
 
     use_hook(|| {
         let player = Arc::clone(&session.player);
@@ -161,9 +163,9 @@ fn App() -> Element {
     rsx! {
         style { {STYLE} }
         div { class: "app",
-            aside { class: "sidebar",
-                NowPlaying { collapsed: collapsed() }
-                QueueList { collapsed }
+            aside { class: sidebar_class,
+                NowPlaying { queue_expanded: queue_expanded() }
+                QueueList { expanded: queue_expanded }
             }
             Content {}
             Notices {}

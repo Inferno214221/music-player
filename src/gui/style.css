@@ -121,7 +121,7 @@ input[type="range"] {
     font-size: 0.9em;
 }
 
-/* Collapses the now-playing panel. */
+/* Expands or collapses the queue. */
 .toggle {
     padding: 2px 6px;
     font-size: 0.9em;
@@ -354,26 +354,26 @@ input[type="range"] {
     text-align: right;
 }
 
-/* Now playing, collapsed into one row */
+/* Now playing, as one row while the queue is expanded */
 
-.now-playing.collapsed {
+.queue-expanded .now-playing {
     flex-direction: row;
     padding: 8px;
 }
 
-.now-playing.collapsed .cover-frame {
+.queue-expanded .now-playing .cover-frame {
     width: 40px;
 }
 
-.now-playing.collapsed .cover.placeholder {
+.queue-expanded .now-playing .cover.placeholder {
     font-size: 24px;
 }
 
-.now-playing.collapsed .track-info {
+.queue-expanded .now-playing .track-info {
     text-align: left;
 }
 
-.now-playing.collapsed .buttons button {
+.queue-expanded .now-playing .buttons button {
     font-size: 1.1em;
     padding: 2px 6px;
 }

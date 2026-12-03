@@ -5,38 +5,23 @@ use dioxus::prelude::*;
 use super::{Live, Remote, artwork::ArtworkImage, format_time};
 use crate::{audio::Volume, player::Command};
 
-/// The current track and its controls, at the top of the sidebar. When collapsed, it is a single
-/// row, without the stop and volume buttons, seek bar or volume slider. It is collapsed by
-/// [`CollapseToggle`], in the queue's header.
+/// The current track and its controls, at the top of the sidebar. While the queue is expanded, it
+/// is a single row, without the stop and volume buttons, seek bar or volume slider.
 #[component]
-pub(super) fn NowPlaying(collapsed: bool) -> Element {
+pub(super) fn NowPlaying(queue_expanded: bool) -> Element {
     let volume_shown = use_signal(|| false);
-    let class = if collapsed { "now-playing collapsed" } else { "now-playing" };
 
     rsx! {
-        section { class,
+        section { class: "now-playing",
             Cover {}
             TrackInfo {}
-            Buttons { full: !collapsed, volume_shown }
-            if !collapsed {
+            Buttons { full: !queue_expanded, volume_shown }
+            if !queue_expanded {
                 if volume_shown() {
                     VolumeSlider {}
                 }
                 SeekBar {}
             }
-        }
-    }
-}
-
-/// Collapses or expands the now-playing panel.
-#[component]
-pub(super) fn CollapseToggle(collapsed: Signal<bool>) -> Element {
-    rsx! {
-        button {
-            class: "toggle",
-            title: if collapsed() { "Expand" } else { "Collapse" },
-            onclick: move |_| collapsed.toggle(),
-            if collapsed() { "▾" } else { "▴" }
         }
     }
 }

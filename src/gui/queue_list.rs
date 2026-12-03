@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use super::{Live, Remote, format_time, now_playing::CollapseToggle};
+use super::{Live, Remote, format_time};
 use crate::{
     player::Command,
     queue::{Enqueue, EntryId, Modifier, Play},
@@ -46,8 +46,9 @@ struct Drag {
     over: Option<usize>,
 }
 
+/// `expanded` is whether the queue takes space from the now-playing panel.
 #[component]
-pub(super) fn QueueList(collapsed: Signal<bool>) -> Element {
+pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
     let remote = use_context::<Remote>();
     let Live { state, .. } = use_context();
     let drag = use_signal(|| None::<Drag>);
@@ -69,7 +70,7 @@ pub(super) fn QueueList(collapsed: Signal<bool>) -> Element {
                             "Clear"
                         }
                     }
-                    CollapseToggle { collapsed }
+                    QueueToggle { expanded }
                 }
             }
             if entries.is_empty() {
@@ -83,6 +84,19 @@ pub(super) fn QueueList(collapsed: Signal<bool>) -> Element {
                     drag,
                 }
             }
+        }
+    }
+}
+
+/// Expands the queue upward, reducing the now-playing panel to a single row, or collapses it again.
+#[component]
+fn QueueToggle(expanded: Signal<bool>) -> Element {
+    rsx! {
+        button {
+            class: "toggle",
+            title: if expanded() { "Collapse queue" } else { "Expand queue" },
+            onclick: move |_| expanded.toggle(),
+            if expanded() { "▾" } else { "▴" }
         }
     }
 }
