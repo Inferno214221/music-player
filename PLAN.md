@@ -199,11 +199,10 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 
 ### Now-playing panel
 
-- **Expanded:** a large cover of the current track's album, the track's details, then volume, previous, play or pause, next and stop buttons, and a seek bar that seeks when released. The volume button's icon reflects the volume, and it shows or hides a volume slider between the buttons and the seek bar.
-- **Collapsed:** a single row with a small cover, the track's details and the previous, play or pause and next buttons. Stop, volume and the seek bar are hidden.
-- The user switches between them with a manual toggle, on the right of the queue's header, after Clear. Changing page doesn't collapse it, but resizing the window can (see [Window resizing](#window-resizing)).
+- **Queue collapsed:** a large cover of the current track's album, the track's details, then volume, previous, play or pause, next and stop buttons, and a seek bar that seeks when released. The volume button's icon reflects the volume, and it shows or hides a volume slider between the buttons and the seek bar.
+- **Queue expanded:** the queue grows upward, and the panel becomes a single row with a small cover, the track's details and the previous, play or pause and next buttons. Stop, volume and the seek bar are hidden.
+- The user expands or collapses the queue with a manual toggle, on the right of the queue's header, after Clear. Changing page doesn't expand it, but resizing the window can (see [Window resizing](#window-resizing)).
 - The user's choice is saved in `state.sqlite`.
-- When the panel collapses, the queue grows upward into the space.
 
 ### Queue
 
@@ -268,14 +267,14 @@ The layout drops regions as the window gets smaller:
 | Wide and tall enough | Everything |
 | Too narrow | The sidebar only: now playing and the queue |
 | Too narrow and too short | The now-playing panel only |
-| Wide enough but too short | Everything, with the now-playing panel collapsed |
+| Wide enough but too short | Everything, with the queue expanded |
 
-Collapsing because the window is too short lasts until it is resized again, and doesn't change the saved choice.
+Expanding the queue because the window is too short lasts until it is resized again, and doesn't change the saved choice.
 
 ### Open questions
 
 - The exact width and height breakpoints.
-- When the window gets taller after collapsing the panel itself, does the panel return to the saved choice, or stay collapsed until toggled?
+- When the window gets taller after expanding the queue itself, does the queue return to the saved choice, or stay expanded until toggled?
 - In the narrow layout, can the content area be reached other than by widening the window?
 
 ## Architecture
@@ -340,7 +339,7 @@ Not reused:
    5. The two-list queue. (done 2026-12-03)
    6. The History tab. (done 2026-12-03)
    7. Sorting the Artists and Albums grids, and an artist's albums, with the choices saved in `state.sqlite`. (done 2026-12-03)
-   8. Saving the panel's state and the last tab in `state.sqlite`.
+   8. Saving whether the queue is expanded, and the last tab, in `state.sqlite`.
    9. Window resizing, once the breakpoints are decided. This may move to a later milestone. The sort menus already drop their labels when the tab bar is narrower than 840 px, but below a window width of about 1050 px, the second menu still runs off the right edge.
 5. **Playlists and sets**
 6. **SQL queries**
