@@ -11,6 +11,7 @@ mod notices;
 mod now_playing;
 mod pages;
 mod queue_list;
+mod sorting;
 
 use std::{path::Path, sync::Arc, time::Duration};
 
@@ -25,9 +26,11 @@ use crate::{
     library::Library,
     media_controls::MediaControls,
     player::{Command, Commands, Player, PlayerState},
+    state::Settings,
+    storage,
 };
 
-use self::{artwork::Artwork, content::Content, enqueue::Enqueuer, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList};
+use self::{artwork::Artwork, content::Content, enqueue::Enqueuer, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -43,8 +46,15 @@ struct Session {
 }
 
 /// Opens the window, which runs until it is closed. The player is shut down as the app exits.
-/// `history` is read by the interface, through a connection other than the player's.
-pub fn launch(player: Player, library: Library, history: History) {
+///
+/// The interface reads the history and its settings through connections other than the player's.
+/// The history is also attached to the library, to sort by recent plays.
+pub fn launch(player: Player, mut library: Library) -> Result<(), storage::Error> {
+    let history = History::open(library.data_dir())?;
+    let mut settings = Settings::open(library.data_dir())?;
+    library.attach_history()?;
+    // Read before the window opens, so that the grids start in the right order.
+    let sorts = SavedSorts::load(&mut settings);
     let root = library.root().into();
     let player = Arc::new(player);
     let on_exit = Arc::clone(&player);
@@ -65,8 +75,10 @@ pub fn launch(player: Player, library: Library, history: History) {
     LaunchBuilder::desktop()
         .with_cfg(config)
         .with_context(Session { player, root })
-        .with_context(SharedLibrary::new(library, history))
+        .with_context(SharedLibrary::new(library, history, settings))
+        .with_context(sorts)
         .launch(App);
+    Ok(())
 }
 
 /// Sends commands to the player core. Cheap to copy.
@@ -114,6 +126,8 @@ fn App() -> Element {
     let mut notices = use_context_provider(NoticeList::default);
     let library = use_context::<SharedLibrary>();
     use_context_provider(|| Enqueuer::new(library, remote, notices));
+    let saved = use_context::<SavedSorts>();
+    use_context_provider(|| Sorts::new(saved));
 
     use_hook(|| {
         let player = Arc::clone(&session.player);

@@ -4,7 +4,7 @@ use derive_more::{Display, Error, From};
 use diesel::QueryResult;
 use dioxus::prelude::*;
 
-use crate::{history::History, library::Library};
+use crate::{history::History, library::Library, state::Settings};
 
 #[derive(Debug, Display, Error, From)]
 pub(super) enum QueryError {
@@ -14,21 +14,23 @@ pub(super) enum QueryError {
     Stopped,
 }
 
-/// The library and its history, shared with the interface. They are only queried on blocking
-/// threads, never in a UI task. Cheap to clone.
+/// The library, its history and the interface's settings, shared with the interface. They are only
+/// used on blocking threads, never in a UI task. Cheap to clone.
 #[derive(Clone)]
 pub(super) struct SharedLibrary {
     library: Arc<Mutex<Library>>,
     /// A connection of its own, as the player core writes through another. Locked before the
     /// library when both are needed.
     history: Arc<Mutex<History>>,
+    settings: Arc<Mutex<Settings>>,
 }
 
 impl SharedLibrary {
-    pub(super) fn new(library: Library, history: History) -> Self {
+    pub(super) fn new(library: Library, history: History, settings: Settings) -> Self {
         SharedLibrary {
             library: Arc::new(Mutex::new(library)),
             history: Arc::new(Mutex::new(history)),
+            settings: Arc::new(Mutex::new(settings)),
         }
     }
 
@@ -50,6 +52,12 @@ impl SharedLibrary {
         Self::run(move || query(&mut lock(&history), &mut lock(&library))).await
     }
 
+    /// Saves a setting.
+    pub(super) async fn save_setting(&self, name: String, value: String) -> Result<(), QueryError> {
+        let settings = Arc::clone(&self.settings);
+        Self::run(move || lock(&settings).set(&name, &value)).await
+    }
+
     async fn run<T: Send + 'static>(
         query: impl FnOnce() -> QueryResult<T> + Send + 'static,
     ) -> Result<T, QueryError> {
@@ -66,15 +74,16 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().expect("an earlier query panicked")
 }
 
-/// Reads from the library once, and again only if the component is recreated.
-pub(super) fn use_query<T, Q>(query: Q) -> Resource<Result<T, QueryError>>
+/// Reads from the library with the query that `make` returns. Signals read by `make` read it again
+/// whenever they change. Otherwise, it is only read again if the component is recreated.
+pub(super) fn use_query<T, Q>(mut make: impl FnMut() -> Q + 'static) -> Resource<Result<T, QueryError>>
 where
     T: Send + 'static,
-    Q: Fn(&mut Library) -> QueryResult<T> + Clone + Send + 'static,
+    Q: FnOnce(&mut Library) -> QueryResult<T> + Send + 'static,
 {
     let library = use_context::<SharedLibrary>();
     use_resource(move || {
-        let (library, query) = (library.clone(), query.clone());
+        let (library, query) = (library.clone(), make());
         async move { library.query(query).await }
     })
 }

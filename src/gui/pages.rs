@@ -11,6 +11,7 @@ use super::{
     navigation::{Navigator, View},
 };
 use crate::{
+    library::Library,
     model::{Album, AlbumDir, ArcStr, Artist, ArtistDir, Track, Tracklist, TracklistPath},
     queue::Enqueue,
 };
@@ -62,7 +63,12 @@ struct ArtistDetails {
 pub(super) fn ArtistPage(dir: ArtistDir) -> Element {
     let details = use_query({
         let dir = dir.clone();
-        move |library| Ok(ArtistDetails { artist: library.artist(&dir)?, albums: library.albums(&dir)? })
+        move || {
+            let dir = dir.clone();
+            move |library: &mut Library| {
+                Ok(ArtistDetails { artist: library.artist(&dir)?, albums: library.albums(&dir)? })
+            }
+        }
     });
 
     rsx! {
@@ -113,18 +119,21 @@ pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Elem
     let navigator = use_context::<Navigator>();
     let details = use_query({
         let (dir, tracklist) = (dir.clone(), tracklist.clone());
-        move |library| {
-            let album = library.album(&dir)?;
-            let artist = library.artist(album.artist_dir())?;
-            // The default tracklist can leave tracks out, such as bonus or hidden tracks.
-            let tracks = match (&tracklist, library.default_tracklist(&dir)?) {
-                (Some(tracklist), _) => library.tracklist_tracks(tracklist)?,
-                (None, Some(default)) => library.tracklist_tracks(default.path())?,
-                (None, None) => library.tracks(&dir)?,
-            };
-            let mut alternates = library.tracklists(&dir)?;
-            alternates.retain(|tracklist| !tracklist.is_default());
-            Ok(AlbumDetails { album, artist, tracks, alternates })
+        move || {
+            let (dir, tracklist) = (dir.clone(), tracklist.clone());
+            move |library: &mut Library| {
+                let album = library.album(&dir)?;
+                let artist = library.artist(album.artist_dir())?;
+                // The default tracklist can leave tracks out, such as bonus or hidden tracks.
+                let tracks = match (&tracklist, library.default_tracklist(&dir)?) {
+                    (Some(tracklist), _) => library.tracklist_tracks(tracklist)?,
+                    (None, Some(default)) => library.tracklist_tracks(default.path())?,
+                    (None, None) => library.tracks(&dir)?,
+                };
+                let mut alternates = library.tracklists(&dir)?;
+                alternates.retain(|tracklist| !tracklist.is_default());
+                Ok(AlbumDetails { album, artist, tracks, alternates })
+            }
         }
     });
     let item = match &tracklist {

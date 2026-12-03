@@ -5,6 +5,7 @@ use super::{
     history_tab::HistoryTab,
     navigation::{Navigator, Tab, View},
     pages::{AlbumPage, ArtistPage},
+    sorting::{AlbumSortControls, ArtistSortControls},
 };
 
 /// The right side of the window: the tabs, and the page that is open.
@@ -12,6 +13,7 @@ use super::{
 pub(super) fn Content() -> Element {
     let navigator = use_context_provider(Navigator::new);
     let tab = navigator.tab();
+    let view = navigator.current();
 
     rsx! {
         main { class: "content",
@@ -23,6 +25,12 @@ pub(super) fn Content() -> Element {
                         onclick: move |_| navigator.open_tab(each),
                         {each.label()}
                     }
+                }
+                // Only while a grid is open, at the right.
+                match view {
+                    View::Tab(Tab::Artists) => rsx! { ArtistSortControls {} },
+                    View::Tab(Tab::Albums) => rsx! { AlbumSortControls {} },
+                    _ => rsx! {},
                 }
             }
             // Each page is keyed, so that opening another starts at its top.

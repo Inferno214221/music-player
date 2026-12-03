@@ -1,0 +1,176 @@
+//! How the Artists and Albums grids are sorted, which is chosen beside the tabs and saved.
+
+use dioxus::prelude::*;
+
+use super::{library::SharedLibrary, notices::NoticeList};
+use crate::{
+    library::{AlbumKey, ArtistKey, SortBy, SortKey, Sorting},
+    state::Settings,
+};
+
+/// A key's name in the interface.
+pub(super) trait Label: SortKey {
+    fn label(self) -> &'static str;
+}
+
+impl Label for ArtistKey {
+    fn label(self) -> &'static str {
+        match self {
+            ArtistKey::Name => "Name",
+            ArtistKey::FirstRelease => "First Album Release",
+            ArtistKey::AlbumCount => "Number of Albums",
+            ArtistKey::TrackCount => "Number of Tracks",
+            ArtistKey::RecentlyPlayed => "Recently Played",
+        }
+    }
+}
+
+impl Label for AlbumKey {
+    fn label(self) -> &'static str {
+        match self {
+            AlbumKey::ArtistName => "Artist Name",
+            AlbumKey::Title => "Album Name",
+            AlbumKey::Release => "Release Date",
+            AlbumKey::TrackCount => "Number of Tracks",
+            AlbumKey::RecentlyPlayed => "Recently Played",
+        }
+    }
+}
+
+/// One of a grid's two sorts.
+#[derive(Clone, Copy)]
+enum Part {
+    Primary,
+    Secondary,
+}
+
+impl Part {
+    /// The setting that it is saved as, for a grid.
+    fn setting(self, grid: &str) -> String {
+        let part = match self {
+            Part::Primary => "primary",
+            Part::Secondary => "secondary",
+        };
+        format!("{grid}.{part}")
+    }
+}
+
+/// The sorts chosen for each grid.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct SavedSorts {
+    pub(super) artists: Sorting<ArtistKey>,
+    pub(super) albums: Sorting<AlbumKey>,
+}
+
+impl SavedSorts {
+    const ARTISTS: &str = "artists";
+    const ALBUMS: &str = "albums";
+
+    /// Reads the sorts that were saved, using the default for any that weren't or can't be read.
+    pub(super) fn load(settings: &mut Settings) -> Self {
+        SavedSorts {
+            artists: Self::load_one(settings, Self::ARTISTS),
+            albums: Self::load_one(settings, Self::ALBUMS),
+        }
+    }
+
+    fn load_one<K: SortKey>(settings: &mut Settings, grid: &str) -> Sorting<K>
+    where
+        Sorting<K>: Default,
+    {
+        let default = Sorting::default();
+        let mut read = |part: Part| {
+            settings.get(&part.setting(grid)).ok().flatten().and_then(|name| SortBy::from_name(&name))
+        };
+        Sorting {
+            primary: read(Part::Primary).unwrap_or(default.primary),
+            secondary: read(Part::Secondary).unwrap_or(default.secondary),
+        }
+    }
+}
+
+/// The sorts in use, which the grids follow. Cheap to copy.
+#[derive(Clone, Copy)]
+pub(super) struct Sorts {
+    pub(super) artists: Signal<Sorting<ArtistKey>>,
+    pub(super) albums: Signal<Sorting<AlbumKey>>,
+}
+
+impl Sorts {
+    pub(super) fn new(saved: SavedSorts) -> Self {
+        Sorts { artists: Signal::new(saved.artists), albums: Signal::new(saved.albums) }
+    }
+}
+
+/// Chooses how the Artists grid is sorted.
+#[component]
+pub(super) fn ArtistSortControls() -> Element {
+    let sorts = use_context::<Sorts>();
+    rsx! { SortControls::<ArtistKey> { sorting: sorts.artists, grid: SavedSorts::ARTISTS } }
+}
+
+/// Chooses how the Albums grid is sorted.
+#[component]
+pub(super) fn AlbumSortControls() -> Element {
+    let sorts = use_context::<Sorts>();
+    rsx! { SortControls::<AlbumKey> { sorting: sorts.albums, grid: SavedSorts::ALBUMS } }
+}
+
+/// A primary and a secondary sort, each saved as it changes.
+#[component]
+fn SortControls<K: Label + std::fmt::Debug>(sorting: Signal<Sorting<K>>, grid: &'static str) -> Element {
+    let library = use_context::<SharedLibrary>();
+    let mut notices = use_context::<NoticeList>();
+    let current = sorting();
+
+    // Changes one of the sorts, and saves it.
+    let mut choose = move |part: Part, sort: SortBy<K>| {
+        match part {
+            Part::Primary => sorting.write().primary = sort,
+            Part::Secondary => sorting.write().secondary = sort,
+        }
+        let library = library.clone();
+        spawn(async move {
+            if let Err(error) = library.save_setting(part.setting(grid), sort.to_name()).await {
+                notices.push(format!("can't save how the grid is sorted: {error}"));
+            }
+        });
+    };
+
+    let mut choose_secondary = choose.clone();
+
+    rsx! {
+        div { class: "sort",
+            span { class: "detail", "Sort by" }
+            SortChoice { sort: current.primary, onchange: move |sort| choose(Part::Primary, sort) }
+            span { class: "detail", "then" }
+            SortChoice {
+                sort: current.secondary,
+                onchange: move |sort| choose_secondary(Part::Secondary, sort),
+            }
+        }
+    }
+}
+
+/// A key, and a button to reverse its direction. Choosing a key starts in its usual direction.
+#[component]
+fn SortChoice<K: Label + std::fmt::Debug>(sort: SortBy<K>, onchange: EventHandler<SortBy<K>>) -> Element {
+    rsx! {
+        select {
+            onchange: move |event| {
+                if let Some(key) = K::from_name(&event.value()) {
+                    onchange.call(SortBy::new(key));
+                }
+            },
+            for &key in K::ALL {
+                option { key: "{key.name()}", value: key.name(), selected: key == sort.key, {key.label()} }
+            }
+        }
+        button {
+            class: "direction",
+            title: if sort.descending { "Descending" } else { "Ascending" },
+            onclick: move |_| onchange.call(SortBy { descending: !sort.descending, ..sort }),
+            if sort.descending { "↓" } else { "↑" }
+        }
+    }
+}

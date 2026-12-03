@@ -6,14 +6,19 @@ use super::{
     artwork::ArtworkImage,
     library::{loaded, use_query},
     navigation::{Navigator, View},
+    sorting::Sorts,
 };
-use crate::model::{Album, ArcStr, Artist};
+use crate::{library::Library, model::{Album, ArcStr, Artist}};
 
-/// Every album artist, in library order.
+/// Every album artist, sorted as chosen.
 #[component]
 pub(super) fn ArtistGrid() -> Element {
     let navigator = use_context::<Navigator>();
-    let artists = use_query(|library| library.artists());
+    let sorting = use_context::<Sorts>().artists;
+    let artists = use_query(move || {
+        let sorting = sorting();
+        move |library: &mut Library| library.sorted_artists(sorting)
+    });
 
     rsx! {
         div { class: "page",
@@ -40,10 +45,14 @@ pub(super) fn ArtistGrid() -> Element {
     }
 }
 
-/// Every album, in library order.
+/// Every album, sorted as chosen.
 #[component]
 pub(super) fn AlbumGrid() -> Element {
-    let albums = use_query(|library| library.all_albums());
+    let sorting = use_context::<Sorts>().albums;
+    let albums = use_query(move || {
+        let sorting = sorting();
+        move |library: &mut Library| library.sorted_albums(sorting)
+    });
 
     rsx! {
         div { class: "page",
