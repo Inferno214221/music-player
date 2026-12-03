@@ -346,7 +346,7 @@ Not reused:
    9. The volume button, left of the controls, which shows or hides the slider and whose icon reflects the volume. (done 2026-12-03)
    10. Moving the panel's toggle into the queue's header, after Clear, and naming it after the queue's state. (done 2026-12-03)
    11. Saving whether the queue is expanded, and the last tab, in `state.sqlite`. (done 2026-12-03)
-   12. Window resizing, with breakpoints of 700 px wide and 650 px tall. The sort menus drop their labels when the tab bar is narrower than 840 px, and wrap below the tabs when they still don't fit.
+   12. Window resizing, with breakpoints of 700 px wide and 650 px tall. The sort menus drop their labels when the tab bar is narrower than 840 px, and wrap below the tabs when they still don't fit. (done 2026-12-03)
 5. **Playlists and sets**
 6. **SQL queries**
 7. **Further modifiers**: track and duration limits, and nesting in the GUI.
