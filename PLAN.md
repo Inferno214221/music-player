@@ -266,15 +266,18 @@ The layout drops regions as the window gets smaller:
 | --- | --- |
 | Wide and tall enough | Everything |
 | Too narrow | The sidebar only: now playing and the queue |
-| Too narrow and too short | The now-playing panel only |
+| Too narrow and too short | The full now-playing panel only, which scrolls if it doesn't fit |
 | Wide enough but too short | Everything, with the queue expanded |
 
-Expanding the queue because the window is too short lasts until it is resized again, and doesn't change the saved choice.
+- Too narrow is below 800 px, so half of a 1920 px screen has the full layout. Too short is below 650 px, which leaves a few of the queue's rows below the full panel.
+- The window can't be smaller than 360 by 200 px: the sidebar's width, by the single-row panel and the queue's header.
+- Without the content area, the sidebar fills the window, but the cover is no larger than beside the content area.
+- Expanding the queue because the window is too short lasts until it is resized again, and doesn't change the saved choice. Meanwhile, the queue's toggle is hidden. Once the window is tall enough, the saved choice applies, so a queue that the user expanded stays expanded.
+- Hidden regions keep their state, such as the pages that led to the current one.
+- The sort menus move below the tabs when they don't fit beside them.
 
 ### Open questions
 
-- The exact width and height breakpoints.
-- When the window gets taller after expanding the queue itself, does the queue return to the saved choice, or stay expanded until toggled?
 - In the narrow layout, can the content area be reached other than by widening the window?
 
 ## Architecture
@@ -343,7 +346,7 @@ Not reused:
    9. The volume button, left of the controls, which shows or hides the slider and whose icon reflects the volume. (done 2026-12-03)
    10. Moving the panel's toggle into the queue's header, after Clear, and naming it after the queue's state. (done 2026-12-03)
    11. Saving whether the queue is expanded, and the last tab, in `state.sqlite`. (done 2026-12-03)
-   12. Window resizing, once the breakpoints are decided. This may move to a later milestone. The sort menus already drop their labels when the tab bar is narrower than 840 px, but below a window width of about 1050 px, the second menu still runs off the right edge.
+   12. Window resizing, with breakpoints of 800 px wide and 650 px tall. The sort menus drop their labels when the tab bar is narrower than 840 px, and wrap below the tabs when they still don't fit.
 5. **Playlists and sets**
 6. **SQL queries**
 7. **Further modifiers**: track and duration limits, and nesting in the GUI.
