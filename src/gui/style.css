@@ -2,6 +2,9 @@ html {
     background-color: #000;
     color: #eeeeef;
     font-family: sans-serif;
+    /* No text can be selected anywhere, as in a native app. */
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 body {
@@ -95,9 +98,7 @@ input[type="range"] {
     padding: 6px 8px 6px 12px;
     border-right: 1px solid #222;
     cursor: grab;
-    /* Otherwise WebKit selects and drags the text, rather than the entry. */
-    -webkit-user-select: none;
-    user-select: none;
+    /* Otherwise WebKit drags the text, rather than the entry. */
     -webkit-user-drag: element;
 }
 
@@ -341,6 +342,8 @@ input[type="range"] {
     gap: 4px;
     padding: 8px 16px 0;
     border-bottom: 1px solid #222;
+    /* So that the sort menus can drop their labels as it narrows. */
+    container-type: inline-size;
 }
 
 .tab {
@@ -397,6 +400,13 @@ input[type="range"] {
 .sort .direction {
     width: 1.8em;
     padding: 4px 0;
+}
+
+/* About the width of the tabs and the sort menus together, with their labels. */
+@container (max-width: 840px) {
+    .sort .label {
+        display: none;
+    }
 }
 
 .page {

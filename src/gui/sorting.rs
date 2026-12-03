@@ -175,9 +175,9 @@ fn SortControls<K: Label + std::fmt::Debug>(
 
     rsx! {
         div { class: "sort",
-            span { class: "detail", "Sort by" }
+            span { class: "detail label", "Sort by" }
             SortChoice { sort: current.primary, keys, onchange: move |sort| choose(Part::Primary, sort) }
-            span { class: "detail", "then" }
+            span { class: "detail label", "then" }
             SortChoice {
                 sort: current.secondary,
                 keys,
