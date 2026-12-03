@@ -344,11 +344,13 @@ Not reused:
 5. **Playlists and sets**
 6. **SQL queries**
 7. **Further modifiers**: track and duration limits, and nesting in the GUI.
+8. **Suspend to background**: provide a tray icon and continue playback when main window is closed.
 
 ### Future, low priority
 
 - Toggle between the cover in the album's directory and the one embedded in the track, which may differ.
 - Reconsider the fixed output sample rate.
+- Full screen queue view.
 
 ## Collection reference (2026-12-01)
 
