@@ -61,6 +61,15 @@ impl Enqueue {
         self.modified(Modifier::Shuffled)
     }
 
+    /// Whether this is a single track, with or without modifiers.
+    pub fn is_track(&self) -> bool {
+        match self {
+            Enqueue::Track(_) => true,
+            Enqueue::Modified(_, inner) => inner.is_track(),
+            _ => false,
+        }
+    }
+
     /// A List or Set, whichever the file was when it was read.
     pub fn playlist(kind: PlaylistKind, file: PlaylistFile, name: PlaylistName) -> Self {
         match kind {

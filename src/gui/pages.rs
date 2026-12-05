@@ -8,6 +8,7 @@ use super::{
     enqueue::Enqueuer,
     format_time,
     grids::AlbumTile,
+    item_menu::ItemMenu,
     library::{loaded, use_query},
     navigation::{Navigator, View},
     sorting::Sorts,
@@ -121,6 +122,7 @@ struct AlbumDetails {
 #[component]
 pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Element {
     let navigator = use_context::<Navigator>();
+    let item_menu = use_context::<ItemMenu>();
     let details = use_query({
         let (dir, tracklist) = (dir.clone(), tracklist.clone());
         move || {
@@ -190,6 +192,7 @@ pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Elem
                                             let view = View::Tracklist(dir.clone(), alternate.path().clone());
                                             move |_| navigator.open(view.clone())
                                         },
+                                        oncontextmenu: item_menu.opener(Enqueue::Tracklist(alternate.path().clone())),
                                         "{alternate.name()}"
                                     }
                                 }
@@ -207,6 +210,7 @@ pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Elem
 #[component]
 fn TrackList(tracks: Vec<Track>, album_artist: ArcStr) -> Element {
     let enqueuer = use_context::<Enqueuer>();
+    let item_menu = use_context::<ItemMenu>();
     // Disc numbers are only shown if there is more than one disc.
     let discs = tracks.iter().any(|track| track.disc_number().is_some_and(|disc| disc > 1));
 
@@ -221,6 +225,7 @@ fn TrackList(tracks: Vec<Track>, album_artist: ArcStr) -> Element {
                             let item = Enqueue::Track(track.path().clone());
                             move |_| enqueuer.push(item.clone())
                         },
+                        oncontextmenu: item_menu.opener(Enqueue::Track(track.path().clone())),
                         span { class: "number", {track_number(track, discs)} }
                         span { class: "track-title",
                             "{track.title()}"

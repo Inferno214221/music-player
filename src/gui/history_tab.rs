@@ -6,6 +6,7 @@ use super::{
     Live,
     artwork::ArtworkImage,
     enqueue::Enqueuer,
+    item_menu::ItemMenu,
     library::SharedLibrary,
     navigation::{Navigator, View},
     notices::NoticeList,
@@ -58,6 +59,7 @@ pub(super) fn HistoryTab() -> Element {
     let library = use_context::<SharedLibrary>();
     let mut notices = use_context::<NoticeList>();
     let enqueuer = use_context::<Enqueuer>();
+    let item_menu = use_context::<ItemMenu>();
     let navigator = use_context::<Navigator>();
     let Live { state, .. } = use_context();
     let mut loaded = use_signal(Loaded::default);
@@ -138,6 +140,7 @@ pub(super) fn HistoryTab() -> Element {
                                 let item = Enqueue::Track(played.track.path().clone());
                                 move |_| enqueuer.push(item.clone())
                             },
+                            oncontextmenu: item_menu.opener(Enqueue::Track(played.track.path().clone())),
                             span { class: "time", {played.played_at.get(11..16).unwrap_or_default()} }
                             ArtworkImage {
                                 path: played.track.album().cover().map(|cover| cover.to_path_buf()),

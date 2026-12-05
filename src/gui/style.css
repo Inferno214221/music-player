@@ -135,6 +135,7 @@ input[type="range"] {
     gap: 4px;
 }
 
+.save,
 .clear {
     padding: 2px 8px;
     font-size: 0.9em;
@@ -975,6 +976,65 @@ input[type="range"] {
 
 .action.primary:hover {
     background-color: var(--inf-blue1);
+}
+
+/* The playlists to add to, which scroll if there are many. */
+.popup-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 50vh;
+    margin-bottom: 12px;
+    overflow-y: auto;
+}
+
+.popup-row {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 8px;
+    text-align: left;
+}
+
+.popup-row-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.popup-image {
+    display: flex;
+    width: 40px;
+    aspect-ratio: 1;
+    object-fit: cover;
+    font-size: 20px;
+}
+
+/* The menu of an item, at the pointer. Its size keeps it within the window. */
+
+.menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+}
+
+.menu {
+    --menu-width: 180px;
+    --menu-height: 110px;
+    position: fixed;
+    display: flex;
+    flex-direction: column;
+    width: var(--menu-width);
+    padding: 4px;
+    border: 1px solid #000;
+    border-radius: 6px;
+    background-color: var(--inf-grey3);
+    box-shadow: 0 4px 16px #000a;
+}
+
+.menu button {
+    padding: 6px 10px;
+    text-align: left;
 }
 
 /* Notices, as a popup at the bottom right */

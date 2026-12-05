@@ -5,6 +5,7 @@ mod content;
 mod enqueue;
 mod grids;
 mod history_tab;
+mod item_menu;
 mod layout;
 mod library;
 mod navigation;
@@ -34,7 +35,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, enqueue::Enqueuer, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
+use self::{artwork::{Artwork, Source}, content::Content, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -172,6 +173,7 @@ fn App() -> Element {
     let mut notices = use_context_provider(NoticeList::default);
     let library = use_context::<SharedLibrary>();
     use_context_provider(|| Enqueuer::new(library.clone(), remote, notices));
+    use_context_provider(ItemMenu::new);
     let saved = use_context::<SavedSorts>();
     use_context_provider(|| Sorts::new(saved));
     // Whether the user chose to expand the queue, taking space from the now-playing panel. Its toggle
@@ -249,6 +251,7 @@ fn App() -> Element {
             }
             Content {}
             Notices {}
+            ItemMenus {}
         }
     }
 }

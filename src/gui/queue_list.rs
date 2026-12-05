@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use super::{Live, Remote, format_time, layout::SavedLayout, library::SharedLibrary, notices::NoticeList};
+use super::{Live, Remote, format_time, item_menu::{ItemMenu, Target}, layout::SavedLayout, library::SharedLibrary, notices::NoticeList};
 use crate::{
     player::Command,
     queue::{Enqueue, EntryId, Modifier, Play},
@@ -51,10 +51,11 @@ struct Drag {
 #[component]
 pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
     let remote = use_context::<Remote>();
-    let Live { state, .. } = use_context();
+    let item_menu = use_context::<ItemMenu>();
+    let Live { state: live, .. } = use_context();
     let drag = use_signal(|| None::<Drag>);
 
-    let state = state.read();
+    let state = live.read();
     let current = state.queue.current_index();
     let entries = state.queue.entries();
 
@@ -64,6 +65,19 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
                 span { "Queue" }
                 div { class: "queue-actions",
                     if !entries.is_empty() {
+                        button {
+                            class: "save",
+                            title: "Save every track, including played ones, to a playlist",
+                            onclick: move |_| {
+                                // Read when selected, as the queue can change in between.
+                                let tracks = live.read().queue.entries().iter()
+                                    .flat_map(|entry| entry.tracks())
+                                    .map(|track| track.path().clone())
+                                    .collect();
+                                item_menu.add_to_playlist(Target::Tracks(tracks));
+                            },
+                            "Save"
+                        }
                         button {
                             class: "clear",
                             title: "Remove every entry",
@@ -112,15 +126,16 @@ fn QueueToggle(expanded: Signal<bool>) -> Element {
 #[component]
 fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> Element {
     let remote = use_context::<Remote>();
-    let Live { state, .. } = use_context();
-    let state = state.read();
+    let item_menu = use_context::<ItemMenu>();
+    let Live { state: live, .. } = use_context();
+    let state = live.read();
     // The entry is read here rather than passed in, because comparing entries would be slow.
     let Some(entry) = state.queue.entries().get(index) else { return rsx! {} };
     let id = entry.id();
     let first = &entry.tracks()[0];
     let (title, detail) = describe(entry.item(), first);
     // A track queued on its own takes both columns, and is selected through its item.
-    let single = is_track(entry.item());
+    let single = entry.item().is_track();
     let drop_class = match drag() {
         Some(Drag { from, over: Some(over), .. }) if over == index && from < index => "drop-after",
         Some(Drag { from, over: Some(over), .. }) if over == index && from > index => "drop-before",
@@ -152,6 +167,13 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                 onclick: move |_| {
                     if single {
                         remote.send(Command::Select(id, 0));
+                    }
+                },
+                oncontextmenu: move |event| {
+                    // Read when opened, as the queue can change in between.
+                    let state = live.read();
+                    if let Some(entry) = state.queue.entries().iter().find(|entry| entry.id() == id) {
+                        item_menu.open(event, Target::entry(entry));
                     }
                 },
                 div { class: "entry-text",
@@ -188,6 +210,7 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                                 class: "queue-track {track_progress(progress, track_index, entry.cursor()).class()}",
                                 title: "{track.artist_text()} - {track.title()}",
                                 onclick: move |_| remote.send(Command::Select(id, track_index)),
+                                oncontextmenu: item_menu.opener(Enqueue::Track(track.path().clone())),
                                 span { class: "queue-track-title", "{track.title()}" }
                                 span { class: "time", {format_time(*track.duration())} }
                             }
@@ -196,15 +219,6 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                 }
             }
         }
-    }
-}
-
-/// Whether an item is a single track, with or without modifiers.
-fn is_track(item: &Enqueue) -> bool {
-    match item {
-        Enqueue::Track(_) => true,
-        Enqueue::Modified(_, inner) => is_track(inner),
-        _ => false,
     }
 }
 

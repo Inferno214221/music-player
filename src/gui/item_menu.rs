@@ -1,0 +1,291 @@
+//! The menu that right-clicking an item or track opens, and the popup for adding tracks to a
+//! playlist. Both are shown over the whole window.
+
+use dioxus::prelude::*;
+
+use super::{
+    enqueue::Enqueuer,
+    library::{SharedLibrary, loaded, use_query},
+    notices::NoticeList,
+    playlists::{Image, NamePopup, PlaylistImage, count, kind_label},
+    popup::{Popup, PopupError},
+};
+use crate::{
+    library::Library,
+    model::TrackPath,
+    playlist::{Added, Listed, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName},
+    queue::{Enqueue, Entry},
+    storage,
+};
+
+/// What a menu or the popup acts on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Target {
+    /// An item that yields tracks, which are read from the library when they are added.
+    Item(Enqueue),
+    /// A queue entry, which is queued again as its item, but adds the tracks that it holds, in
+    /// their order.
+    Entry { item: Enqueue, tracks: Vec<TrackPath> },
+    /// Tracks that can only be added, such as the whole queue's.
+    Tracks(Vec<TrackPath>),
+}
+
+impl Target {
+    /// A queue entry, as it is now.
+    pub(super) fn entry(entry: &Entry) -> Self {
+        Target::Entry {
+            item: entry.item().clone(),
+            tracks: entry.tracks().iter().map(|track| track.path().clone()).collect(),
+        }
+    }
+
+    /// The item that Play and Shuffle queue, if there is one.
+    fn item(&self) -> Option<&Enqueue> {
+        match self {
+            Target::Item(item) | Target::Entry { item, .. } => Some(item),
+            Target::Tracks(_) => None,
+        }
+    }
+
+    /// The tracks to add, read from the library if they aren't held. Tracks that aren't in the
+    /// library, such as a playlist's missing entries, are left out.
+    fn into_tracks(self, library: &mut Library) -> Result<Vec<TrackPath>, storage::Error> {
+        match self {
+            Target::Item(item) => {
+                let tracks = item.resolve(library)?.tracks;
+                Ok(tracks.iter().map(|track| track.path().clone()).collect())
+            },
+            Target::Entry { tracks, .. } | Target::Tracks(tracks) => Ok(tracks),
+        }
+    }
+}
+
+/// An open menu, at the pointer.
+#[derive(Debug, Clone, PartialEq)]
+struct OpenMenu {
+    x: f64,
+    y: f64,
+    target: Target,
+}
+
+/// Opens the menu, and the popup for adding to a playlist. Cheap to copy.
+#[derive(Clone, Copy)]
+pub(super) struct ItemMenu {
+    menu: Signal<Option<OpenMenu>>,
+    adding: Signal<Option<Target>>,
+}
+
+impl ItemMenu {
+    pub(super) fn new() -> Self {
+        ItemMenu { menu: Signal::new(None), adding: Signal::new(None) }
+    }
+
+    /// Opens the menu for `target` where the pointer is, for an `oncontextmenu` event. The event
+    /// goes no further, so that a row's menu isn't replaced by the menu of what contains it.
+    pub(super) fn open(mut self, event: MouseEvent, target: Target) {
+        event.prevent_default();
+        event.stop_propagation();
+        let point = event.client_coordinates();
+        self.menu.set(Some(OpenMenu { x: point.x, y: point.y, target }));
+    }
+
+    /// An `oncontextmenu` handler that opens the menu for an item.
+    pub(super) fn opener(self, item: Enqueue) -> impl FnMut(MouseEvent) + 'static {
+        move |event| self.open(event, Target::Item(item.clone()))
+    }
+
+    /// Opens the popup for adding tracks to a playlist, such as to save the queue.
+    pub(super) fn add_to_playlist(mut self, target: Target) {
+        self.adding.set(Some(target));
+    }
+}
+
+/// Whichever of the menu and the popup is open.
+#[component]
+pub(super) fn ItemMenus() -> Element {
+    let ItemMenu { mut menu, mut adding } = use_context();
+
+    rsx! {
+        if let Some(open) = menu() {
+            Menu { open, onclose: move |_| menu.set(None) }
+        }
+        if let Some(target) = adding() {
+            AddPopup { target, onclose: move |_| adding.set(None) }
+        }
+    }
+}
+
+/// Play, Shuffle and "Add to playlist", at the pointer. Pressing anywhere outside it closes it.
+#[component]
+fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
+    let enqueuer = use_context::<Enqueuer>();
+    let item_menu = use_context::<ItemMenu>();
+    let OpenMenu { x, y, target } = open;
+    let play = target.item().cloned();
+    // Shuffling a single track would do nothing.
+    let shuffle = play.as_ref().filter(|item| !item.is_track()).map(|item| item.clone().shuffled());
+    // Kept within the window, as far as the menu's size, which is fixed in the styles.
+    let style = format!(
+        "left: min({x}px, calc(100vw - var(--menu-width))); \
+         top: min({y}px, calc(100vh - var(--menu-height)));"
+    );
+
+    rsx! {
+        div {
+            class: "menu-backdrop",
+            onmousedown: move |_| onclose.call(()),
+            oncontextmenu: move |event| {
+                event.prevent_default();
+                onclose.call(());
+            },
+            div {
+                class: "menu",
+                style,
+                onmousedown: |event| event.stop_propagation(),
+                if let Some(item) = play {
+                    button {
+                        onclick: move |_| {
+                            enqueuer.push(item.clone());
+                            onclose.call(());
+                        },
+                        "Play"
+                    }
+                }
+                if let Some(item) = shuffle {
+                    button {
+                        onclick: move |_| {
+                            enqueuer.push(item.clone());
+                            onclose.call(());
+                        },
+                        "Shuffle"
+                    }
+                }
+                button {
+                    onclick: move |_| {
+                        item_menu.add_to_playlist(target.clone());
+                        onclose.call(());
+                    },
+                    "Add to playlist…"
+                }
+            }
+        }
+    }
+}
+
+/// Every playlist, to add the tracks to, or a new one. A notice says what was added.
+#[component]
+fn AddPopup(target: Target, onclose: EventHandler) -> Element {
+    let library = use_context::<SharedLibrary>();
+    let mut notices = use_context::<NoticeList>();
+    let mut creating = use_signal(|| false);
+    let mut error = use_signal(|| None::<String>);
+    let playlists = use_query(|| |library: &mut Library| -> std::io::Result<_> {
+        let data_dir = library.data_dir();
+        let listed = PlaylistFile::all(data_dir)?.into_iter()
+            .map(|listed| (Image::read(&listed.file, data_dir), listed))
+            .collect::<Vec<_>>();
+        Ok(listed)
+    });
+
+    // Adds the tracks to a playlist, which may be created first.
+    let add = {
+        let (library, target) = (library.clone(), target.clone());
+        move |destination: Destination| {
+            let (library, target) = (library.clone(), target.clone());
+            spawn(async move {
+                let added = library.query(move |library| -> Result<_, PlaylistError> {
+                    let file = destination.into_file(library)?;
+                    let tracks = target.into_tracks(library)?;
+                    if tracks.is_empty() {
+                        return Ok(None);
+                    }
+                    let given = tracks.len();
+                    Ok(Some((file.add(tracks, library)?, given)))
+                }).await;
+                match added {
+                    Ok(added) => {
+                        onclose.call(());
+                        notices.push(added_text(added));
+                    },
+                    Err(failed) => error.set(Some(failed.to_string())),
+                }
+            });
+        }
+    };
+
+    if creating() {
+        let add = add.clone();
+        return rsx! {
+            NamePopup {
+                title: "New playlist",
+                confirm: "Create and add",
+                initial: String::new(),
+                choose_kind: true,
+                error,
+                oncancel: onclose,
+                onsubmit: move |(name, kind): (PlaylistName, PlaylistKind)| {
+                    add(Destination::New(name, kind));
+                },
+            }
+        };
+    }
+
+    rsx! {
+        Popup { title: "Add to playlist", oncancel: onclose,
+            div { class: "popup-list",
+                {loaded(&playlists.read(), |playlists: &Vec<(Option<Image>, Listed)>| rsx! {
+                    for (image, Listed { file, name, kind }) in playlists {
+                        button {
+                            key: "{file}",
+                            class: "popup-row",
+                            onclick: {
+                                let (file, add) = (file.clone(), add.clone());
+                                move |_| add(Destination::Existing(file.clone()))
+                            },
+                            PlaylistImage { image: image.clone(), class: "popup-image" }
+                            span { class: "popup-row-name", "{name}" }
+                            span { class: "detail", {kind_label(*kind)} }
+                        }
+                    }
+                })}
+            }
+            PopupError { error: error() }
+            div { class: "popup-buttons",
+                button { class: "action", onclick: move |_| creating.set(true), "New playlist…" }
+                button { class: "action", onclick: move |_| onclose.call(()), "Cancel" }
+            }
+        }
+    }
+}
+
+/// The playlist that tracks are added to.
+enum Destination {
+    Existing(PlaylistFile),
+    /// A playlist to create first.
+    New(PlaylistName, PlaylistKind),
+}
+
+impl Destination {
+    fn into_file(self, library: &mut Library) -> Result<PlaylistFile, PlaylistError> {
+        match self {
+            Destination::Existing(file) => Ok(file),
+            Destination::New(name, kind) => kind.create(name, library),
+        }
+    }
+}
+
+/// Says what adding tracks did, given how many there were. `None` if there weren't any.
+fn added_text(added: Option<(Added, usize)>) -> String {
+    match added {
+        None => "nothing was added, because there are no tracks".to_owned(),
+        Some((Added { name, count: 0 }, _)) => format!("{name} already has every one of those tracks"),
+        Some((Added { name, count: added }, given)) if added == given => {
+            format!("added {} to {name}", count(added, "track"))
+        },
+        Some((Added { name, count: added }, given)) => format!(
+            "added {} to {name}, which already had the other {}",
+            count(added, "track"),
+            given - added,
+        ),
+    }
+}

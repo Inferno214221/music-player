@@ -4,16 +4,18 @@ use dioxus::prelude::*;
 
 use super::{
     artwork::ArtworkImage,
+    item_menu::ItemMenu,
     library::{loaded, use_query},
     navigation::{Navigator, View},
     sorting::Sorts,
 };
-use crate::{library::Library, model::{Album, ArcStr, Artist}};
+use crate::{library::Library, model::{Album, ArcStr, Artist}, queue::Enqueue};
 
 /// Every album artist, sorted as chosen.
 #[component]
 pub(super) fn ArtistGrid() -> Element {
     let navigator = use_context::<Navigator>();
+    let item_menu = use_context::<ItemMenu>();
     let sorting = use_context::<Sorts>().artists;
     let artists = use_query(move || {
         let sorting = sorting();
@@ -32,6 +34,7 @@ pub(super) fn ArtistGrid() -> Element {
                                 let view = View::Artist(artist.dir().clone());
                                 move |_| navigator.open(view.clone())
                             },
+                            oncontextmenu: item_menu.opener(Enqueue::Artist(artist.dir().clone())),
                             ArtworkImage {
                                 path: artist.mug().map(|mug| mug.to_path_buf()),
                                 class: "tile-image",
@@ -75,11 +78,13 @@ pub(super) fn AlbumGrid() -> Element {
 #[component]
 pub(super) fn AlbumTile(album: Album, detail: ArcStr) -> Element {
     let navigator = use_context::<Navigator>();
+    let item_menu = use_context::<ItemMenu>();
     let view = View::Album(album.dir().clone());
     rsx! {
         button {
             class: "tile",
             onclick: move |_| navigator.open(view.clone()),
+            oncontextmenu: item_menu.opener(Enqueue::Album(album.dir().clone())),
             ArtworkImage {
                 path: album.cover().map(|cover| cover.to_path_buf()),
                 class: "tile-image",

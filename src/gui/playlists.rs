@@ -8,6 +8,7 @@ use super::{
     artwork::{ArtworkImage, Source},
     enqueue::Enqueuer,
     format_time,
+    item_menu::ItemMenu,
     library::{SharedLibrary, loaded, use_query},
     navigation::{Navigator, View},
     notices::NoticeList,
@@ -16,7 +17,7 @@ use super::{
 };
 use crate::{
     library::Library,
-    playlist::{List, Listed, Playlist, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Set, UnknownType},
+    playlist::{Listed, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, UnknownType},
     queue::{Enqueue, Play, Resolved, Warning},
     storage,
 };
@@ -87,14 +88,14 @@ impl PlaylistsTab {
 /// A playlist's image, as its file name within the playlists' directory, and a version that changes
 /// whenever it is replaced.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Image {
+pub(super) struct Image {
     name: PathBuf,
     version: u64,
 }
 
 impl Image {
     /// Reads which image a playlist has, and when it was last changed.
-    fn read(file: &PlaylistFile, data_dir: &Path) -> Option<Self> {
+    pub(super) fn read(file: &PlaylistFile, data_dir: &Path) -> Option<Self> {
         let path = file.image(data_dir)?;
         let modified = fs::metadata(&path).ok()?.modified().ok()?;
         let version = modified.duration_since(UNIX_EPOCH).ok()?.as_nanos();
@@ -104,7 +105,7 @@ impl Image {
 
 /// A playlist's image, or a placeholder.
 #[component]
-fn PlaylistImage(image: Option<Image>, class: &'static str) -> Element {
+pub(super) fn PlaylistImage(image: Option<Image>, class: &'static str) -> Element {
     rsx! {
         ArtworkImage {
             path: image.as_ref().map(|image| image.name.clone()),
@@ -116,7 +117,7 @@ fn PlaylistImage(image: Option<Image>, class: &'static str) -> Element {
 }
 
 /// The kind of a playlist, as shown in the interface.
-fn kind_label(kind: PlaylistKind) -> &'static str {
+pub(super) fn kind_label(kind: PlaylistKind) -> &'static str {
     match kind {
         PlaylistKind::List => "List",
         PlaylistKind::Set => "Set",
@@ -124,7 +125,7 @@ fn kind_label(kind: PlaylistKind) -> &'static str {
 }
 
 /// `count` of something, such as `1 track` or `2 tracks`.
-fn count(count: usize, singular: &str) -> String {
+pub(super) fn count(count: usize, singular: &str) -> String {
     match count {
         1 => format!("1 {singular}"),
         _ => format!("{count} {singular}s"),
@@ -163,6 +164,7 @@ pub(super) fn PlaylistFilterControls() -> Element {
 #[component]
 pub(super) fn PlaylistGrid() -> Element {
     let navigator = use_context::<Navigator>();
+    let item_menu = use_context::<ItemMenu>();
     let PlaylistsTab { filter, mut creating } = use_context();
     let playlists = use_query(|| |library: &mut Library| -> io::Result<_> {
         let data_dir = library.data_dir();
@@ -195,6 +197,7 @@ pub(super) fn PlaylistGrid() -> Element {
                                     let view = View::Playlist(file.clone());
                                     move |_| navigator.open(view.clone())
                                 },
+                                oncontextmenu: item_menu.opener(Enqueue::playlist(*kind, file.clone(), name.clone())),
                                 PlaylistImage { image: image.clone(), class: "tile-image" }
                                 div { class: "tile-title", "{name}" }
                                 div { class: "tile-detail", {kind_label(*kind)} }
@@ -210,7 +213,7 @@ pub(super) fn PlaylistGrid() -> Element {
 /// Asks for a playlist's name and, if `choose_kind`, whether it is a List or a Set. The popup stays
 /// open until its owner closes it, so that `error` can say why the name wasn't accepted.
 #[component]
-fn NamePopup(
+pub(super) fn NamePopup(
     title: &'static str,
     confirm: &'static str,
     initial: String,
@@ -281,13 +284,10 @@ fn NewPlaylistPopup(onclose: EventHandler) -> Element {
             choose_kind: true,
             error,
             oncancel: onclose,
-            onsubmit: move |(name, kind)| {
+            onsubmit: move |(name, kind): (PlaylistName, PlaylistKind)| {
                 let library = library.clone();
                 spawn(async move {
-                    let created = library.query(move |library| match kind {
-                        PlaylistKind::List => Playlist::<List>::create(name, library),
-                        PlaylistKind::Set => Playlist::<Set>::create(name, library),
-                    }).await;
+                    let created = library.query(move |library| kind.create(name, library)).await;
                     match created {
                         Ok(file) => {
                             onclose.call(());
@@ -322,8 +322,11 @@ enum PagePopup {
 /// can be deleted.
 #[component]
 pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
-    let navigator = use_context::<Navigator>();
-    let enqueuer = use_context::<Enqueuer>();
+    let rows = Rows {
+        navigator: use_context(),
+        enqueuer: use_context(),
+        item_menu: use_context(),
+    };
     let mut popup = use_signal(|| None::<PagePopup>);
     // Changed to read the playlist again, such as once its image is.
     let mut revision = use_signal(|| 0_u32);
@@ -409,8 +412,8 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                             div { class: "status", "This {kind_label} is empty." }
                         }
                         match kind {
-                            PlaylistKind::List => list_tracks(tracks, navigator, enqueuer),
-                            PlaylistKind::Set => set_tracks(tracks, navigator, enqueuer),
+                            PlaylistKind::List => rows.list(tracks),
+                            PlaylistKind::Set => rows.set(tracks),
                         }
                     }
                 }
@@ -553,18 +556,43 @@ fn change_image(
     });
 }
 
-/// Opens a page from within a row, without also selecting the row.
-fn open_from_row(navigator: Navigator, view: View) -> impl FnMut(MouseEvent) {
-    move |event| {
-        event.stop_propagation();
-        navigator.open(view.clone());
+/// What a playlist's rows and headings need to open pages and menus, and to queue tracks. Cheap to
+/// copy.
+#[derive(Clone, Copy)]
+struct Rows {
+    navigator: Navigator,
+    enqueuer: Enqueuer,
+    item_menu: ItemMenu,
+}
+
+impl Rows {
+    /// Opens a page from within a row, without also selecting the row.
+    fn open(self, view: View) -> impl FnMut(MouseEvent) {
+        move |event| {
+            event.stop_propagation();
+            self.navigator.open(view.clone());
+        }
+    }
+
+    /// Adds a track to the queue alone.
+    fn enqueue(self, track: &Play) -> impl FnMut(MouseEvent) + use<> {
+        let item = Enqueue::Track(track.path().clone());
+        move |_| self.enqueuer.push(item.clone())
+    }
+
+    fn list(self, tracks: &[Arc<Play>]) -> Element {
+        list_tracks(tracks, self)
+    }
+
+    fn set(self, tracks: &[Arc<Play>]) -> Element {
+        set_tracks(tracks, self)
     }
 }
 
 /// A List's tracks, in order, with their covers, album artists and albums in columns, as in the
 /// History tab. A track's own artist follows its title if it differs from the album artist. Each is
 /// added to the queue alone when selected.
-fn list_tracks(tracks: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -> Element {
+fn list_tracks(tracks: &[Arc<Play>], rows: Rows) -> Element {
     rsx! {
         ol { class: "tracks",
             for (index, track) in tracks.iter().enumerate() {
@@ -572,10 +600,8 @@ fn list_tracks(tracks: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -
                     button {
                         class: "track list-track",
                         title: "Add to the queue",
-                        onclick: {
-                            let item = Enqueue::Track(track.path().clone());
-                            move |_| enqueuer.push(item.clone())
-                        },
+                        onclick: rows.enqueue(track),
+                        oncontextmenu: rows.item_menu.opener(Enqueue::Track(track.path().clone())),
                         span { class: "number", "{index + 1}" }
                         ArtworkImage {
                             path: track.album().cover().map(|cover| cover.to_path_buf()),
@@ -589,12 +615,12 @@ fn list_tracks(tracks: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -
                         }
                         span {
                             class: "link detail",
-                            onclick: open_from_row(navigator, View::Artist(track.artist().dir().clone())),
+                            onclick: rows.open(View::Artist(track.artist().dir().clone())),
                             "{track.artist().name()}"
                         }
                         span {
                             class: "link detail",
-                            onclick: open_from_row(navigator, View::Album(track.album().dir().clone())),
+                            onclick: rows.open(View::Album(track.album().dir().clone())),
                             "{track.album().title()}"
                         }
                         span { class: "time", {format_time(*track.duration())} }
@@ -607,36 +633,38 @@ fn list_tracks(tracks: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -
 
 /// A Set's tracks, which are in library order, grouped by album artist and then by album, each
 /// beside its image and name. Each track is added to the queue alone when selected.
-fn set_tracks(tracks: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -> Element {
+fn set_tracks(tracks: &[Arc<Play>], rows: Rows) -> Element {
     rsx! {
         div { class: "set-groups",
             for group in tracks.chunk_by(|a, b| a.artist_dir() == b.artist_dir()) {
-                {artist_group(group, navigator, enqueuer)}
+                {artist_group(group, rows)}
             }
         }
     }
 }
 
 /// An album artist's tracks in a Set, grouped by album. Never empty.
-fn artist_group(group: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -> Element {
+fn artist_group(group: &[Arc<Play>], rows: Rows) -> Element {
     let artist = group[0].artist();
 
     rsx! {
         div { key: "{artist.dir()}", class: "set-group",
-            div { class: "set-heading",
+            div {
+                class: "set-heading",
+                oncontextmenu: rows.item_menu.opener(Enqueue::Artist(artist.dir().clone())),
                 ArtworkImage {
                     path: artist.mug().map(|mug| mug.to_path_buf()),
                     class: "set-image",
                 }
                 button {
                     class: "link",
-                    onclick: open_from_row(navigator, View::Artist(artist.dir().clone())),
+                    onclick: rows.open(View::Artist(artist.dir().clone())),
                     "{artist.name()}"
                 }
             }
             div { class: "set-albums",
-                for album_group in group.chunk_by(|a, b| a.album_dir() == b.album_dir()) {
-                    {album_group_of(album_group, navigator, enqueuer)}
+                for album_tracks in group.chunk_by(|a, b| a.album_dir() == b.album_dir()) {
+                    {album_group(album_tracks, rows)}
                 }
             }
         }
@@ -644,7 +672,7 @@ fn artist_group(group: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -
 }
 
 /// An album's tracks in a Set. Never empty.
-fn album_group_of(group: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -> Element {
+fn album_group(group: &[Arc<Play>], rows: Rows) -> Element {
     let first = &group[0];
     let (album, artist) = (first.album(), first.artist());
     // Disc numbers are only shown if there is more than one disc.
@@ -652,14 +680,16 @@ fn album_group_of(group: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer)
 
     rsx! {
         div { key: "{album.dir()}", class: "set-group",
-            div { class: "set-heading",
+            div {
+                class: "set-heading",
+                oncontextmenu: rows.item_menu.opener(Enqueue::Album(album.dir().clone())),
                 ArtworkImage {
                     path: album.cover().map(|cover| cover.to_path_buf()),
                     class: "set-image",
                 }
                 button {
                     class: "link",
-                    onclick: open_from_row(navigator, View::Album(album.dir().clone())),
+                    onclick: rows.open(View::Album(album.dir().clone())),
                     "{album.title()}"
                 }
             }
@@ -669,10 +699,8 @@ fn album_group_of(group: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer)
                         button {
                             class: "track",
                             title: "Add to the queue",
-                            onclick: {
-                                let item = Enqueue::Track(track.path().clone());
-                                move |_| enqueuer.push(item.clone())
-                            },
+                            onclick: rows.enqueue(track),
+                            oncontextmenu: rows.item_menu.opener(Enqueue::Track(track.path().clone())),
                             span { class: "number", {track_number(track, discs)} }
                             span { class: "track-title",
                                 "{track.title()}"

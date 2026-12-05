@@ -30,6 +30,14 @@ impl PlaylistKind {
         }
     }
 
+    /// Creates an empty playlist of this kind, unless its name is taken.
+    pub fn create(self, name: PlaylistName, library: &mut Library) -> Result<PlaylistFile, PlaylistError> {
+        match self {
+            PlaylistKind::List => Playlist::<List>::create(name, library),
+            PlaylistKind::Set => Playlist::<Set>::create(name, library),
+        }
+    }
+
     /// The kind that a file says it is, ignoring the case of ASCII letters. Without the directive,
     /// it is a List. With a value that isn't recognised, it is also a List, and the value is
     /// returned too.
