@@ -14,6 +14,7 @@ use super::{
     notices::NoticeList,
     pages::{BackButton, EnqueueButtons, track_number},
     popup::{Popup, PopupButtons, PopupError},
+    sidebar_playlist::SidebarPlaylist,
 };
 use crate::{
     library::Library,
@@ -406,6 +407,8 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
         drag: use_signal(|| None),
     };
     let mut popup = use_signal(|| None::<PagePopup>);
+    let sidebar_playlist = use_context::<SidebarPlaylist>();
+    let is_open = sidebar_playlist.opened().is_some_and(|opened| opened.file == file);
     // Read again whenever a playlist changes, such as this one's image.
     let changes = use_context::<PlaylistChanges>();
     let details = use_query({
@@ -475,6 +478,16 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                                 div { class: "play-buttons",
                                     button {
                                         class: "action",
+                                        disabled: is_open,
+                                        title: if is_open { "Already open in the sidebar" } else { "Edit it in place of the queue" },
+                                        onclick: {
+                                            let file = file.clone();
+                                            move |_| sidebar_playlist.open(file.clone())
+                                        },
+                                        "Edit in sidebar"
+                                    }
+                                    button {
+                                        class: "action",
                                         onclick: move |_| popup.set(Some(PagePopup::Rename)),
                                         "Rename"
                                     }
@@ -526,6 +539,7 @@ fn RenamePopup(
 ) -> Element {
     let library = use_context::<SharedLibrary>();
     let navigator = use_context::<Navigator>();
+    let sidebar_playlist = use_context::<SidebarPlaylist>();
     let mut error = use_signal(|| None::<String>);
 
     rsx! {
@@ -537,10 +551,12 @@ fn RenamePopup(
             error,
             oncancel: onclose,
             onsubmit: move |(name, _)| {
-                let (library, file) = (library.clone(), file.clone());
+                let (library, file, old) = (library.clone(), file.clone(), file.clone());
                 spawn(async move {
                     match library.query(move |library| file.rename(name, library)).await {
                         Ok(renamed) => {
+                            // Before it is read again, so that it reads the new file.
+                            sidebar_playlist.renamed(&old, renamed.clone());
                             onrenamed.call(());
                             onclose.call(());
                             navigator.replace(View::Playlist(renamed));
@@ -559,6 +575,7 @@ pub(super) fn DeletePopup(file: PlaylistFile, name: PlaylistName, onclose: Event
     let library = use_context::<SharedLibrary>();
     let navigator = use_context::<Navigator>();
     let changes = use_context::<PlaylistChanges>();
+    let sidebar_playlist = use_context::<SidebarPlaylist>();
     let mut error = use_signal(|| None::<String>);
 
     rsx! {
@@ -570,8 +587,13 @@ pub(super) fn DeletePopup(file: PlaylistFile, name: PlaylistName, onclose: Event
                     let (library, file) = (library.clone(), file.clone());
                     spawn(async move {
                         let page = View::Playlist(file.clone());
+                        let is_open = sidebar_playlist.opened().is_some_and(|opened| opened.file == file);
                         match library.query(move |library| file.delete(library.data_dir())).await {
                             Ok(()) => {
+                                // The queue comes back, rather than failing to read it again.
+                                if is_open {
+                                    sidebar_playlist.close();
+                                }
                                 onclose.call(());
                                 // Left first, so that the page isn't read again without its file.
                                 if navigator.current() == page {

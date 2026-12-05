@@ -10,6 +10,7 @@ use super::{
     notices::NoticeList,
     playlists::{DeletePopup, EntryChange, Image, NamePopup, PlaylistChanges, PlaylistEditor, PlaylistImage, count, kind_label},
     popup::{Popup, PopupError},
+    sidebar_playlist::SidebarPlaylist,
 };
 use crate::{
     library::Library,
@@ -165,6 +166,7 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let item_menu = use_context::<ItemMenu>();
     let remote = use_context::<Remote>();
     let editor = PlaylistEditor::use_new();
+    let sidebar_playlist = use_context::<SidebarPlaylist>();
     let OpenMenu { x, y, target, remove } = open;
     let enqueue = target.item().cloned();
     // Shuffling a single track would do nothing.
@@ -172,7 +174,8 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let playlist = target.playlist();
     // Kept within the window, as far as the menu's size. Its width is fixed in the styles, and
     // its height is about 31 px for each entry, plus its padding and border.
-    let entries = 1 + [enqueue.is_some(), shuffle.is_some(), remove.is_some(), playlist.is_some()]
+    // A playlist has two: Edit in sidebar and Delete.
+    let entries = 1 + [enqueue.is_some(), shuffle.is_some(), remove.is_some(), playlist.is_some(), playlist.is_some()]
         .into_iter()
         .filter(|&shown| shown)
         .count();
@@ -254,6 +257,16 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                     }
                 }
                 if let Some(playlist) = playlist {
+                    button {
+                        onclick: {
+                            let file = playlist.0.clone();
+                            move |_| {
+                                sidebar_playlist.open(file.clone());
+                                onclose.call(());
+                            }
+                        },
+                        "Edit in sidebar"
+                    }
                     button {
                         onclick: move |_| {
                             item_menu.delete_playlist(playlist.clone());

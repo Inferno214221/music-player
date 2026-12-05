@@ -15,6 +15,7 @@ mod pages;
 mod playlists;
 mod popup;
 mod queue_list;
+mod sidebar_playlist;
 mod sorting;
 
 use std::{path::Path, sync::Arc, time::Duration};
@@ -35,7 +36,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedLibrary, navigation::Navigator, playlists::PlaylistChanges, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
+use self::{artwork::{Artwork, Source}, content::Content, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedLibrary, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -174,7 +175,14 @@ fn App() -> Element {
     let library = use_context::<SharedLibrary>();
     use_context_provider(|| Enqueuer::new(library.clone(), remote, notices));
     use_context_provider(ItemMenu::new);
-    use_context_provider(PlaylistChanges::new);
+    let changes = use_context_provider(PlaylistChanges::new);
+    let sidebar_playlist =
+        use_context_provider(|| SidebarPlaylist::new(library.clone(), remote, notices));
+    // The playlist open in the sidebar follows changes to it, wherever they were made.
+    use_effect(move || {
+        changes.track();
+        sidebar_playlist.refresh();
+    });
     let saved = use_context::<SavedSorts>();
     use_context_provider(|| Sorts::new(saved));
     let layout = use_context::<SavedLayout>();

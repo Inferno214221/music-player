@@ -2,9 +2,20 @@
 
 use dioxus::prelude::*;
 
-use super::{Live, Remote, format_time, item_menu::{ItemMenu, Remove, Target}, layout::SavedLayout, library::SharedLibrary, notices::NoticeList};
+use super::{
+    Live,
+    Remote,
+    format_time,
+    item_menu::{ItemMenu, Remove, Target},
+    layout::SavedLayout,
+    library::SharedLibrary,
+    notices::NoticeList,
+    playlists::{EntryChange, PlaylistEditor, kind_label},
+    sidebar_playlist::SidebarPlaylist,
+};
 use crate::{
     player::Command,
+    playlist::{PlaylistKind, Removal},
     queue::{Enqueue, EntryId, Modifier, Play},
 };
 
@@ -52,19 +63,34 @@ struct Drag {
 pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
     let remote = use_context::<Remote>();
     let item_menu = use_context::<ItemMenu>();
+    let sidebar_playlist = use_context::<SidebarPlaylist>();
     let Live { state: live, .. } = use_context();
     let drag = use_signal(|| None::<Drag>);
 
     let state = live.read();
     let current = state.queue.current_index();
     let entries = state.queue.entries();
+    // A playlist that is open in place of the queue.
+    let opened = sidebar_playlist.opened();
 
     rsx! {
         section { class: "queue",
             div { class: "queue-header",
-                span { "Queue" }
+                match &opened {
+                    Some(opened) => rsx! {
+                        span { class: "queue-title", "{opened.name} ({kind_label(opened.kind)})" }
+                    },
+                    None => rsx! { span { class: "queue-title", "Queue" } },
+                }
                 div { class: "queue-actions",
-                    if !entries.is_empty() {
+                    if opened.is_some() {
+                        button {
+                            class: "clear",
+                            title: "Bring the queue back",
+                            onclick: move |_| sidebar_playlist.close(),
+                            "Close"
+                        }
+                    } else if !entries.is_empty() {
                         button {
                             class: "save",
                             title: "Save every track, including played ones, to a playlist",
@@ -89,7 +115,12 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
                 }
             }
             if entries.is_empty() {
-                div { class: "status", "Nothing is queued." }
+                match &opened {
+                    Some(opened) => rsx! {
+                        div { class: "status", "This {kind_label(opened.kind)} is empty." }
+                    },
+                    None => rsx! { div { class: "status", "Nothing is queued." } },
+                }
             }
             for (index, entry) in entries.iter().enumerate() {
                 QueueEntry {
@@ -123,10 +154,16 @@ fn QueueToggle(expanded: Signal<bool>) -> Element {
 }
 
 /// An item, beside its tracks. It can be dragged onto another entry to take its place.
+///
+/// While a playlist is open in place of the queue, the entry stands for some of its entries: a
+/// List's track, or a Set's album. Removing or moving it changes the playlist, and a Set's entries
+/// can't be moved.
 #[component]
 fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> Element {
     let remote = use_context::<Remote>();
     let item_menu = use_context::<ItemMenu>();
+    let sidebar_playlist = use_context::<SidebarPlaylist>();
+    let editor = PlaylistEditor::use_new();
     let Live { state: live, .. } = use_context();
     let state = live.read();
     // The entry is read here rather than passed in, because comparing entries would be slow.
@@ -136,6 +173,14 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
     let (title, detail) = describe(entry.item(), first);
     // A track queued on its own takes both columns, and is selected through its item.
     let single = entry.item().is_track();
+    let opened = sidebar_playlist.opened();
+    let draggable = opened.as_ref().is_none_or(|opened| opened.kind == PlaylistKind::List);
+    // Where the entry is removed from.
+    let remove = match &opened {
+        Some(opened) => opened.removal(entry)
+            .map(|removal| Remove::FromPlaylist(opened.file.clone(), removal)),
+        None => Some(Remove::FromQueue(id)),
+    };
     let drop_class = match drag() {
         Some(Drag { from, over: Some(over), .. }) if over == index && from < index => "drop-after",
         Some(Drag { from, over: Some(over), .. }) if over == index && from > index => "drop-before",
@@ -153,15 +198,29 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                     drag.set(Some(Drag { over: Some(index), ..current }));
                 }
             },
-            ondrop: move |event| {
-                event.prevent_default();
-                if let Some(Drag { id, from, .. }) = drag.take() && from != index {
-                    remote.send(Command::Move(id, index));
+            ondrop: {
+                let opened = opened.clone();
+                move |event: DragEvent| {
+                    event.prevent_default();
+                    let Some(Drag { id: dragged, from, .. }) = drag.take() else { return };
+                    if from == index {
+                        return;
+                    }
+                    match &opened {
+                        // A List's entries each stand for one of its tracks.
+                        Some(opened) => {
+                            if let (Some(from), Some(to)) = (opened.entry(dragged, 0), opened.entry(id, 0)) {
+                                let change = EntryChange::Move { from: from.clone(), to: to.clone() };
+                                editor.change(opened.file.clone(), change);
+                            }
+                        },
+                        None => remote.send(Command::Move(dragged, index)),
+                    }
                 }
             },
             div {
                 class: if single { "entry-item single" } else { "entry-item" },
-                draggable: "true",
+                draggable: if draggable { "true" } else { "false" },
                 ondragstart: move |_| drag.set(Some(Drag { id, from: index, over: None })),
                 ondragend: move |_| drag.set(None),
                 onclick: move |_| {
@@ -169,11 +228,14 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                         remote.send(Command::Select(id, 0));
                     }
                 },
-                oncontextmenu: move |event| {
-                    // Read when opened, as the queue can change in between.
-                    let state = live.read();
-                    if let Some(entry) = state.queue.entries().iter().find(|entry| entry.id() == id) {
-                        item_menu.open_removable(event, Target::entry(entry), Some(Remove::FromQueue(id)));
+                oncontextmenu: {
+                    let remove = remove.clone();
+                    move |event| {
+                        // Read when opened, as the queue can change in between.
+                        let state = live.read();
+                        if let Some(entry) = state.queue.entries().iter().find(|entry| entry.id() == id) {
+                            item_menu.open_removable(event, Target::entry(entry), remove.clone());
+                        }
                     }
                 },
                 div { class: "entry-text",
@@ -184,21 +246,32 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                     span { class: "time", {format_time(*first.duration())} }
                 }
                 div { class: "entry-actions",
-                    if entry.tracks().len() > 1 {
+                    // A playlist's entries are already as small as they can be.
+                    if entry.tracks().len() > 1 && opened.is_none() {
                         button {
                             title: "Replace with an entry for each track",
                             onclick: move |_| remote.send(Command::Decompose(id)),
                             "⇉"
                         }
                     }
-                    button {
-                        title: "Remove from the queue",
-                        onclick: move |event| {
-                            // Otherwise, a single track would also be selected.
-                            event.stop_propagation();
-                            remote.send(Command::Remove(id));
-                        },
-                        "×"
+                    if let Some(remove) = remove.clone() {
+                        button {
+                            title: match &remove {
+                                Remove::FromQueue(_) => "Remove from the queue",
+                                Remove::FromPlaylist(..) => "Remove from the playlist",
+                            },
+                            onclick: move |event| {
+                                // Otherwise, a single track would also be selected.
+                                event.stop_propagation();
+                                match remove.clone() {
+                                    Remove::FromQueue(id) => remote.send(Command::Remove(id)),
+                                    Remove::FromPlaylist(file, removal) => {
+                                        editor.change(file, EntryChange::Remove(removal));
+                                    },
+                                }
+                            },
+                            "×"
+                        }
                     }
                 }
             }
@@ -210,7 +283,15 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                                 class: "queue-track {track_progress(progress, track_index, entry.cursor()).class()}",
                                 title: "{track.artist_text()} - {track.title()}",
                                 onclick: move |_| remote.send(Command::Select(id, track_index)),
-                                oncontextmenu: item_menu.opener(Enqueue::Track(track.path().clone())),
+                                oncontextmenu: {
+                                    // A track of a Set's album can be removed alone.
+                                    let remove = opened.as_ref().and_then(|opened| {
+                                        let entry = opened.entry(id, track_index)?.clone();
+                                        Some(Remove::FromPlaylist(opened.file.clone(), Removal::Entry(entry)))
+                                    });
+                                    let item = Enqueue::Track(track.path().clone());
+                                    move |event| item_menu.open_removable(event, Target::Item(item.clone()), remove.clone())
+                                },
                                 span { class: "queue-track-title", "{track.title()}" }
                                 span { class: "time", {format_time(*track.duration())} }
                             }
