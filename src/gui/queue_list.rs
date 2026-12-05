@@ -78,8 +78,8 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
     let opened = sidebar_playlist.opened();
 
     rsx! {
-        // An item from the content area dropped anywhere but on an entry goes at the end. Entries
-        // stop the events that they handle themselves.
+        // An item from the content area dropped anywhere but on an entry or the header goes at the
+        // end. Entries and the header stop the events that they handle themselves.
         section {
             class: "queue",
             class: if library_drag.target() == Some(DropTarget::End) { "drop-end" },
@@ -96,7 +96,17 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
                     enqueuer.insert(item, target.next(&live.peek().queue));
                 }
             },
-            div { class: "queue-header",
+            // An item from the content area dropped here goes at the start. The queue handles the
+            // drop itself.
+            div {
+                class: "queue-header",
+                class: if library_drag.target() == Some(DropTarget::Start) { "drop-start" },
+                ondragover: move |event| {
+                    event.stop_propagation();
+                    if library_drag.over(DropTarget::Start) {
+                        event.prevent_default();
+                    }
+                },
                 match &opened {
                     Some(opened) => rsx! {
                         span { class: "queue-title", "{opened.name} ({kind_label(opened.kind)})" }

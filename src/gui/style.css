@@ -185,6 +185,11 @@ input[type="range"] {
     border-bottom: 2px solid var(--inf-blue1);
 }
 
+/* An item from the content area would go at the start, before the first entry. */
+.queue-header.drop-start {
+    border-bottom: 2px solid var(--inf-blue1);
+}
+
 /* An item from the content area would go at the end, after the last entry. */
 .queue.drop-end > :last-child {
     border-bottom: 2px solid var(--inf-blue1);

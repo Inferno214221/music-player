@@ -7,6 +7,8 @@ use crate::queue::{Enqueue, Entry, EntryId, Queue};
 /// Where a dragged item would be added to the queue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum DropTarget {
+    /// Before the first entry, from the queue's header.
+    Start,
     /// After the entry that it was dropped on.
     After(EntryId),
     End,
@@ -16,6 +18,7 @@ impl DropTarget {
     /// The entry that the item would go before, if any.
     pub(super) fn next(self, queue: &Queue) -> Option<EntryId> {
         match self {
+            DropTarget::Start => queue.entries().first().map(Entry::id),
             DropTarget::After(id) => {
                 let index = queue.index_of(id)?;
                 queue.entries().get(index + 1).map(Entry::id)

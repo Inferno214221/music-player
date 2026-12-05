@@ -286,7 +286,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 ### Dragging to the queue
 
 - Every artist, album, track and playlist in a list or grid can be dragged: in the Artists, Albums and Playlists tabs, on artist, album and playlist pages, including a Set's headings, in the History tab and on an artist's songs page.
-- Dropping one on the queue adds it where it was dropped, as Enqueue would add it to the end. Dropped onto an entry, it goes after that entry, and dropped below the last entry, it goes at the end.
+- Dropping one on the queue adds it where it was dropped, as Enqueue would add it to the end. Dropped onto an entry, it goes after that entry, onto the queue's header, it goes at the start, and below the last entry, it goes at the end.
 - While dragging over the queue, it shows where the item will go, with a line as reordering does.
 - While a playlist is open in place of the queue, dropping adds to the playlist, as "Add to" does. A Set merges the tracks in, wherever they were dropped.
 
