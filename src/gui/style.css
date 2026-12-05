@@ -497,7 +497,8 @@ input[type="range"] {
 .page {
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
+    /* Always shown, so that the page doesn't narrow when it grows long enough to scroll. */
+    overflow-y: scroll;
 }
 
 .status {
