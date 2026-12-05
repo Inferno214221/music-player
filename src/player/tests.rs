@@ -185,9 +185,11 @@ impl Player {
             .collect()
     }
 
+    /// Adds an album before the entry at an index, or to the end.
     fn enqueue(&mut self, album: &str, index: Option<usize>) {
         let entry = self.entry(album);
-        self.send(Command::Enqueue(entry, index));
+        let next = index.map(|index| self.id(index));
+        self.send(Command::Enqueue(entry, next));
     }
 
     fn send(&mut self, command: Command) {
@@ -442,6 +444,21 @@ fn edits_change_what_is_next_but_not_what_is_playing() {
     player.assert_playing("X3", Some("Y1"));
     player.send(Command::Move(player.id(2), 0));
     player.assert_playing("X3", Some("X1"));
+}
+
+#[test]
+fn adding_before_a_removed_entry_adds_to_the_end() {
+    let mut player = Player::playing();
+    let removed = player.id(1);
+    player.send(Command::Remove(removed));
+    let entry = player.entry("Y");
+    player.send(Command::Enqueue(entry, Some(removed)));
+    player.assert_playing("X1", Some("X2"));
+    player.enqueue("X", Some(0));
+    let titles: Vec<String> = player.core.state().queue.entries().iter()
+        .map(|entry| entry.tracks()[0].title().to_string())
+        .collect();
+    assert_eq!(titles, ["X1", "X1", "Y1"]);
 }
 
 #[test]

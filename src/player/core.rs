@@ -168,9 +168,9 @@ impl<O: Output> Core<O> {
                     }
                 }
             },
-            Command::Enqueue(entry, index) => {
+            Command::Enqueue(entry, next) => {
                 let nothing_current = self.queue.current_index().is_none();
-                match index {
+                match next.and_then(|next| self.queue.index_of(next)) {
                     Some(index) => self.queue.insert(index, entry),
                     None => self.queue.push(entry),
                 }

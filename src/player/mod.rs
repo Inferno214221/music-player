@@ -46,8 +46,8 @@ pub enum Command {
     Seek(Duration),
     /// Moves to a track in the queue, by its index within an entry.
     Select(EntryId, usize),
-    /// Adds an entry before the one at an index, or to the end.
-    Enqueue(Entry, Option<usize>),
+    /// Adds an entry before another, or to the end if none is given or it has been removed.
+    Enqueue(Entry, Option<EntryId>),
     Remove(EntryId),
     /// Moves an entry to an index.
     Move(EntryId, usize),
