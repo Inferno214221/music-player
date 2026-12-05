@@ -1,10 +1,9 @@
 use std::sync::Arc;
 
 use derive_more::Display;
-use diesel::QueryResult;
 
 use super::{Play, PlayReader};
-use crate::{library::{Database, Library}, model::{AlbumDir, ArtistDir, Track, TrackPath, TracklistPath}, playlist::{PlaylistFile, PlaylistKind, PlaylistName, UnknownType}, storage::Error};
+use crate::{library::Library, model::{AlbumDir, ArtistDir, TrackPath, TracklistPath}, playlist::{PlaylistFile, PlaylistKind, PlaylistName, UnknownType}, storage::Error};
 
 /// Anything that yields tracks to play.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,12 +81,12 @@ impl Enqueue {
     pub fn resolve(&self, library: &mut Library) -> Result<Resolved, Error> {
         let tracks = match self {
             Enqueue::Track(path) => library.track(path)?.into_iter().collect(),
-            Enqueue::Album(dir) => Self::album_tracks(dir, library)?,
+            Enqueue::Album(dir) => library.default_tracks(dir)?,
             Enqueue::Tracklist(path) => library.tracklist_tracks(path)?,
             Enqueue::Artist(dir) => {
                 let mut tracks = Vec::new();
                 for album in library.albums(dir)? {
-                    tracks.extend(Self::album_tracks(album.dir(), library)?);
+                    tracks.extend(library.default_tracks(album.dir())?);
                 }
                 tracks
             },
@@ -101,13 +100,6 @@ impl Enqueue {
         };
         let tracks = PlayReader::new(library).read_all(tracks)?;
         Ok(Resolved { tracks, warnings: Vec::new() })
-    }
-
-    fn album_tracks(album: &AlbumDir, library: &mut Database) -> QueryResult<Vec<Track>> {
-        match library.default_tracklist(album)? {
-            Some(tracklist) => library.tracklist_tracks(tracklist.path()),
-            None => library.tracks(album),
-        }
     }
 
     /// The file's tracks, arranged as whichever kind it is now, which may have changed.

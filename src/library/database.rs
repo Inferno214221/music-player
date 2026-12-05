@@ -289,6 +289,15 @@ impl Database {
             .optional()
     }
 
+    /// The tracks of an album's default tracklist, which is what queueing the album yields, or every
+    /// track if it doesn't have one.
+    pub fn default_tracks(&mut self, album: &AlbumDir) -> QueryResult<Vec<Track>> {
+        match self.default_tracklist(album)? {
+            Some(tracklist) => self.tracklist_tracks(tracklist.path()),
+            None => self.tracks(album),
+        }
+    }
+
     /// The tracks of a tracklist, in its own order.
     pub fn tracklist_tracks(&mut self, tracklist: &TracklistPath) -> QueryResult<Vec<Track>> {
         use schema::tracklist_track;
