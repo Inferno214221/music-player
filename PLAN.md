@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory.
-- Milestones 1 to 4 have been approved so far, and 1 to 3 are done. Later ones haven't been approved.
+- Milestones 1 to 5 have been approved so far, and 1 to 4 are done. Later ones haven't been approved.
 
 ## Library
 
@@ -169,9 +169,12 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 
 ## Playlists, sets and queries
 
-- **Playlist**: an ordered list of tracks. Other `Enqueue` items are decomposed when added.
+- In the interface, the two kinds of playlist are called **Lists** and **Sets**, and "Playlists" means both.
+- **List**: an ordered list of tracks. Other `Enqueue` items are decomposed when added.
 - Missing entries in playlists and sets are never queued, because their metadata isn't available. Files are never rewritten automatically to remove them.
-- **Set**: a deduplicated list of tracks in library order. Stored as `.m3u`, sorted and deduplicated on load.
+- **Set**: a deduplicated list of tracks in library order. Stored as `.m3u`, sorted and deduplicated on load. Other `Enqueue` items are decomposed when added.
+- A List and a Set may share a name, because they are in different directories.
+- A playlist may have an image, picked in the interface and copied next to its file, with the same name. Renaming or deleting the playlist does the same to its image.
 - **Query**: a saved, read-only `.sql` file, queued as one `Enqueue` item. It can read the library and history.
   - All rows are the same type, decided by the smallest identifying column present: Track, then Album, then Artist.
   - Identifying columns are `track_path`, `album_dir` and `artist_dir`, with the same names as foreign keys.
@@ -217,7 +220,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Tabs across the top switch between top-level pages. More can be added later, so adding one should be easy.
   1. **Artists**: a grid of album artists, sorted as chosen (see [Sorting the grids](#sorting-the-grids)).
   2. **Albums**: a grid of albums, like the artists' grid, sorted as chosen.
-  3. **Playlists**: a placeholder until milestone 5.
+  3. **Playlists**: Lists and Sets together (see [Playlists tab](#playlists-tab)).
   4. **History**.
 - The last open tab is saved in `state.sqlite` and reopened at the next launch. Otherwise, it opens on Artists.
 
@@ -240,6 +243,26 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - New plays appear at the top as they are recorded. The player's state counts them, so the tab reads only those after the newest it has.
 - The number of plays hidden, because their tracks aren't in the library, is shown at the top.
 - The interface reads the history through its own connection, while the player core writes through another.
+
+### Playlists tab
+
+- Lists and Sets together, each labelled with its type, with a filter to show only Lists or only Sets. Ordered by name **(proposed)**.
+- Lists and Sets can be created, renamed and deleted. Each opens its own page.
+- A playlist's page is laid out like an album page, with its image, name and type, Play and Shuffle, and a Back button.
+- A List's tracks are shown in order. A Set's are grouped by album, then album artist, in columns like the queue's.
+- Missing entries are hidden, and how many is shown at the top, as in the History tab. Queueing a playlist with missing entries notifies the user, as restoring the queue does.
+- A List's entries can be reordered and removed, and a Set's removed. Missing entries are kept in the file where they were.
+
+### Adding to playlists
+
+- Right-clicking an item or track opens a menu with "Add to playlist". It is available on almost every page that displays one, and in the queue.
+- The queue's header can save the whole queue to a playlist **(proposed: every track it yields, including played ones)**.
+- Either opens a popup listing Lists and Sets together, labelled with their types, with an option to create a new one.
+
+### Editing in place of the queue
+
+- A playlist can be opened in the sidebar in place of the queue, so that it can be quickly built and edited.
+- The queue's header then shows the playlist's name followed by "(List)" or "(Set)", and Clear becomes Close.
 
 ### Artist page
 
@@ -350,7 +373,13 @@ Not reused:
    11. Saving whether the queue is expanded, and the last tab, in `state.sqlite`. (done 2026-12-03)
    12. Window resizing, with breakpoints of 700 px wide and 650 px tall. The sort menus drop their labels when the tab bar is narrower than 840 px, and wrap below the tabs when they still don't fit. (done 2026-12-03)
    13. Resizing the sidebar by dragging its edge, with the cover filling its width and the breakpoints scaling with it. Its width is saved in `state.sqlite`. (done 2026-12-03)
-5. **Playlists and sets**
+5. **Playlists and sets**: Lists and Sets, created and edited in the interface. Done in steps, checking in after each:
+   1. Reading and writing Lists and Sets, with their path types and `Enqueue` items that hold their tracks once read, and saving them with the queue. Tests.
+   2. The Playlists tab, with its filter, and a page for each playlist, with Play and Shuffle. Missing entries are hidden and counted.
+   3. Creating, renaming and deleting playlists, and their images.
+   4. The right-click menu and the popup for adding to a playlist, on each page and in the queue, and saving the whole queue.
+   5. Reordering and removing entries on a playlist's page.
+   6. Opening a playlist in place of the queue.
 6. **SQL queries**
 7. **Further modifiers**: track and duration limits, and nesting in the GUI.
 8. **Suspend to background**: provide a tray icon and continue playback when main window is closed.
