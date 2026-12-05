@@ -755,11 +755,14 @@ input[type="range"] {
 
 .set-groups {
     padding: 0 30px 30px;
+    /* So that artists' and albums' headings are sized from the same width. */
+    container-type: inline-size;
 }
 
+/* Headings grow with the window, from 120 px, which a content area of 1000 px has, up to 180 px. */
 .set-group {
     display: grid;
-    grid-template-columns: 120px minmax(0, 1fr);
+    grid-template-columns: clamp(120px, 12.75cqw, 180px) minmax(0, 1fr);
     gap: 20px;
 }
 
