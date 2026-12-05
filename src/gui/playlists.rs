@@ -250,7 +250,8 @@ pub(super) fn NamePopup(
     let mut kind = use_signal(|| PlaylistKind::List);
 
     rsx! {
-        Popup { title, oncancel,
+        // The name's field takes focus instead of the popup.
+        Popup { title, oncancel, focused_field: true,
             form {
                 class: "popup-form",
                 onsubmit: move |event| {

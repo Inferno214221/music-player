@@ -7,8 +7,16 @@ use dioxus::prelude::*;
 ///
 /// It is fixed to the window, so it mustn't be within an element that contains its layout, such as
 /// the tab bar, which is a size container.
+///
+/// It takes focus when it opens, so that Escape reaches it, unless `focused_field` says that one of
+/// its fields takes focus instead.
 #[component]
-pub(super) fn Popup(title: String, oncancel: EventHandler, children: Element) -> Element {
+pub(super) fn Popup(
+    title: String,
+    oncancel: EventHandler,
+    #[props(default)] focused_field: bool,
+    children: Element,
+) -> Element {
     // Whether the last press started outside the popup. A press that starts inside, such as to
     // select text, and is released outside is also a click outside, which mustn't cancel it.
     let mut pressed_outside = use_signal(|| false);
@@ -24,6 +32,12 @@ pub(super) fn Popup(title: String, oncancel: EventHandler, children: Element) ->
             },
             div {
                 class: "popup",
+                tabindex: "-1",
+                onmounted: move |event| async move {
+                    if !focused_field {
+                        _ = event.set_focus(true).await;
+                    }
+                },
                 onmousedown: move |event| {
                     event.stop_propagation();
                     pressed_outside.set(false);

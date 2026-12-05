@@ -912,6 +912,11 @@ input[type="range"] {
     box-shadow: 0 4px 24px #000c;
 }
 
+/* It is only focused so that Escape reaches it. */
+.popup:focus {
+    outline: none;
+}
+
 .popup h2 {
     margin: 0 0 16px;
     font-size: 1.2em;
