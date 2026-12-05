@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory.
-- Milestones 1 to 5 have been approved so far, and 1 to 4 are done. Later ones haven't been approved.
+- Milestones 1 to 6 have been approved so far, and 1 to 5 are done. Later ones haven't been approved.
 
 ## Library
 
@@ -232,14 +232,14 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
   3. **Playlists**: Lists and Sets together (see [Playlists tab](#playlists-tab)).
   4. **History**.
 - The last open tab is saved in `state.sqlite` and reopened at the next launch. Otherwise, it opens on Artists.
-- Wherever a list of tracks is shown, its number of tracks and total duration are shown with it. That includes album pages and their tracklists, playlist pages, an artist's songs page and the queue **(proposed)**.
+- Wherever a list of tracks is shown, its number of tracks and total duration are shown with it. That includes album pages and their tracklists, playlist pages and an artist's songs page, but not the queue or the History tab.
 
 ### Sorting the grids
 
 - While the Artists or Albums grid, or an artist's page, is open, menus at the right of the tabs choose how it is sorted: a primary sort, and a secondary one to break ties. Each has a button that reverses it.
 - Artists: Name, First Album Release, Number of Albums, Number of Tracks and Recently Played. By default, Name then First Album Release.
 - Albums: Artist Name, Album Name, Release Date, Number of Tracks and Recently Played. By default, Artist Name then Release Date, which is library order.
-- An artist's albums, on their page: the same as Albums, except Artist Name. One choice is used for every artist. By default, Release Date then Album Name.
+- An artist's albums, on their page: the same as Albums, except Artist Name. One choice is used for every artist, and for their songs page. By default, Release Date then Album Name.
 - Choosing a key starts it in its usual direction: names and dates ascending, and counts and recent plays descending.
 - Missing values, such as no date or never having been played, come last in either direction. Rows that still tie are in library order.
 - Numbers of tracks count default tracklists, as `album.track_count` does.
@@ -308,7 +308,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Follows `./music/new.html`: a large background image across the top, fading at the bottom into a fixed theme colour, not one from the image. No biographies.
 - The stylised name sits over the image at the bottom left, falling back to the artist's name as text.
 - On a wide window, such as 2560 × 1080, the background would push the stylised name off the screen. How far it is pushed down is limited, so that the stylised name and a row of albums can always be seen without scrolling.
-- Selecting the stylised name opens the artist's songs page: every track the artist would queue, grouped by album, beside its cover and title, as on a Set's page. Albums are in library order **(proposed)**, with Enqueue, Shuffle and a Back button as on the artist page **(proposed)**.
+- Selecting the stylised name opens the artist's songs page: every track the artist would queue, grouped by album, beside its cover and title, as on a Set's page. Albums are sorted by the same choice as the artist page's, with Enqueue, Shuffle and a Back button as on the artist page **(proposed)**.
 - Enqueue and Shuffle buttons sit over the image at the bottom right. They add the artist, or the artist shuffled, to the end of the queue, without changing what is playing.
 - The artist's albums are a grid below, on the solid colour, with their years, sorted as chosen. Selecting one opens its album page.
 - A Back button at the top left returns to the previous view. It follows the full navigation history, which opening a tab clears.
@@ -425,14 +425,14 @@ Not reused:
       1. The player core: putting the queue aside and bringing it back, replacing the queue without interrupting the current track, and saving the queue that was put aside. Tests. (done 2026-12-05)
       2. The sidebar: showing an open playlist, with its header and Close, editing it there, and Edit in sidebar. (done 2026-12-05)
       3. Elsewhere: Enqueue and Shuffle adding to the open playlist, and selections that usually queue adding to it. (done 2026-12-05)
-6. **Interface improvements**:
-   - Dragging artists, albums, tracks and playlists onto the queue, where they are added.
-   - An artist's songs page, opened from the stylised name on their page.
-   - Numbers of tracks and durations wherever a list of tracks is shown.
-   - Tracklists as tabs on the album page, instead of sub-pages, without adding to the navigation history.
-   - The now-playing panel keeping its album and artist line, empty, when nothing is current.
-   - The first track added becoming current when nothing is.
-   - Limiting how far the stylised name is pushed down on wide windows, so a row of albums is always visible.
+6. **Interface improvements**. Done in steps, checking in after each:
+   1. The now-playing panel keeping its album and artist line, empty, when nothing is current.
+   2. The first track added becoming current when nothing is. Tests.
+   3. Numbers of tracks and durations wherever a list of tracks is shown.
+   4. Tracklists as tabs on the album page, instead of sub-pages, without adding to the navigation history.
+   5. An artist's songs page, opened from the stylised name on their page.
+   6. Limiting how far the stylised name is pushed down on wide windows, so a row of albums is always visible.
+   7. Dragging artists, albums, tracks and playlists onto the queue, where they are added.
 7. **SQL queries**
 8. **Further modifiers**: track and duration limits, and nesting in the GUI.
 9. **Suspend to background**: provide a tray icon and continue playback when main window is closed.
