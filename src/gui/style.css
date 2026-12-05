@@ -612,13 +612,23 @@ input[type="range"] {
 }
 
 /* On a wide window, the background would be taller than the page, pushing the stylised name and
-   the albums out of sight. It is cropped to leave room for a row of albums, of about 260 px, but
-   kept tall enough for the stylised name and buttons. */
-.hero .backdrop-image {
+   the albums out of sight. The hero, whose bottom holds the name and buttons, stops short to
+   leave room for a row of albums, of about 260 px, but stays tall enough for the name and
+   buttons. The background carries on below it, behind the albums. */
+.hero {
     max-height: max(300px, calc(100cqh - 260px));
+}
+
+/* The background, and its fade, stop at the bottom of the page. Only its bottom is cut off. */
+.hero .backdrop-image {
+    max-height: 100cqh;
     object-fit: cover;
-    /* Only the bottom is cut off. */
     object-position: top;
+}
+
+/* Over the background, where it carries on below the hero. */
+.artist-page .grid {
+    position: relative;
 }
 
 .hero-name {
