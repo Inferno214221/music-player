@@ -286,7 +286,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Opening a playlist puts the queue aside, with its position, and the playlist becomes the queue, paused at its first track. It is played like the queue, and selecting a track jumps to it.
 - Closing it brings the queue back, paused where it was. Nothing about playing the playlist is kept. Opening another playlist closes the first, without bringing the queue back in between.
 - While a playlist is open, the saved queue is the one that was put aside, so a restart brings back the queue, not the playlist.
-- The sidebar uses the queue's styles. A List's tracks are each an entry, which can be dragged to reorder it. A Set's tracks are grouped into an entry for each album, like a queued album, and can't be dragged.
+- The sidebar uses the queue's styles. A List's tracks are each an entry. A Set's tracks are grouped into an entry for each album, like a queued album. Neither can be dragged in the sidebar; a List is reordered on its page.
 - Each change is written to the playlist's file, and the sidebar is rebuilt from it, so a Set stays in library order. The current track keeps playing if it is still in the playlist.
 - Entries and tracks are removed from the playlist by the queue's buttons and menus. Decompose isn't offered.
 - While a playlist is open, Enqueue becomes "Add to" the playlist's name, wherever it is, and selecting what would usually be queued, such as a track on an album's page, adds it to the playlist instead. Shuffle becomes "Shuffle into" the playlist, which adds the tracks in a shuffled order, and is hidden for a Set.
