@@ -617,6 +617,8 @@ input[type="range"] {
 .hero .backdrop-image {
     max-height: max(300px, calc(100cqh - 260px));
     object-fit: cover;
+    /* Only the bottom is cut off. */
+    object-position: top;
 }
 
 .hero-name {
