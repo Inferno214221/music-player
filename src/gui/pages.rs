@@ -91,7 +91,7 @@ pub(super) fn ArtistPage(dir: ArtistDir) -> Element {
                     BackButton {}
                     div { class: "hero-name",
                         ArtworkImage {
-                            path: artist.stylised_name().map(|name| name.to_path_buf()),
+                            path: artist.icon().map(|name| name.to_path_buf()),
                             class: "stylised-name",
                             fallback: rsx! { h1 { "{artist.name()}" } },
                         }
