@@ -1,6 +1,6 @@
 use std::fs;
 
-use super::{Added, AnyPlaylist, List, Listed, NameError, Playlist, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Set, UnknownType};
+use super::{Added, AnyPlaylist, EntryRef, List, Listed, NameError, Playlist, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Removal, Set, UnknownType};
 use crate::{fixture::Fixture, library::Library, model::TrackPath, queue::{Enqueue, Entry, Warning}};
 
 /// Artists Alpha (`A/X/1` and `A/X/2`) and Beta (`B/Y/1`), in that library order.
@@ -317,6 +317,55 @@ fn adding_keeps_a_file_whose_name_differs_from_its_playlist() {
     file.add(paths(&["B/Y/1.flac"]), &mut library).unwrap();
     assert_eq!(files_in(&library), ["by hand.m3u"]);
     assert_eq!(read(&file, &mut library).2, ["A/X/1.flac", "B/Y/1.flac"]);
+}
+
+fn entry(index: usize, path: &str) -> EntryRef {
+    EntryRef { index, path: path.into() }
+}
+
+#[test]
+fn list_entries_take_the_place_of_others_keeping_missing_ones() {
+    let (_fixture, mut library) = library();
+    let entries = paths(&["A/X/1.flac", "Z/missing.flac", "A/X/2.flac", "B/Y/1.flac"]);
+    let list = Playlist::<List>::new(name("List"), entries).write(&mut library).unwrap();
+
+    list.move_entry(&entry(3, "B/Y/1.flac"), &entry(0, "A/X/1.flac"), &mut library).unwrap();
+    assert_eq!(read(&list, &mut library).2, ["B/Y/1.flac", "A/X/1.flac", "Z/missing.flac", "A/X/2.flac"]);
+    list.move_entry(&entry(0, "B/Y/1.flac"), &entry(3, "A/X/2.flac"), &mut library).unwrap();
+    assert_eq!(read(&list, &mut library).2, ["A/X/1.flac", "Z/missing.flac", "A/X/2.flac", "B/Y/1.flac"]);
+}
+
+#[test]
+fn stale_entries_and_reordering_sets_are_refused() {
+    let (_fixture, mut library) = library();
+    let entries = paths(&["A/X/1.flac", "A/X/2.flac"]);
+    let list = Playlist::<List>::new(name("List"), entries.clone()).write(&mut library).unwrap();
+    let set = Playlist::<Set>::new(name("Set"), entries).write(&mut library).unwrap();
+
+    let moved = list.move_entry(&entry(0, "A/X/2.flac"), &entry(1, "A/X/2.flac"), &mut library);
+    assert!(matches!(moved, Err(PlaylistError::Changed)));
+    let removed = list.remove(&Removal::Entry(entry(5, "A/X/1.flac")), &mut library);
+    assert!(matches!(removed, Err(PlaylistError::Changed)));
+    let moved = set.move_entry(&entry(0, "A/X/1.flac"), &entry(1, "A/X/2.flac"), &mut library);
+    assert!(matches!(moved, Err(PlaylistError::Unordered)));
+    assert_eq!(read(&list, &mut library).2, ["A/X/1.flac", "A/X/2.flac"]);
+}
+
+#[test]
+fn entries_are_removed_alone_or_by_album_artist_or_missing() {
+    let (_fixture, mut library) = library();
+    let entries = paths(&["B/Y/1.flac", "Z/missing.flac", "A/X/1.flac", "B/Y/1.flac", "A/X/2.flac"]);
+    let list = Playlist::<List>::new(name("List"), entries).write(&mut library).unwrap();
+
+    // Only that one of the repeats.
+    assert_eq!(list.remove(&Removal::Entry(entry(3, "B/Y/1.flac")), &mut library).unwrap(), 1);
+    assert_eq!(read(&list, &mut library).2, ["B/Y/1.flac", "Z/missing.flac", "A/X/1.flac", "A/X/2.flac"]);
+    assert_eq!(list.remove(&Removal::Album("A/X".into()), &mut library).unwrap(), 2);
+    assert_eq!(read(&list, &mut library).2, ["B/Y/1.flac", "Z/missing.flac"]);
+    assert_eq!(list.remove(&Removal::Missing, &mut library).unwrap(), 1);
+    assert_eq!(read(&list, &mut library).2, ["B/Y/1.flac"]);
+    assert_eq!(list.remove(&Removal::Artist("B".into()), &mut library).unwrap(), 1);
+    assert_eq!(read(&list, &mut library).2, Vec::<String>::new());
 }
 
 #[test]

@@ -4,12 +4,12 @@
 #[cfg(test)]
 mod tests;
 
-use std::{collections::HashSet, fmt::Debug, fs, io, marker::PhantomData, mem, path::{Path, PathBuf}};
+use std::{collections::{HashMap, HashSet}, fmt::Debug, fs, io, marker::PhantomData, mem, path::{Path, PathBuf}, sync::Arc};
 
 use derive_more::{Display, Error};
 use diesel::QueryResult;
 
-use crate::{library::{Database, Library, M3u}, model::{ArcStr, TrackPath}, queue::{PlayReader, Resolved, Warning}, storage::Error};
+use crate::{library::{Database, Library, M3u}, model::{AlbumDir, ArcStr, ArtistDir, Track, TrackPath}, queue::{Play, PlayReader, Resolved, Warning}, storage::Error};
 
 /// Whether a playlist is a List or a Set, when that is only known once its file is read.
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
@@ -122,6 +122,11 @@ pub enum PlaylistError {
     },
     #[display("{} can't be used, because only JPEG, PNG, WebP and SVG images can", _0.display())]
     UnsupportedImage(#[error(not(source))] PathBuf),
+    /// An entry isn't where it was when it was shown, because the file changed since.
+    #[display("the playlist changed since it was shown, so it was left as it is")]
+    Changed,
+    #[display("a Set is always in library order, so it can't be reordered")]
+    Unordered,
     #[display("{_0}")]
     Storage(Error),
 }
@@ -314,20 +319,77 @@ impl PlaylistFile {
         }
     }
 
-    /// Adds tracks to the end of a List, or merges them into a Set. The file is rewritten.
-    pub fn add(&self, tracks: Vec<TrackPath>, library: &mut Library) -> Result<Added, Error> {
+    /// Reads the playlist, changes its entries with `edit`, then arranges them and writes them back
+    /// to this file, which may not be the one named after the playlist. Returns the playlist's
+    /// name, what `edit` returned, and how many entries it has once arranged.
+    fn edit<T>(
+        &self,
+        library: &mut Library,
+        edit: impl FnOnce(PlaylistKind, &mut Vec<TrackPath>, &mut Database) -> Result<T, PlaylistError>,
+    ) -> Result<(PlaylistName, T, usize), PlaylistError> {
         let (playlist, _) = self.read(library)?;
-        let (name, count) = match playlist {
-            AnyPlaylist::List(mut list) => {
-                let count = list.add_and_write(tracks, self, library)?;
-                (list.name, count)
-            },
-            AnyPlaylist::Set(mut set) => {
-                let count = set.add_and_write(tracks, self, library)?;
-                (set.name, count)
-            },
-        };
-        Ok(Added { name, count })
+        match playlist {
+            AnyPlaylist::List(list) => list.edit_and_write(self, library, |entries, library| {
+                edit(PlaylistKind::List, entries, library)
+            }),
+            AnyPlaylist::Set(set) => set.edit_and_write(self, library, |entries, library| {
+                edit(PlaylistKind::Set, entries, library)
+            }),
+        }
+    }
+
+    /// Adds tracks to the end of a List, or merges them into a Set. The file is rewritten.
+    pub fn add(&self, tracks: Vec<TrackPath>, library: &mut Library) -> Result<Added, PlaylistError> {
+        let (name, before, after) = self.edit(library, |_, entries, _| {
+            let before = entries.len();
+            entries.extend(tracks);
+            Ok(before)
+        })?;
+        Ok(Added { name, count: after - before })
+    }
+
+    /// Moves a List's entry to take the place of another, which moves one place towards where it
+    /// was. A Set can't be reordered.
+    pub fn move_entry(
+        &self,
+        from: &EntryRef,
+        to: &EntryRef,
+        library: &mut Library,
+    ) -> Result<(), PlaylistError> {
+        self.edit(library, |kind, entries, _| {
+            if kind == PlaylistKind::Set {
+                return Err(PlaylistError::Unordered);
+            }
+            from.check(entries)?;
+            to.check(entries)?;
+            let entry = entries.remove(from.index);
+            entries.insert(to.index, entry);
+            Ok(())
+        })?;
+        Ok(())
+    }
+
+    /// Removes entries, returning how many there were. Other entries, including missing ones,
+    /// keep their order.
+    pub fn remove(&self, removal: &Removal, library: &mut Library) -> Result<usize, PlaylistError> {
+        let (_, removed, _) = self.edit(library, |_, entries, library| {
+            let before = entries.len();
+            match removal {
+                Removal::Entry(entry) => {
+                    entry.check(entries)?;
+                    entries.remove(entry.index);
+                },
+                Removal::Album(dir) => retain_by_track(entries, library, |track| {
+                    track.is_none_or(|track| track.album_dir() != dir)
+                })?,
+                Removal::Artist(dir) => retain_by_track(entries, library, |track| {
+                    track.is_none_or(|track| track.artist_dir() != dir)
+                })?,
+                Removal::Missing => retain_by_track(entries, library, |track| track.is_some())?,
+            }
+            Ok(before - entries.len())
+        })?;
+        Ok(removed)
     }
 
     /// Removes the playlist's file and image, permanently.
@@ -378,6 +440,50 @@ impl PlaylistFile {
     }
 }
 
+/// Keeps the entries whose tracks `keep` accepts. It is given `None` for those that aren't in the
+/// library.
+fn retain_by_track(
+    entries: &mut Vec<TrackPath>,
+    library: &mut Database,
+    keep: impl Fn(Option<&Track>) -> bool,
+) -> QueryResult<()> {
+    let tracks = library.tracks_at(entries)?;
+    let by_path: HashMap<&TrackPath, &Track> =
+        tracks.iter().map(|track| (track.path(), track)).collect();
+    entries.retain(|entry| keep(by_path.get(entry).copied()));
+    Ok(())
+}
+
+/// An entry of a playlist, by its position and path, as it was shown. The path is checked before
+/// it is changed, in case the file changed since.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntryRef {
+    pub index: usize,
+    pub path: TrackPath,
+}
+
+impl EntryRef {
+    fn check(&self, entries: &[TrackPath]) -> Result<(), PlaylistError> {
+        match entries.get(self.index) {
+            Some(path) if *path == self.path => Ok(()),
+            _ => Err(PlaylistError::Changed),
+        }
+    }
+}
+
+/// Which entries to remove from a playlist.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Removal {
+    /// That entry alone, even if the track is repeated.
+    Entry(EntryRef),
+    /// Every track of an album.
+    Album(AlbumDir),
+    /// Every track whose album artist this is.
+    Artist(ArtistDir),
+    /// Every entry that isn't a track in the library.
+    Missing,
+}
+
 /// A file's extension, or nothing if it doesn't have one that is UTF-8.
 fn extension(path: &Path) -> &str {
     path.extension().and_then(|extension| extension.to_str()).unwrap_or_default()
@@ -420,15 +526,20 @@ impl<K: Kind> Playlist<K> {
 
     /// Reads the tracks of the entries, leaving out those that aren't in the library.
     pub fn resolve(&self, library: &mut Database) -> QueryResult<Resolved> {
-        let mut reader = PlayReader::new(library);
         let mut resolved = Resolved::default();
-        for path in &self.entries {
-            match reader.find(path)? {
+        for (path, track) in self.entries.iter().zip(self.entry_tracks(library)?) {
+            match track {
                 Some(track) => resolved.tracks.push(track),
                 None => resolved.warnings.push(Warning::Missing(path.clone())),
             }
         }
         Ok(resolved)
+    }
+
+    /// The track of each entry, in order, or `None` for those that aren't in the library.
+    pub fn entry_tracks(&self, library: &mut Database) -> QueryResult<Vec<Option<Arc<Play>>>> {
+        let mut reader = PlayReader::new(library);
+        self.entries.iter().map(|path| reader.find(path)).collect()
     }
 
     /// Arranges the entries, then writes them to the file named after the playlist, replacing any
@@ -439,18 +550,18 @@ impl<K: Kind> Playlist<K> {
         Ok(file)
     }
 
-    /// Adds tracks to the end of a List, or merges them into a Set, then writes it back to `file`,
-    /// which it was read from. Returns how many entries it gained.
-    fn add_and_write(
-        &mut self,
-        tracks: Vec<TrackPath>,
+    /// Changes the entries with `edit`, then writes them back to `file`, which they were read from.
+    /// Returns the name, what `edit` returned, and how many entries there are once arranged.
+    fn edit_and_write<T>(
+        mut self,
         file: &PlaylistFile,
         library: &mut Library,
-    ) -> Result<usize, Error> {
-        let before = self.entries.len();
-        self.entries.extend(tracks);
+        edit: impl FnOnce(&mut Vec<TrackPath>, &mut Database) -> Result<T, PlaylistError>,
+    ) -> Result<(PlaylistName, T, usize), PlaylistError> {
+        let value = edit(&mut self.entries, library)?;
         self.write_to(file, library)?;
-        Ok(self.entries.len() - before)
+        let count = self.entries.len();
+        Ok((self.name, value, count))
     }
 
     /// Arranges the entries, then writes them to `file`. That is usually the file named after the
@@ -511,6 +622,20 @@ impl AnyPlaylist {
         match self {
             AnyPlaylist::List(playlist) => playlist.resolve(library),
             AnyPlaylist::Set(playlist) => playlist.resolve(library),
+        }
+    }
+
+    pub fn entries(&self) -> &[TrackPath] {
+        match self {
+            AnyPlaylist::List(playlist) => playlist.entries(),
+            AnyPlaylist::Set(playlist) => playlist.entries(),
+        }
+    }
+
+    pub fn entry_tracks(&self, library: &mut Database) -> QueryResult<Vec<Option<Arc<Play>>>> {
+        match self {
+            AnyPlaylist::List(playlist) => playlist.entry_tracks(library),
+            AnyPlaylist::Set(playlist) => playlist.entry_tracks(library),
         }
     }
 }
