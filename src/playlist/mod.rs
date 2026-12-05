@@ -1,6 +1,8 @@
 //! Lists and Sets, kept together as `.m3u` files in the library's data directory. A Set's file says
 //! that it is one, with `#PLAYLISTTYPE:Set`. Any other file is a List.
 
+mod image;
+
 #[cfg(test)]
 mod tests;
 
@@ -9,7 +11,9 @@ use std::{collections::{HashMap, HashSet}, fmt::Debug, fs, io, marker::PhantomDa
 use derive_more::{Display, Error};
 use diesel::QueryResult;
 
-use crate::{library::{Database, Library, M3u}, model::{AlbumDir, ArcStr, ArtistDir, Track, TrackPath}, queue::{Play, PlayReader, Resolved, Warning}, storage::Error};
+use crate::{library::{Database, Library, M3u}, model::{AlbumDir, ArcStr, ArtistDir, Track, TrackPath}, query::QueryFile, queue::{Play, PlayReader, Resolved, Warning}, storage::Error};
+
+pub(crate) use image::ImageBeside;
 
 /// Whether a playlist is a List or a Set, when that is only known once its file is read.
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
@@ -105,20 +109,20 @@ pub struct PlaylistName(ArcStr);
 
 #[derive(Debug, Display, Error, Clone, Copy, PartialEq, Eq)]
 pub enum NameError {
-    #[display("a playlist's name can't be empty")]
+    #[display("a name can't be empty")]
     Empty,
-    #[display("a playlist's name can't contain line breaks or other control characters")]
+    #[display("a name can't contain line breaks or other control characters")]
     Control,
 }
 
 /// Why a playlist couldn't be created or changed.
 #[derive(Debug, Display, Error)]
 pub enum PlaylistError {
-    /// Another playlist's file name matches, ignoring case.
-    #[display("that name is taken by the playlist {existing}")]
+    /// Another playlist's or query's file name matches, ignoring case.
+    #[display("that name is taken by {existing}")]
     Taken {
         #[error(not(source))]
-        existing: PlaylistName,
+        existing: ArcStr,
     },
     #[display("{} can't be used, because only JPEG, PNG, WebP and SVG images can", _0.display())]
     UnsupportedImage(#[error(not(source))] PathBuf),
@@ -286,16 +290,24 @@ impl PlaylistFile {
         Ok(files)
     }
 
-    /// Refuses this file name if another playlist's matches it ignoring case, other than `except`,
-    /// which is being renamed.
+    /// Refuses this file name if another playlist's or a query's matches it ignoring case, other
+    /// than `except`, which is being renamed.
     fn check_free(&self, data_dir: &Path, except: Option<&Self>) -> Result<(), PlaylistError> {
-        let lower = self.0.to_lowercase();
-        let taken = Self::files(data_dir)?.into_iter()
-            .find(|file| Some(file) != except && file.0.to_lowercase() == lower);
-        match taken {
-            Some(file) => Err(PlaylistError::Taken { existing: file.list(data_dir).name }),
+        if let Some(existing) = Self::matching(data_dir, &self.0, except)? {
+            return Err(PlaylistError::Taken { existing });
+        }
+        match QueryFile::matching(data_dir, &self.0, None)? {
+            Some(existing) => Err(PlaylistError::Taken { existing }),
             None => Ok(()),
         }
+    }
+
+    /// The name of the playlist, other than `except`, whose file name matches `stem` ignoring case.
+    pub(crate) fn matching(data_dir: &Path, stem: &str, except: Option<&Self>) -> io::Result<Option<ArcStr>> {
+        let lower = stem.to_lowercase();
+        let taken = Self::files(data_dir)?.into_iter()
+            .find(|file| Some(file) != except && file.0.to_lowercase() == lower);
+        Ok(taken.map(|file| file.list(data_dir).name.0))
     }
 
     /// Gives the playlist a new name, which also names its file and image. The file is rewritten.
@@ -308,9 +320,7 @@ impl PlaylistFile {
         // Moved first, so that a change of case alone works on any file system.
         if renamed != *self {
             let data_dir = library.data_dir();
-            if let Some(image) = self.image(data_dir) {
-                fs::rename(&image, renamed.image_path(data_dir, extension(&image)))?;
-            }
+            self.image_beside(data_dir).rename(renamed.as_str())?;
             fs::rename(self.path(data_dir), renamed.path(data_dir))?;
         }
         match playlist {
@@ -416,49 +426,26 @@ impl PlaylistFile {
 
     /// Removes the playlist's file and image, permanently.
     pub fn delete(&self, data_dir: &Path) -> io::Result<()> {
-        if let Some(image) = self.image(data_dir) {
-            fs::remove_file(image)?;
-        }
+        self.image_beside(data_dir).remove()?;
         fs::remove_file(self.path(data_dir))
     }
 
-    /// The extensions of images that a playlist can have, as they are named once copied.
-    const IMAGE_EXTENSIONS: [&str; 4] = ["jpg", "png", "webp", "svg"];
+    fn image_beside(&self, data_dir: &Path) -> ImageBeside<'_> {
+        ImageBeside::new(Self::dir(data_dir), self.as_str())
+    }
 
     /// The playlist's image, if it has one.
     pub fn image(&self, data_dir: &Path) -> Option<PathBuf> {
-        Self::IMAGE_EXTENSIONS.into_iter()
-            .map(|extension| self.image_path(data_dir, extension))
-            .find(|path| path.is_file())
-    }
-
-    fn image_path(&self, data_dir: &Path, extension: &str) -> PathBuf {
-        Self::dir(data_dir).join(format!("{self}.{extension}"))
+        self.image_beside(data_dir).find()
     }
 
     /// Copies an image next to the playlist's file, replacing any that it had.
     pub fn set_image(&self, data_dir: &Path, source: &Path) -> Result<PathBuf, PlaylistError> {
-        let extension = match extension(source).to_ascii_lowercase().as_str() {
-            "jpg" | "jpeg" => "jpg",
-            "png" => "png",
-            "webp" => "webp",
-            "svg" => "svg",
-            _ => return Err(PlaylistError::UnsupportedImage(source.to_path_buf())),
-        };
-        let path = self.image_path(data_dir, extension);
-        // Copied beside it first, so that a failed copy leaves the old image.
-        let temporary = Self::dir(data_dir).join(format!(".{self}.{extension}.new"));
-        fs::copy(source, &temporary)?;
-        self.remove_image(data_dir)?;
-        fs::rename(&temporary, &path)?;
-        Ok(path)
+        self.image_beside(data_dir).set(source)
     }
 
     pub fn remove_image(&self, data_dir: &Path) -> io::Result<()> {
-        match self.image(data_dir) {
-            Some(image) => fs::remove_file(image),
-            None => Ok(()),
-        }
+        self.image_beside(data_dir).remove()
     }
 }
 
@@ -507,10 +494,6 @@ pub enum Removal {
 }
 
 /// A file's extension, or nothing if it doesn't have one that is UTF-8.
-fn extension(path: &Path) -> &str {
-    path.extension().and_then(|extension| extension.to_str()).unwrap_or_default()
-}
-
 /// The contents of a List or Set. Entries that aren't in the library are kept, so that they aren't
 /// lost when the playlist is written.
 #[derive(Debug, Clone, PartialEq, Eq)]

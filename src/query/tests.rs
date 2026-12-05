@@ -5,6 +5,7 @@ use crate::{
     fixture::Fixture,
     history::History,
     library::Library,
+    playlist::{List, Playlist, PlaylistError, PlaylistKind, PlaylistName},
     queue::{Enqueue, Entry, Warning},
     storage::Error,
 };
@@ -144,6 +145,68 @@ fn every_query_is_listed_by_name() {
     }
     let names: Vec<String> = QueryFile::all(library.data_dir()).unwrap().iter().map(ToString::to_string).collect();
     assert_eq!(names, ["A", "b", "C"]);
+}
+
+fn name(name: &str) -> PlaylistName {
+    PlaylistName::new(name).unwrap()
+}
+
+fn files_in(library: &Library) -> Vec<String> {
+    let mut files: Vec<String> = fs::read_dir(QueryFile::dir(library.data_dir())).unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    files.sort();
+    files
+}
+
+fn is_taken(result: Result<QueryFile, PlaylistError>, by: &str) -> bool {
+    matches!(result, Err(PlaylistError::Taken { existing }) if existing.as_str() == by)
+}
+
+#[test]
+fn new_queries_list_every_track_in_library_order() {
+    let (_fixture, mut library) = library();
+    let file = QueryFile::create(&name("Every: track"), library.data_dir()).unwrap();
+    assert_eq!(file.as_str(), "Every_ track");
+    let every: Vec<String> = library.all_tracks().unwrap().iter().map(|track| track.path().to_string()).collect();
+    let every: Vec<&str> = every.iter().map(String::as_str).collect();
+    assert_eq!(file.run(&mut library).unwrap(), tracks(&every));
+}
+
+#[test]
+fn names_are_shared_with_playlists_ignoring_case() {
+    let (_fixture, mut library) = library();
+    Playlist::<List>::new(name("Mix"), Vec::new()).write(&mut library).unwrap();
+    assert!(is_taken(QueryFile::create(&name("MIX"), library.data_dir()), "Mix"));
+    QueryFile::create(&name("Recent"), library.data_dir()).unwrap();
+    assert!(is_taken(QueryFile::create(&name("recent"), library.data_dir()), "Recent"));
+    let playlist = PlaylistKind::Set.create(name("RECENT"), &mut library);
+    assert!(matches!(playlist, Err(PlaylistError::Taken { existing }) if existing.as_str() == "Recent"));
+}
+
+#[test]
+fn renaming_moves_the_file_and_image_and_deleting_removes_them() {
+    let (fixture, library) = library();
+    let data_dir = library.data_dir();
+    let file = QueryFile::create(&name("Old"), data_dir).unwrap();
+    let source = fixture.data.path().join("picked.PNG");
+    fs::write(&source, "image").unwrap();
+    file.set_image(data_dir, &source).unwrap();
+    QueryFile::create(&name("Other"), data_dir).unwrap();
+
+    assert!(is_taken(file.rename(&name("other"), data_dir), "Other"));
+    let renamed = file.rename(&name("New"), data_dir).unwrap();
+    assert_eq!(files_in(&library), ["New.png", "New.sql", "Other.sql"]);
+    assert_eq!(fs::read_to_string(renamed.path(data_dir)).unwrap(), QueryFile::EXAMPLE);
+    // A change of case alone.
+    let renamed = renamed.rename(&name("NEW"), data_dir).unwrap();
+    assert_eq!(files_in(&library), ["NEW.png", "NEW.sql", "Other.sql"]);
+
+    renamed.remove_image(data_dir).unwrap();
+    assert_eq!(renamed.image(data_dir), None);
+    renamed.set_image(data_dir, &source).unwrap();
+    renamed.delete(data_dir).unwrap();
+    assert_eq!(files_in(&library), ["Other.sql"]);
 }
 
 #[test]

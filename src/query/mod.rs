@@ -5,7 +5,7 @@ mod connection;
 #[cfg(test)]
 mod tests;
 
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{fs, io::{self, Write}, path::{Path, PathBuf}};
 
 use derive_more::{Display, Error};
 use diesel::OptionalExtension;
@@ -13,6 +13,7 @@ use diesel::OptionalExtension;
 use crate::{
     library::Library,
     model::{AlbumDir, ArcStr, ArtistDir, TrackPath},
+    playlist::{ImageBeside, PlaylistError, PlaylistFile, PlaylistName},
     queue::{Enqueue, PlayReader, Resolved, Warning},
     storage,
 };
@@ -29,6 +30,25 @@ impl QueryFile {
 
     /// The directory of every query's file, within the library's data directory.
     const DIR: &str = "queries";
+
+    /// What a new query starts with: every track, in library order.
+    const EXAMPLE: &str = "\
+-- Every track, in library order. Rows are tracks, albums or artists, by whichever of track_path,
+-- album_dir and artist_dir the query has first.
+SELECT track.track_path
+FROM track
+JOIN album ON album.album_dir = track.album_dir
+JOIN artist ON artist.artist_dir = album.artist_dir
+ORDER BY
+    artist.sort_name, artist.artist_dir,
+    coalesce(album.original_date, album.date), album.title, album.album_dir,
+    track.disc_number, track.track_number, track.track_path
+";
+
+    /// The file named after a query, which is also its name.
+    pub fn for_name(name: &PlaylistName) -> Self {
+        QueryFile(name.as_str().replace(Self::REPLACED, "_").into())
+    }
 
     /// A file name that was saved, such as in the queue. Returns `None` if no query could have it.
     pub fn from_stem(stem: &str) -> Option<Self> {
@@ -72,6 +92,77 @@ impl QueryFile {
     /// The query's SQL, as it is saved.
     pub fn read(&self, data_dir: &Path) -> io::Result<String> {
         fs::read_to_string(self.path(data_dir))
+    }
+
+    /// The query, other than `except`, whose file name matches `stem` ignoring case.
+    pub(crate) fn matching(data_dir: &Path, stem: &str, except: Option<&Self>) -> io::Result<Option<ArcStr>> {
+        let lower = stem.to_lowercase();
+        let taken = Self::all(data_dir)?.into_iter()
+            .find(|file| Some(file) != except && file.0.to_lowercase() == lower);
+        Ok(taken.map(|file| file.0))
+    }
+
+    /// Refuses this file name if another query's or a playlist's matches it ignoring case, other
+    /// than `except`, which is being renamed.
+    fn check_free(&self, data_dir: &Path, except: Option<&Self>) -> Result<(), PlaylistError> {
+        let taken = match Self::matching(data_dir, &self.0, except)? {
+            Some(existing) => Some(existing),
+            None => PlaylistFile::matching(data_dir, &self.0, None)?,
+        };
+        match taken {
+            Some(existing) => Err(PlaylistError::Taken { existing }),
+            None => Ok(()),
+        }
+    }
+
+    /// Creates a query that lists every track, as an example, unless its name is taken.
+    pub fn create(name: &PlaylistName, data_dir: &Path) -> Result<Self, PlaylistError> {
+        let file = Self::for_name(name);
+        file.check_free(data_dir, None)?;
+        fs::create_dir_all(Self::dir(data_dir))?;
+        // Never replaces a file, even one that appeared since it was checked.
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(file.path(data_dir))?
+            .write_all(Self::EXAMPLE.as_bytes())?;
+        Ok(file)
+    }
+
+    /// Gives the query a new name, which also names its file and image.
+    pub fn rename(&self, name: &PlaylistName, data_dir: &Path) -> Result<Self, PlaylistError> {
+        let renamed = Self::for_name(name);
+        renamed.check_free(data_dir, Some(self))?;
+        // A change of case alone works, as the file is moved directly.
+        if renamed != *self {
+            self.image_beside(data_dir).rename(renamed.as_str())?;
+            fs::rename(self.path(data_dir), renamed.path(data_dir))?;
+        }
+        Ok(renamed)
+    }
+
+    /// Removes the query's file and image, permanently.
+    pub fn delete(&self, data_dir: &Path) -> io::Result<()> {
+        self.image_beside(data_dir).remove()?;
+        fs::remove_file(self.path(data_dir))
+    }
+
+    fn image_beside(&self, data_dir: &Path) -> ImageBeside<'_> {
+        ImageBeside::new(Self::dir(data_dir), self.as_str())
+    }
+
+    /// The query's image, if it has one.
+    pub fn image(&self, data_dir: &Path) -> Option<PathBuf> {
+        self.image_beside(data_dir).find()
+    }
+
+    /// Copies an image next to the query's file, replacing any that it had.
+    pub fn set_image(&self, data_dir: &Path, source: &Path) -> Result<PathBuf, PlaylistError> {
+        self.image_beside(data_dir).set(source)
+    }
+
+    pub fn remove_image(&self, data_dir: &Path) -> io::Result<()> {
+        self.image_beside(data_dir).remove()
     }
 
     /// Reads and runs the query.
