@@ -48,7 +48,7 @@ impl Enqueuer {
     pub(super) fn add_title(self) -> String {
         match self.sidebar_playlist.opened() {
             Some(opened) => format!("Add to \"{}\"", opened.name),
-            None => "Add to the queue".to_owned(),
+            None => "Add to Queue".to_owned(),
         }
     }
 

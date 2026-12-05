@@ -289,7 +289,7 @@ fn QueryEditor(file: QueryFile, saved: String, onreload: EventHandler) -> Elemen
                             });
                         }
                     },
-                    "Open in editor"
+                    "Open in Editor"
                 }
             }
         }

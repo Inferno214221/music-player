@@ -663,7 +663,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                                             let file = file.clone();
                                             move |_| sidebar_playlist.open(file.clone())
                                         },
-                                        "Edit in sidebar"
+                                        "Edit in Sidebar"
                                     }
                                     button {
                                         class: "action",

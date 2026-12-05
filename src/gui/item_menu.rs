@@ -243,7 +243,7 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                             onclose.call(());
                         }
                     },
-                    "Add to playlist…"
+                    "Add to Playlist…"
                 }
                 if let Some(remove) = remove {
                     button {
@@ -260,8 +260,8 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                             }
                         },
                         match remove {
-                            Remove::FromQueue(_) => "Remove from queue",
-                            Remove::FromPlaylist(..) => "Remove from playlist",
+                            Remove::FromQueue(_) => "Remove from Queue",
+                            Remove::FromPlaylist(..) => "Remove from Playlist",
                         }
                     }
                 }
@@ -271,7 +271,7 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                             sidebar_playlist.open(file.clone());
                             onclose.call(());
                         },
-                        "Edit in sidebar"
+                        "Edit in Sidebar"
                     }
                 }
                 if let Some(saved) = saved {
@@ -335,8 +335,8 @@ fn AddPopup(target: Target, onclose: EventHandler) -> Element {
         let add = add.clone();
         return rsx! {
             NamePopup {
-                title: "New playlist".to_owned(),
-                confirm: "Create and add",
+                title: "New Playlist".to_owned(),
+                confirm: "Create",
                 initial: String::new(),
                 kinds: &NewKind::PLAYLISTS,
                 error,
@@ -352,7 +352,7 @@ fn AddPopup(target: Target, onclose: EventHandler) -> Element {
     }
 
     rsx! {
-        Popup { title: "Add to playlist", oncancel: onclose,
+        Popup { title: "Add to Playlist", oncancel: onclose,
             div { class: "popup-list",
                 {loaded(&playlists.read(), |playlists: &Vec<(Option<Image>, Listed)>| rsx! {
                     for (image, Listed { file, name, kind }) in playlists {
@@ -372,7 +372,7 @@ fn AddPopup(target: Target, onclose: EventHandler) -> Element {
             }
             PopupError { error: error() }
             div { class: "popup-buttons",
-                button { class: "action", onclick: move |_| creating.set(true), "New playlist…" }
+                button { class: "action", onclick: move |_| creating.set(true), "New Playlist…" }
                 button { class: "action", onclick: move |_| onclose.call(()), "Cancel" }
             }
         }
