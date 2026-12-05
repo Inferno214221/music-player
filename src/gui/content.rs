@@ -58,10 +58,7 @@ pub(super) fn Content() -> Element {
                 View::Tab(Tab::Playlists) => rsx! { PlaylistGrid {} },
                 View::Tab(Tab::History) => rsx! { HistoryTab {} },
                 View::Artist(dir) => rsx! { ArtistPage { key: "{dir}", dir } },
-                View::Album(dir) => rsx! { AlbumPage { key: "{dir}", dir, tracklist: None } },
-                View::Tracklist(dir, tracklist) => rsx! {
-                    AlbumPage { key: "{tracklist}", dir, tracklist: Some(tracklist) }
-                },
+                View::Album(dir) => rsx! { AlbumPage { key: "{dir}", dir } },
                 View::Playlist(file) => rsx! {
                     PlaylistPage { key: "{file}", file }
                 },

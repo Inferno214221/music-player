@@ -647,7 +647,7 @@ input[type="range"] {
 }
 
 .album-header,
-.alternates,
+.tracklist-tabs,
 .tracks {
     position: relative;
 }
@@ -688,11 +688,6 @@ input[type="range"] {
 }
 
 
-.tracklist-name {
-    font-size: 1.2em;
-    color: var(--inf-white3);
-}
-
 .link {
     padding: 0;
     font-size: 1.1em;
@@ -703,18 +698,19 @@ input[type="range"] {
     text-decoration: underline;
 }
 
-.alternates {
+/* An album's tracklists, below its details, with the default first. */
+.tracklist-tabs {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    padding: 0 30px 16px;
+    gap: 4px;
+    margin: 0 30px 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #000;
 }
 
-.chip {
-    padding: 4px 12px;
-    border: 1px solid #000;
-    border-radius: 14px;
+/* Darker than the page, which is the colour of the top tabs' open one. */
+.tracklist-tabs .tab.open {
+    background-color: var(--inf-grey1);
 }
 
 .tracks {

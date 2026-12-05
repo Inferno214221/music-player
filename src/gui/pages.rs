@@ -125,16 +125,19 @@ struct AlbumDetails {
     alternates: Vec<Tracklist>,
 }
 
-/// An album with the tracks of its default tracklist, or of an alternate one if given. Without a
-/// default, every track is shown.
+/// An album with the tracks of its default tracklist, or of the alternate one whose tab is
+/// selected. Without a default, every track is shown. Changing tab isn't added to the navigation
+/// history, and the page always opens on the default.
 #[component]
-pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Element {
+pub(super) fn AlbumPage(dir: AlbumDir) -> Element {
     let navigator = use_context::<Navigator>();
     let item_menu = use_context::<ItemMenu>();
+    // The selected alternate tracklist, or `None` for the default.
+    let mut selected = use_signal(|| None::<TracklistPath>);
     let details = use_query({
-        let (dir, tracklist) = (dir.clone(), tracklist.clone());
+        let dir = dir.clone();
         move || {
-            let (dir, tracklist) = (dir.clone(), tracklist.clone());
+            let (dir, tracklist) = (dir.clone(), selected());
             move |library: &mut Library| -> QueryResult<_> {
                 let album = library.album(&dir)?;
                 let artist = library.artist(album.artist_dir())?;
@@ -150,20 +153,18 @@ pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Elem
             }
         }
     });
-    let item = match &tracklist {
-        Some(tracklist) => Enqueue::Tracklist(tracklist.clone()),
+    let item = match selected() {
+        Some(tracklist) => Enqueue::Tracklist(tracklist),
         None => Enqueue::Album(dir.clone()),
     };
 
     rsx! {
         div { class: "page",
             {loaded(&details.read(), |AlbumDetails { album, artist, tracks, alternates }| {
-                let open = tracklist.as_ref()
-                    .and_then(|path| alternates.iter().find(|tracklist| tracklist.path() == path));
                 let artist_view = View::Artist(artist.dir().clone());
                 rsx! {
-                    // Its background, cover, title and buttons open the album's or tracklist's
-                    // menu. Tracks and other tracklists open their own.
+                    // Its background, cover, title and buttons open the menu of the album, or of
+                    // the selected tracklist. Tracks and tabs open their own.
                     div {
                         class: "album-page",
                         oncontextmenu: item_menu.opener(item.clone()),
@@ -176,9 +177,6 @@ pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Elem
                             }
                             div { class: "album-info",
                                 h1 { "{album.title()}" }
-                                if let Some(open) = open {
-                                    div { class: "tracklist-name", "{open.name()}" }
-                                }
                                 button {
                                     class: "link",
                                     onclick: move |_| navigator.open(artist_view.clone()),
@@ -196,16 +194,21 @@ pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Elem
                                 EnqueueButtons { item: item.clone() }
                             }
                         }
-                        if tracklist.is_none() && !alternates.is_empty() {
-                            div { class: "alternates",
-                                span { class: "detail", "Other tracklists:" }
+                        if !alternates.is_empty() {
+                            nav { class: "tracklist-tabs",
+                                button {
+                                    class: if selected.read().is_none() { "tab open" } else { "tab" },
+                                    onclick: move |_| selected.set(None),
+                                    oncontextmenu: item_menu.opener(Enqueue::Album(dir.clone())),
+                                    "Default"
+                                }
                                 for alternate in alternates {
                                     button {
                                         key: "{alternate.path()}",
-                                        class: "chip",
+                                        class: if selected.read().as_ref() == Some(alternate.path()) { "tab open" } else { "tab" },
                                         onclick: {
-                                            let view = View::Tracklist(dir.clone(), alternate.path().clone());
-                                            move |_| navigator.open(view.clone())
+                                            let path = alternate.path().clone();
+                                            move |_| selected.set(Some(path.clone()))
                                         },
                                         oncontextmenu: item_menu.opener(Enqueue::Tracklist(alternate.path().clone())),
                                         "{alternate.name()}"
