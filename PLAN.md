@@ -268,7 +268,8 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 ### Adding to playlists
 
 - Right-clicking an item or track opens a menu with Enqueue, Shuffle and "Add to playlist". Enqueue and Shuffle add it to the end of the queue, as the pages' buttons do. Shuffle isn't offered for a single track. Escape or pressing outside it closes it.
-- The menu is on tracks (on album, List and Set pages, in the History tab and in the queue), albums (in the Albums grid, on artist pages and as Set headings), artists (in the Artists grid and as Set headings), queue entries, alternate tracklists and playlists.
+- The menu is on tracks (on album, List and Set pages, in the History tab and in the queue), albums (in the Albums grid, on artist pages and as Set headings), artists (in the Artists grid and as Set headings), queue entries, alternate tracklists and playlists. An artist's or album's own page opens its menu too, from anywhere on the page that isn't another item.
+- A playlist's menu also has Delete, which asks for confirmation as the page's button does.
 - Albums and artists add the tracks that queueing them would. A queue entry adds the tracks it holds, in their order. A List has them appended, including repeats, and a Set merges them in.
 - Tracks that aren't in the library, such as a playlist's missing entries, aren't added.
 - The queue's header has a Save button, before Clear, which saves every track in the queue, including played ones, to a playlist.
