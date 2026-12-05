@@ -732,7 +732,7 @@ input[type="range"] {
     padding: 4px 12px;
 }
 
-/* A List's tracks have their artists and albums beside them, as in the History tab. */
+/* A List's tracks have their album artists and albums beside them, as in the History tab. */
 .list-track {
     grid-template-columns: 3em minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
 }

@@ -241,8 +241,9 @@ fn open_from_row(navigator: Navigator, view: View) -> impl FnMut(MouseEvent) {
     }
 }
 
-/// A List's tracks, in order, with their artists and albums in columns, as in the History tab. Each
-/// is added to the queue alone when selected.
+/// A List's tracks, in order, with their album artists and albums in columns, as in the History
+/// tab. A track's own artist follows its title if it differs from the album artist. Each is added
+/// to the queue alone when selected.
 fn list_tracks(tracks: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -> Element {
     rsx! {
         ol { class: "tracks",
@@ -256,12 +257,16 @@ fn list_tracks(tracks: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -
                             move |_| enqueuer.push(item.clone())
                         },
                         span { class: "number", "{index + 1}" }
-                        span { class: "track-title", "{track.title()}" }
-                        // The track's own artist, which opens its album artist's page.
+                        span { class: "track-title",
+                            "{track.title()}"
+                            if *track.artist_text() != *track.artist().name() {
+                                span { class: "detail", " - {track.artist_text()}" }
+                            }
+                        }
                         span {
                             class: "link detail",
                             onclick: open_from_row(navigator, View::Artist(track.artist().dir().clone())),
-                            "{track.artist_text()}"
+                            "{track.artist().name()}"
                         }
                         span {
                             class: "link detail",
