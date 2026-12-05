@@ -380,7 +380,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                             }
                             div { class: "album-info",
                                 h1 { "{name}" }
-                                div { class: "detail", {format!("{kind_label} · {}", count(tracks.len(), "track"))} }
+                                div { class: "detail", {format!("{kind_label} - {}", count(tracks.len(), "track"))} }
                             }
                             div { class: "album-actions",
                                 div { class: "play-buttons",
