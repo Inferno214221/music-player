@@ -135,6 +135,14 @@ input[type="range"] {
     gap: 4px;
 }
 
+/* A playlist's name can be long. */
+.queue-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .save,
 .clear {
     padding: 2px 8px;
