@@ -28,15 +28,18 @@ pub(super) fn BackButton() -> Element {
     }
 }
 
-/// Adds an item to the end of the queue, as it is or shuffled.
+/// Adds an item to the end of the queue, or of the playlist open in its place, as it is or
+/// shuffled.
 #[component]
 pub(super) fn EnqueueButtons(item: Enqueue) -> Element {
     let enqueuer = use_context::<Enqueuer>();
     let shuffled = item.clone().shuffled();
     rsx! {
         div { class: "play-buttons",
-            button { class: "action", onclick: move |_| enqueuer.push(item.clone()), "▶ Enqueue" }
-            button { class: "action", onclick: move |_| enqueuer.push(shuffled.clone()), "🔀 Shuffle" }
+            button { class: "action", onclick: move |_| enqueuer.push(item.clone()), "▶ {enqueuer.enqueue_label()}" }
+            if let Some(label) = enqueuer.shuffle_label() {
+                button { class: "action", onclick: move |_| enqueuer.push(shuffled.clone()), "🔀 {label}" }
+            }
         }
     }
 }
@@ -219,6 +222,7 @@ pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Elem
 fn TrackList(tracks: Vec<Track>, album_artist: ArcStr) -> Element {
     let enqueuer = use_context::<Enqueuer>();
     let item_menu = use_context::<ItemMenu>();
+    let add_title = enqueuer.add_title();
     // Disc numbers are only shown if there is more than one disc.
     let discs = tracks.iter().any(|track| track.disc_number().is_some_and(|disc| disc > 1));
 
@@ -228,7 +232,7 @@ fn TrackList(tracks: Vec<Track>, album_artist: ArcStr) -> Element {
                 li { key: "{index}",
                     button {
                         class: "track",
-                        title: "Add to the queue",
+                        title: add_title.as_str(),
                         onclick: {
                             let item = Enqueue::Track(track.path().clone());
                             move |_| enqueuer.push(item.clone())

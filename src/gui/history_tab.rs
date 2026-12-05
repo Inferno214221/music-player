@@ -59,6 +59,7 @@ pub(super) fn HistoryTab() -> Element {
     let library = use_context::<SharedLibrary>();
     let mut notices = use_context::<NoticeList>();
     let enqueuer = use_context::<Enqueuer>();
+    let add_title = enqueuer.add_title();
     let item_menu = use_context::<ItemMenu>();
     let navigator = use_context::<Navigator>();
     let Live { state, .. } = use_context();
@@ -135,7 +136,7 @@ pub(super) fn HistoryTab() -> Element {
                         div {
                             key: "{played.id.number()}",
                             class: "history-row",
-                            title: "Add to the queue",
+                            title: add_title.as_str(),
                             onclick: {
                                 let item = Enqueue::Track(played.track.path().clone());
                                 move |_| enqueuer.push(item.clone())

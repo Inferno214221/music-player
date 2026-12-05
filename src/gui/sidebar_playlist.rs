@@ -64,6 +64,11 @@ impl SidebarPlaylist {
         self.opened.read().clone()
     }
 
+    /// The open playlist's file, without following it.
+    pub(super) fn file(self) -> Option<PlaylistFile> {
+        self.opened.peek().as_ref().map(|opened| opened.file.clone())
+    }
+
     /// Opens a playlist, putting the queue aside, or else closing the playlist that was open.
     pub(super) fn open(self, file: PlaylistFile) {
         self.rebuild(file, Command::SetAside);
@@ -73,7 +78,7 @@ impl SidebarPlaylist {
     /// playing if it is still there. If it can't be read, such as once it is deleted, it is
     /// closed.
     pub(super) fn refresh(self) {
-        let Some(file) = self.opened.peek().as_ref().map(|opened| opened.file.clone()) else { return };
+        let Some(file) = self.file() else { return };
         self.rebuild(file, Command::Replace);
     }
 

@@ -768,7 +768,7 @@ fn list_tracks(tracks: &[(EntryRef, Arc<Play>)], mut rows: Rows) -> Element {
                 li { key: "{row}",
                     div {
                         class: "track list-track {rows.drop_class(row)}",
-                        title: "Add to the queue",
+                        title: rows.enqueuer.add_title(),
                         draggable: "true",
                         onclick: rows.enqueue(track),
                         oncontextmenu: rows.menu(Enqueue::Track(track.path().clone()), Removal::Entry(entry.clone())),
@@ -898,7 +898,7 @@ fn album_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
                     li { key: "{track.path()}",
                         div {
                             class: "track set-track",
-                            title: "Add to the queue",
+                            title: rows.enqueuer.add_title(),
                             onclick: rows.enqueue(track),
                             oncontextmenu: rows.menu(Enqueue::Track(track.path().clone()), Removal::Entry(entry.clone())),
                             span { class: "number", {track_number(track, discs)} }

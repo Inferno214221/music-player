@@ -1,24 +1,77 @@
 use dioxus::{core::spawn_forever, prelude::*};
 
-use super::{Remote, library::SharedLibrary, notices::NoticeList};
-use crate::{player::Command, queue::{Enqueue, Entry}};
+use super::{
+    Remote,
+    item_menu::{Target, added_text},
+    library::SharedLibrary,
+    notices::NoticeList,
+    playlists::PlaylistChanges,
+    sidebar_playlist::SidebarPlaylist,
+};
+use crate::{
+    player::Command,
+    playlist::{Added, PlaylistError, PlaylistFile, PlaylistKind},
+    queue::{Enqueue, Entry},
+};
 
-/// Adds items from the library to the queue. Cheap to copy.
+/// Adds items from the library to the queue, or to the playlist open in its place. Cheap to copy.
 #[derive(Clone, Copy)]
 pub(super) struct Enqueuer {
     library: CopyValue<SharedLibrary>,
     remote: Remote,
     notices: NoticeList,
+    sidebar_playlist: SidebarPlaylist,
+    changes: PlaylistChanges,
 }
 
 impl Enqueuer {
-    pub(super) fn new(library: SharedLibrary, remote: Remote, notices: NoticeList) -> Self {
-        Enqueuer { library: CopyValue::new(library), remote, notices }
+    pub(super) fn new(
+        library: SharedLibrary,
+        remote: Remote,
+        notices: NoticeList,
+        sidebar_playlist: SidebarPlaylist,
+        changes: PlaylistChanges,
+    ) -> Self {
+        Enqueuer { library: CopyValue::new(library), remote, notices, sidebar_playlist, changes }
     }
 
-    /// Adds an item to the end of the queue. Its tracks are read in the background, which continues
-    /// even if the page that asked is closed.
+    /// What Enqueue is called: "Add to …" while a playlist is open. The caller follows the open
+    /// playlist.
+    pub(super) fn enqueue_label(self) -> String {
+        match self.sidebar_playlist.opened() {
+            Some(opened) => format!("Add to {}", opened.name),
+            None => "Enqueue".to_owned(),
+        }
+    }
+
+    /// The title of a row that adds its item when clicked. The caller follows the open playlist.
+    pub(super) fn add_title(self) -> String {
+        match self.sidebar_playlist.opened() {
+            Some(opened) => format!("Add to {}", opened.name),
+            None => "Add to the queue".to_owned(),
+        }
+    }
+
+    /// What Shuffle is called: "Shuffle into …" while a List is open. `None` while a Set is open,
+    /// as its order is its own. The caller follows the open playlist.
+    pub(super) fn shuffle_label(self) -> Option<String> {
+        match self.sidebar_playlist.opened() {
+            Some(opened) if opened.kind == PlaylistKind::Set => None,
+            Some(opened) => Some(format!("Shuffle into {}", opened.name)),
+            None => Some("Shuffle".to_owned()),
+        }
+    }
+
+    /// Adds an item to the end of the queue, or of the open playlist. Its tracks are read in the
+    /// background, which continues even if the page that asked is closed.
     pub(super) fn push(self, item: Enqueue) {
+        match self.sidebar_playlist.file() {
+            Some(file) => self.add_to(file, item),
+            None => self.enqueue(item),
+        }
+    }
+
+    fn enqueue(self, item: Enqueue) {
         let library = self.library.read().clone();
         let Enqueuer { remote, mut notices, .. } = self;
         spawn_forever(async move {
@@ -33,6 +86,32 @@ impl Enqueuer {
                     }
                 },
                 Err(error) => notices.error(error.to_string()),
+            }
+        });
+    }
+
+    /// Adds the item's tracks to the playlist's file, which the sidebar then follows. A notice is
+    /// only shown if some weren't added.
+    fn add_to(self, file: PlaylistFile, item: Enqueue) {
+        let library = self.library.read().clone();
+        let Enqueuer { changes, mut notices, .. } = self;
+        spawn_forever(async move {
+            let added = library.query(move |library| -> Result<_, PlaylistError> {
+                let tracks = Target::Item(item).into_tracks(library)?;
+                if tracks.is_empty() {
+                    return Ok(None);
+                }
+                let given = tracks.len();
+                Ok(Some((file.add(tracks, library)?, given)))
+            }).await;
+            match added {
+                Ok(added) => {
+                    changes.changed();
+                    if !matches!(added, Some((Added { count, .. }, given)) if count == given) {
+                        notices.info(added_text(added));
+                    }
+                },
+                Err(error) => notices.error(format!("can't add to the playlist: {error}")),
             }
         });
     }

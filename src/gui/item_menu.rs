@@ -62,7 +62,7 @@ impl Target {
 
     /// The tracks to add, read from the library if they aren't held. Tracks that aren't in the
     /// library, such as a playlist's missing entries, are left out.
-    fn into_tracks(self, library: &mut Library) -> Result<Vec<TrackPath>, storage::Error> {
+    pub(super) fn into_tracks(self, library: &mut Library) -> Result<Vec<TrackPath>, storage::Error> {
         match self {
             Target::Item(item) => {
                 let tracks = item.resolve(library)?.tracks;
@@ -169,8 +169,12 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let sidebar_playlist = use_context::<SidebarPlaylist>();
     let OpenMenu { x, y, target, remove } = open;
     let enqueue = target.item().cloned();
-    // Shuffling a single track would do nothing.
-    let shuffle = enqueue.as_ref().filter(|item| !item.is_track()).map(|item| item.clone().shuffled());
+    let enqueue_label = enqueuer.enqueue_label();
+    // Shuffling a single track would do nothing, and a Set open in the sidebar has its own order.
+    let shuffle_label = enqueuer.shuffle_label();
+    let shuffle = enqueue.as_ref()
+        .filter(|item| !item.is_track() && shuffle_label.is_some())
+        .map(|item| item.clone().shuffled());
     let playlist = target.playlist();
     // Kept within the window, as far as the menu's size. Its width is fixed in the styles, and
     // its height is about 31 px for each entry, plus its padding and border.
@@ -214,7 +218,7 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                             enqueuer.push(item.clone());
                             onclose.call(());
                         },
-                        "Enqueue"
+                        {enqueue_label}
                     }
                 }
                 if let Some(item) = shuffle {
@@ -223,7 +227,7 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                             enqueuer.push(item.clone());
                             onclose.call(());
                         },
-                        "Shuffle"
+                        {shuffle_label}
                     }
                 }
                 button {
@@ -385,7 +389,7 @@ impl Destination {
 }
 
 /// Says what adding tracks did, given how many there were. `None` if there weren't any.
-fn added_text(added: Option<(Added, usize)>) -> String {
+pub(super) fn added_text(added: Option<(Added, usize)>) -> String {
     match added {
         None => "nothing was added, because there are no tracks".to_owned(),
         Some((Added { name, count: 0 }, _)) => format!("{name} already has every one of those tracks"),

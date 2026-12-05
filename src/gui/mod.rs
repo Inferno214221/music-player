@@ -173,11 +173,11 @@ fn App() -> Element {
     use_context_provider(|| Live { state, position });
     let mut notices = use_context_provider(NoticeList::default);
     let library = use_context::<SharedLibrary>();
-    use_context_provider(|| Enqueuer::new(library.clone(), remote, notices));
     use_context_provider(ItemMenu::new);
     let changes = use_context_provider(PlaylistChanges::new);
     let sidebar_playlist =
         use_context_provider(|| SidebarPlaylist::new(library.clone(), remote, notices));
+    use_context_provider(|| Enqueuer::new(library.clone(), remote, notices, sidebar_playlist, changes));
     // The playlist open in the sidebar follows changes to it, wherever they were made.
     use_effect(move || {
         changes.track();
