@@ -499,6 +499,8 @@ input[type="range"] {
     min-height: 0;
     /* Always shown, so that the page doesn't narrow when it grows long enough to scroll. */
     overflow-y: scroll;
+    /* So that backgrounds can be sized from the page's height. */
+    container-type: size;
 }
 
 .status {
@@ -606,11 +608,6 @@ input[type="range"] {
     position: relative;
 }
 
-/* So that the background can be sized from the page's height. */
-.artist-page {
-    container-type: size;
-}
-
 /* On a wide window, the background would be taller than the page, pushing the stylised name and
    the albums out of sight. The hero, whose bottom holds the name and buttons, stops short to
    leave room for a row of albums, of about 260 px, but stays tall enough for the name and
@@ -619,8 +616,10 @@ input[type="range"] {
     max-height: max(300px, calc(100cqh - 260px));
 }
 
-/* The background, and its fade, stop at the bottom of the page. Only its bottom is cut off. */
-.hero .backdrop-image {
+/* The background, and its fade, stop at the bottom of the page, so that they never make it scroll.
+   Only its bottom is cut off. */
+.hero .backdrop-image,
+.album-page .backdrop-image {
     max-height: 100cqh;
     object-fit: cover;
     object-position: top;
@@ -663,8 +662,10 @@ input[type="range"] {
     bottom: 30px;
 }
 
+/* At least as tall as the page, so that the background, which is behind it, fits within it. */
 .album-page {
     position: relative;
+    min-height: 100cqh;
 }
 
 .album-page > .backdrop {
