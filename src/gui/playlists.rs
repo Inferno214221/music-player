@@ -85,6 +85,26 @@ impl PlaylistsTab {
     }
 }
 
+/// Counts changes to playlists, wherever they were made, so that anything showing them reads them
+/// again. Cheap to copy.
+#[derive(Clone, Copy)]
+pub(super) struct PlaylistChanges(Signal<u64>);
+
+impl PlaylistChanges {
+    pub(super) fn new() -> Self {
+        PlaylistChanges(Signal::new(0))
+    }
+
+    /// Reads the count, so that the caller, such as a query's `make`, runs again when it changes.
+    pub(super) fn track(self) {
+        self.0.read();
+    }
+
+    pub(super) fn changed(mut self) {
+        self.0 += 1;
+    }
+}
+
 /// A playlist's image, as its file name within the playlists' directory, and a version that changes
 /// whenever it is replaced.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -166,12 +186,16 @@ pub(super) fn PlaylistGrid() -> Element {
     let navigator = use_context::<Navigator>();
     let item_menu = use_context::<ItemMenu>();
     let PlaylistsTab { filter, mut creating } = use_context();
-    let playlists = use_query(|| |library: &mut Library| -> io::Result<_> {
-        let data_dir = library.data_dir();
-        let listed = PlaylistFile::all(data_dir)?.into_iter()
-            .map(|listed| (Image::read(&listed.file, data_dir), listed))
-            .collect::<Vec<_>>();
-        Ok(listed)
+    let changes = use_context::<PlaylistChanges>();
+    let playlists = use_query(move || {
+        changes.track();
+        |library: &mut Library| -> io::Result<_> {
+            let data_dir = library.data_dir();
+            let listed = PlaylistFile::all(data_dir)?.into_iter()
+                .map(|listed| (Image::read(&listed.file, data_dir), listed))
+                .collect::<Vec<_>>();
+            Ok(listed)
+        }
     });
 
     rsx! {
@@ -274,6 +298,7 @@ pub(super) fn NamePopup(
 fn NewPlaylistPopup(onclose: EventHandler) -> Element {
     let library = use_context::<SharedLibrary>();
     let navigator = use_context::<Navigator>();
+    let changes = use_context::<PlaylistChanges>();
     let mut error = use_signal(|| None::<String>);
 
     rsx! {
@@ -290,6 +315,7 @@ fn NewPlaylistPopup(onclose: EventHandler) -> Element {
                     let created = library.query(move |library| kind.create(name, library)).await;
                     match created {
                         Ok(file) => {
+                            changes.changed();
                             onclose.call(());
                             navigator.open(View::Playlist(file));
                         },
@@ -328,12 +354,12 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
         item_menu: use_context(),
     };
     let mut popup = use_signal(|| None::<PagePopup>);
-    // Changed to read the playlist again, such as once its image is.
-    let mut revision = use_signal(|| 0_u32);
+    // Read again whenever a playlist changes, such as this one's image.
+    let changes = use_context::<PlaylistChanges>();
     let details = use_query({
         let file = file.clone();
         move || {
-            revision();
+            changes.track();
             let file = file.clone();
             move |library: &mut Library| -> Result<_, storage::Error> {
                 let (playlist, unknown_type) = file.read(library)?;
@@ -365,7 +391,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                                 file: file.clone(),
                                 name: name.clone(),
                                 onclose: move |_| popup.set(None),
-                                onrenamed: move |_| revision += 1,
+                                onrenamed: move |_| changes.changed(),
                             }
                         },
                         Some(PagePopup::Delete) => rsx! {
@@ -379,7 +405,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                             ImagePicker {
                                 file: file.clone(),
                                 image: image.clone(),
-                                onchange: move |_| revision += 1,
+                                onchange: move |_| changes.changed(),
                             }
                             div { class: "album-info",
                                 h1 { "{name}" }
@@ -460,11 +486,12 @@ fn RenamePopup(
     }
 }
 
-/// Deletes a playlist and its image permanently, once confirmed, then goes back.
+/// Deletes a playlist and its image permanently, once confirmed. If its page is open, it goes back.
 #[component]
-fn DeletePopup(file: PlaylistFile, name: PlaylistName, onclose: EventHandler) -> Element {
+pub(super) fn DeletePopup(file: PlaylistFile, name: PlaylistName, onclose: EventHandler) -> Element {
     let library = use_context::<SharedLibrary>();
     let navigator = use_context::<Navigator>();
+    let changes = use_context::<PlaylistChanges>();
     let mut error = use_signal(|| None::<String>);
 
     rsx! {
@@ -475,10 +502,15 @@ fn DeletePopup(file: PlaylistFile, name: PlaylistName, onclose: EventHandler) ->
                     event.prevent_default();
                     let (library, file) = (library.clone(), file.clone());
                     spawn(async move {
+                        let page = View::Playlist(file.clone());
                         match library.query(move |library| file.delete(library.data_dir())).await {
                             Ok(()) => {
                                 onclose.call(());
-                                navigator.back();
+                                // Left first, so that the page isn't read again without its file.
+                                if navigator.current() == page {
+                                    navigator.back();
+                                }
+                                changes.changed();
                             },
                             Err(failed) => error.set(Some(failed.to_string())),
                         }

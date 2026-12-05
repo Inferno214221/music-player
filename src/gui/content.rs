@@ -15,8 +15,7 @@ use super::{
 /// The right side of the window: the tabs, and the page that is open.
 #[component]
 pub(super) fn Content() -> Element {
-    let saved = use_context::<SavedLayout>();
-    let navigator = use_context_provider(|| Navigator::new(saved.tab));
+    let navigator = use_context::<Navigator>();
     let playlists_tab = use_context_provider(PlaylistsTab::new);
     let library = use_context::<SharedLibrary>();
     let notices = use_context::<NoticeList>();

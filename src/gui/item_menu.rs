@@ -7,7 +7,7 @@ use super::{
     enqueue::Enqueuer,
     library::{SharedLibrary, loaded, use_query},
     notices::NoticeList,
-    playlists::{Image, NamePopup, PlaylistImage, count, kind_label},
+    playlists::{DeletePopup, Image, NamePopup, PlaylistChanges, PlaylistImage, count, kind_label},
     popup::{Popup, PopupError},
 };
 use crate::{
@@ -47,6 +47,16 @@ impl Target {
         }
     }
 
+    /// The playlist that this is, if it is one, which can be deleted.
+    fn playlist(&self) -> Option<(PlaylistFile, PlaylistName)> {
+        match self {
+            Target::Item(Enqueue::List { file, name } | Enqueue::Set { file, name }) => {
+                Some((file.clone(), name.clone()))
+            },
+            _ => None,
+        }
+    }
+
     /// The tracks to add, read from the library if they aren't held. Tracks that aren't in the
     /// library, such as a playlist's missing entries, are left out.
     fn into_tracks(self, library: &mut Library) -> Result<Vec<TrackPath>, storage::Error> {
@@ -68,16 +78,18 @@ struct OpenMenu {
     target: Target,
 }
 
-/// Opens the menu, and the popup for adding to a playlist. Cheap to copy.
+/// Opens the menu, and the popups that it leads to. Cheap to copy.
 #[derive(Clone, Copy)]
 pub(super) struct ItemMenu {
     menu: Signal<Option<OpenMenu>>,
     adding: Signal<Option<Target>>,
+    /// A playlist to confirm deleting.
+    deleting: Signal<Option<(PlaylistFile, PlaylistName)>>,
 }
 
 impl ItemMenu {
     pub(super) fn new() -> Self {
-        ItemMenu { menu: Signal::new(None), adding: Signal::new(None) }
+        ItemMenu { menu: Signal::new(None), adding: Signal::new(None), deleting: Signal::new(None) }
     }
 
     /// Opens the menu for `target` where the pointer is, for an `oncontextmenu` event. The event
@@ -98,12 +110,17 @@ impl ItemMenu {
     pub(super) fn add_to_playlist(mut self, target: Target) {
         self.adding.set(Some(target));
     }
+
+    /// Opens the popup that confirms deleting a playlist.
+    fn delete_playlist(mut self, playlist: (PlaylistFile, PlaylistName)) {
+        self.deleting.set(Some(playlist));
+    }
 }
 
-/// Whichever of the menu and the popup is open.
+/// Whichever of the menu and its popups is open.
 #[component]
 pub(super) fn ItemMenus() -> Element {
-    let ItemMenu { mut menu, mut adding } = use_context();
+    let ItemMenu { mut menu, mut adding, mut deleting } = use_context();
 
     rsx! {
         if let Some(open) = menu() {
@@ -112,10 +129,13 @@ pub(super) fn ItemMenus() -> Element {
         if let Some(target) = adding() {
             AddPopup { target, onclose: move |_| adding.set(None) }
         }
+        if let Some((file, name)) = deleting() {
+            DeletePopup { file, name, onclose: move |_| deleting.set(None) }
+        }
     }
 }
 
-/// Enqueue, Shuffle and "Add to playlist", at the pointer. Pressing anywhere outside it, or Escape,
+/// Enqueue, Shuffle, "Add to playlist" and, for a playlist, Delete, at the pointer. Pressing anywhere outside it, or Escape,
 /// closes it.
 #[component]
 fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
@@ -125,9 +145,17 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let enqueue = target.item().cloned();
     // Shuffling a single track would do nothing.
     let shuffle = enqueue.as_ref().filter(|item| !item.is_track()).map(|item| item.clone().shuffled());
-    // Kept within the window, as far as the menu's size, which is fixed in the styles.
+    let playlist = target.playlist();
+    // Kept within the window, as far as the menu's size. Its width is fixed in the styles, and
+    // its height is about 31 px for each entry, plus its padding and border.
+    let entries = 1 + [enqueue.is_some(), shuffle.is_some(), playlist.is_some()]
+        .into_iter()
+        .filter(|&shown| shown)
+        .count();
+    let height = entries * 31 + 10;
     let style = format!(
-        "left: min({x}px, calc(100vw - var(--menu-width))); \
+        "--menu-height: {height}px; \
+         left: min({x}px, calc(100vw - var(--menu-width))); \
          top: min({y}px, calc(100vh - var(--menu-height)));"
     );
 
@@ -172,11 +200,23 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                     }
                 }
                 button {
-                    onclick: move |_| {
-                        item_menu.add_to_playlist(target.clone());
-                        onclose.call(());
+                    onclick: {
+                        let target = target.clone();
+                        move |_| {
+                            item_menu.add_to_playlist(target.clone());
+                            onclose.call(());
+                        }
                     },
                     "Add to playlist…"
+                }
+                if let Some(playlist) = playlist {
+                    button {
+                        onclick: move |_| {
+                            item_menu.delete_playlist(playlist.clone());
+                            onclose.call(());
+                        },
+                        "Delete…"
+                    }
                 }
             }
         }
@@ -188,6 +228,7 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
 fn AddPopup(target: Target, onclose: EventHandler) -> Element {
     let library = use_context::<SharedLibrary>();
     let mut notices = use_context::<NoticeList>();
+    let changes = use_context::<PlaylistChanges>();
     let mut creating = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
     let playlists = use_query(|| |library: &mut Library| -> std::io::Result<_> {
@@ -216,6 +257,7 @@ fn AddPopup(target: Target, onclose: EventHandler) -> Element {
                 match added {
                     Ok(added) => {
                         onclose.call(());
+                        changes.changed();
                         notices.info(added_text(added));
                     },
                     Err(failed) => error.set(Some(failed.to_string())),
