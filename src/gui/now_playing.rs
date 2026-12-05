@@ -56,8 +56,10 @@ fn TrackInfo() -> Element {
                     div { class: "title", "{track.title()}" }
                     div { class: "detail", "{track.artist_text()} - {track.album().title()}" }
                 },
+                // The empty line keeps the spacing the same as while a track is current.
                 None => rsx! {
                     div { class: "title", "Nothing playing" }
+                    div { class: "detail" }
                 },
             }
         }

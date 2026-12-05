@@ -339,6 +339,8 @@ input[type="range"] {
 }
 
 .track-info > div {
+    /* Keeps an empty line's height, when nothing is current. */
+    min-height: 1lh;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
