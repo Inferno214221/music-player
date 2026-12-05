@@ -400,7 +400,7 @@ Not reused:
    11. Saving whether the queue is expanded, and the last tab, in `state.sqlite`. (done 2026-12-03)
    12. Window resizing, with breakpoints of 700 px wide and 650 px tall. The sort menus drop their labels when the tab bar is narrower than 840 px, and wrap below the tabs when they still don't fit. (done 2026-12-03)
    13. Resizing the sidebar by dragging its edge, with the cover filling its width and the breakpoints scaling with it. Its width is saved in `state.sqlite`. (done 2026-12-03)
-5. **Playlists and sets**: Lists and Sets, created and edited in the interface. Done in steps, checking in after each:
+5. **Playlists and sets** (done 2026-12-05): Lists and Sets, created and edited in the interface. Play was renamed Enqueue along the way, and a right-click menu replaced the webview's own, with Ctrl+Shift+I kept for the developer tools. Done in steps, checking in after each:
    1. Reading and writing Lists and Sets, with their path types and `Enqueue` items that hold their tracks once read, and saving them with the queue. Tests. (done 2026-12-05)
    2. The Playlists tab, with its filter, and a page for each playlist, with Play and Shuffle. Missing entries are hidden and counted. (done 2026-12-05)
    3. Creating, renaming and deleting playlists, and their images. (done 2026-12-05)
