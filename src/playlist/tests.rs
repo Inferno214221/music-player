@@ -336,6 +336,25 @@ fn list_entries_take_the_place_of_others_keeping_missing_ones() {
 }
 
 #[test]
+fn tracks_are_inserted_into_lists_before_an_entry_and_merged_into_sets() {
+    let (_fixture, mut library) = library();
+    let entries = paths(&["B/Y/1.flac", "Z/missing.flac"]);
+    let list = Playlist::<List>::new(name("List"), entries.clone()).write(&mut library).unwrap();
+    let set = Playlist::<Set>::new(name("Set"), entries).write(&mut library).unwrap();
+    let added = paths(&["A/X/2.flac", "B/Y/1.flac"]);
+
+    let result = list.insert(added.clone(), &entry(1, "Z/missing.flac"), &mut library).unwrap();
+    assert_eq!(result, Added { name: name("List"), count: 2 });
+    assert_eq!(read(&list, &mut library).2, ["B/Y/1.flac", "A/X/2.flac", "B/Y/1.flac", "Z/missing.flac"]);
+    let stale = list.insert(added.clone(), &entry(1, "Z/missing.flac"), &mut library);
+    assert!(matches!(stale, Err(PlaylistError::Changed)));
+
+    // The entry doesn't matter to a Set, and B/Y/1 was already in it.
+    assert_eq!(set.insert(added, &entry(0, "B/Y/1.flac"), &mut library).unwrap().count, 1);
+    assert_eq!(read(&set, &mut library).2, ["A/X/2.flac", "B/Y/1.flac", "Z/missing.flac"]);
+}
+
+#[test]
 fn stale_entries_and_reordering_sets_are_refused() {
     let (_fixture, mut library) = library();
     let entries = paths(&["A/X/1.flac", "A/X/2.flac"]);

@@ -348,6 +348,28 @@ impl PlaylistFile {
         Ok(Added { name, count: after - before })
     }
 
+    /// Adds tracks to a List before one of its entries, or merges them into a Set, whose order is
+    /// its own, so that the entry doesn't matter. The file is rewritten.
+    pub fn insert(
+        &self,
+        tracks: Vec<TrackPath>,
+        next: &EntryRef,
+        library: &mut Library,
+    ) -> Result<Added, PlaylistError> {
+        let (name, before, after) = self.edit(library, |kind, entries, _| {
+            let before = entries.len();
+            match kind {
+                PlaylistKind::List => {
+                    next.check(entries)?;
+                    entries.splice(next.index..next.index, tracks);
+                },
+                PlaylistKind::Set => entries.extend(tracks),
+            }
+            Ok(before)
+        })?;
+        Ok(Added { name, count: after - before })
+    }
+
     /// Moves a List's entry to take the place of another, which moves one place towards where it
     /// was. A Set can't be reordered.
     pub fn move_entry(
