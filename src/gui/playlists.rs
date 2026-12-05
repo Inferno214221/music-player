@@ -11,6 +11,7 @@ use super::{
     format_time,
     item_menu::{ItemMenu, Remove},
     library::{SharedLibrary, loaded, use_query},
+    library_drag::LibraryDrag,
     navigation::{Navigator, View},
     notices::NoticeList,
     pages::{BackButton, EnqueueButtons, several_discs, track_number},
@@ -231,6 +232,7 @@ pub(super) fn PlaylistFilterControls() -> Element {
 pub(super) fn PlaylistGrid() -> Element {
     let navigator = use_context::<Navigator>();
     let item_menu = use_context::<ItemMenu>();
+    let library_drag = use_context::<LibraryDrag>();
     let PlaylistsTab { filter, mut creating } = use_context();
     let changes = use_context::<PlaylistChanges>();
     let playlists = use_query(move || {
@@ -268,6 +270,9 @@ pub(super) fn PlaylistGrid() -> Element {
                                     move |_| navigator.open(view.clone())
                                 },
                                 oncontextmenu: item_menu.opener(Enqueue::playlist(*kind, file.clone(), name.clone())),
+                                draggable: "true",
+                                ondragstart: library_drag.starter(Enqueue::playlist(*kind, file.clone(), name.clone())),
+                                ondragend: library_drag.ender(),
                                 PlaylistImage { image: image.clone(), class: "tile-image" }
                                 div { class: "tile-title", "{name}" }
                                 div { class: "tile-detail", {kind_label(*kind)} }
@@ -406,6 +411,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
             move || CopyValue::new(file)
         }),
         drag: use_signal(|| None),
+        library_drag: use_context(),
     };
     let mut popup = use_signal(|| None::<PagePopup>);
     let sidebar_playlist = use_context::<SidebarPlaylist>();
@@ -700,6 +706,8 @@ struct Rows {
     editor: PlaylistEditor,
     file: CopyValue<PlaylistFile>,
     drag: Signal<Option<RowDrag>>,
+    /// Rows and headings can also be dropped on the queue.
+    library_drag: LibraryDrag,
 }
 
 impl Rows {
@@ -775,11 +783,22 @@ fn list_tracks(tracks: &[(EntryRef, Arc<Play>)], mut rows: Rows) -> Element {
                         draggable: "true",
                         onclick: rows.enqueue(track),
                         oncontextmenu: rows.menu(Enqueue::Track(track.path().clone()), Removal::Entry(entry.clone())),
+                        // It can be dropped on another row, or on the queue.
                         ondragstart: {
                             let from = entry.clone();
-                            move |_| rows.drag.set(Some(RowDrag { from: from.clone(), row, over: None }))
+                            let mut start = rows.library_drag.starter(Enqueue::Track(track.path().clone()));
+                            move |event| {
+                                rows.drag.set(Some(RowDrag { from: from.clone(), row, over: None }));
+                                start(event);
+                            }
                         },
-                        ondragend: move |_| rows.drag.set(None),
+                        ondragend: {
+                            let mut end = rows.library_drag.ender();
+                            move |event| {
+                                rows.drag.set(None);
+                                end(event);
+                            }
+                        },
                         ondragover: move |event| {
                             // Allows the drop.
                             event.prevent_default();
@@ -852,6 +871,9 @@ fn artist_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
             div {
                 class: "set-heading",
                 oncontextmenu: rows.menu(Enqueue::Artist(artist.dir().clone()), removal.clone()),
+                draggable: "true",
+                ondragstart: rows.library_drag.starter(Enqueue::Artist(artist.dir().clone())),
+                ondragend: rows.library_drag.ender(),
                 ArtworkImage {
                     path: artist.mug().map(|mug| mug.to_path_buf()),
                     class: "set-image",
@@ -884,6 +906,9 @@ fn album_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
             div {
                 class: "set-heading",
                 oncontextmenu: rows.menu(Enqueue::Album(album.dir().clone()), removal.clone()),
+                draggable: "true",
+                ondragstart: rows.library_drag.starter(Enqueue::Album(album.dir().clone())),
+                ondragend: rows.library_drag.ender(),
                 ArtworkImage {
                     path: album.cover().map(|cover| cover.to_path_buf()),
                     class: "set-image",
@@ -903,6 +928,9 @@ fn album_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
                             title: rows.enqueuer.add_title(),
                             onclick: rows.enqueue(track),
                             oncontextmenu: rows.menu(Enqueue::Track(track.path().clone()), Removal::Entry(entry.clone())),
+                            draggable: "true",
+                            ondragstart: rows.library_drag.starter(Enqueue::Track(track.path().clone())),
+                            ondragend: rows.library_drag.ender(),
                             span { class: "number", {track_number(track, discs)} }
                             span { class: "track-title",
                                 "{track.title()}"

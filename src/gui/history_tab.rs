@@ -8,6 +8,7 @@ use super::{
     enqueue::Enqueuer,
     item_menu::ItemMenu,
     library::SharedLibrary,
+    library_drag::LibraryDrag,
     navigation::{Navigator, View},
     notices::NoticeList,
 };
@@ -61,6 +62,7 @@ pub(super) fn HistoryTab() -> Element {
     let enqueuer = use_context::<Enqueuer>();
     let add_title = enqueuer.add_title();
     let item_menu = use_context::<ItemMenu>();
+    let library_drag = use_context::<LibraryDrag>();
     let navigator = use_context::<Navigator>();
     let Live { state, .. } = use_context();
     let mut loaded = use_signal(Loaded::default);
@@ -142,6 +144,9 @@ pub(super) fn HistoryTab() -> Element {
                                 move |_| enqueuer.push(item.clone())
                             },
                             oncontextmenu: item_menu.opener(Enqueue::Track(played.track.path().clone())),
+                            draggable: "true",
+                            ondragstart: library_drag.starter(Enqueue::Track(played.track.path().clone())),
+                            ondragend: library_drag.ender(),
                             span { class: "time", {played.played_at.get(11..16).unwrap_or_default()} }
                             ArtworkImage {
                                 path: played.track.album().cover().map(|cover| cover.to_path_buf()),

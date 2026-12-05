@@ -6,6 +6,7 @@ use super::{
     artwork::ArtworkImage,
     item_menu::ItemMenu,
     library::{loaded, use_query},
+    library_drag::LibraryDrag,
     navigation::{Navigator, View},
     sorting::Sorts,
 };
@@ -16,6 +17,7 @@ use crate::{library::Library, model::{Album, ArcStr, Artist}, queue::Enqueue};
 pub(super) fn ArtistGrid() -> Element {
     let navigator = use_context::<Navigator>();
     let item_menu = use_context::<ItemMenu>();
+    let library_drag = use_context::<LibraryDrag>();
     let sorting = use_context::<Sorts>().artists;
     let artists = use_query(move || {
         let sorting = sorting();
@@ -35,6 +37,9 @@ pub(super) fn ArtistGrid() -> Element {
                                 move |_| navigator.open(view.clone())
                             },
                             oncontextmenu: item_menu.opener(Enqueue::Artist(artist.dir().clone())),
+                            draggable: "true",
+                            ondragstart: library_drag.starter(Enqueue::Artist(artist.dir().clone())),
+                            ondragend: library_drag.ender(),
                             ArtworkImage {
                                 path: artist.mug().map(|mug| mug.to_path_buf()),
                                 class: "tile-image",
@@ -79,12 +84,16 @@ pub(super) fn AlbumGrid() -> Element {
 pub(super) fn AlbumTile(album: Album, detail: ArcStr) -> Element {
     let navigator = use_context::<Navigator>();
     let item_menu = use_context::<ItemMenu>();
+    let library_drag = use_context::<LibraryDrag>();
     let view = View::Album(album.dir().clone());
     rsx! {
         button {
             class: "tile",
             onclick: move |_| navigator.open(view.clone()),
             oncontextmenu: item_menu.opener(Enqueue::Album(album.dir().clone())),
+            draggable: "true",
+            ondragstart: library_drag.starter(Enqueue::Album(album.dir().clone())),
+            ondragend: library_drag.ender(),
             ArtworkImage {
                 path: album.cover().map(|cover| cover.to_path_buf()),
                 class: "tile-image",

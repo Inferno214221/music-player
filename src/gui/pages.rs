@@ -11,6 +11,7 @@ use super::{
     grids::AlbumTile,
     item_menu::ItemMenu,
     library::{loaded, use_query},
+    library_drag::LibraryDrag,
     navigation::{Navigator, View},
     sorting::Sorts,
 };
@@ -138,6 +139,7 @@ pub(super) fn ArtistSongsPage(dir: ArtistDir) -> Element {
     let navigator = use_context::<Navigator>();
     let sorting = use_context::<Sorts>().artist_albums;
     let item_menu = use_context::<ItemMenu>();
+    let library_drag = use_context::<LibraryDrag>();
     let songs = use_query({
         let dir = dir.clone();
         move || {
@@ -189,6 +191,9 @@ pub(super) fn ArtistSongsPage(dir: ArtistDir) -> Element {
                                     div {
                                         class: "set-heading",
                                         oncontextmenu: item_menu.opener(Enqueue::Album(album.dir().clone())),
+                                        draggable: "true",
+                                        ondragstart: library_drag.starter(Enqueue::Album(album.dir().clone())),
+                                        ondragend: library_drag.ender(),
                                         ArtworkImage {
                                             path: album.cover().map(|cover| cover.to_path_buf()),
                                             class: "set-image",
@@ -326,6 +331,7 @@ pub(super) fn AlbumPage(dir: AlbumDir) -> Element {
 fn TrackList(tracks: Vec<Track>, album_artist: ArcStr, #[props(default)] grouped: bool) -> Element {
     let enqueuer = use_context::<Enqueuer>();
     let item_menu = use_context::<ItemMenu>();
+    let library_drag = use_context::<LibraryDrag>();
     let add_title = enqueuer.add_title();
     let discs = several_discs(&tracks);
 
@@ -341,6 +347,9 @@ fn TrackList(tracks: Vec<Track>, album_artist: ArcStr, #[props(default)] grouped
                             move |_| enqueuer.push(item.clone())
                         },
                         oncontextmenu: item_menu.opener(Enqueue::Track(track.path().clone())),
+                        draggable: "true",
+                        ondragstart: library_drag.starter(Enqueue::Track(track.path().clone())),
+                        ondragend: library_drag.ender(),
                         span { class: "number", {track_number(track, discs)} }
                         span { class: "track-title",
                             "{track.title()}"

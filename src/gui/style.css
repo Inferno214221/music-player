@@ -69,6 +69,16 @@ button:hover {
     background-color: var(--inf-grey5);
 }
 
+/* Items that can be dragged onto the queue are dragged whole, rather than by their text or
+   images. */
+[draggable="true"] {
+    -webkit-user-drag: element;
+}
+
+[draggable="true"] img {
+    -webkit-user-drag: none;
+}
+
 input[type="range"] {
     accent-color: var(--inf-white3);
 }
@@ -172,6 +182,11 @@ input[type="range"] {
 }
 
 .entry.drop-after {
+    border-bottom: 2px solid var(--inf-blue1);
+}
+
+/* An item from the content area would go at the end, after the last entry. */
+.queue.drop-end > :last-child {
     border-bottom: 2px solid var(--inf-blue1);
 }
 
