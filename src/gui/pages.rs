@@ -30,12 +30,12 @@ pub(super) fn BackButton() -> Element {
 
 /// Adds an item to the end of the queue, as it is or shuffled.
 #[component]
-pub(super) fn PlayButtons(item: Enqueue) -> Element {
+pub(super) fn EnqueueButtons(item: Enqueue) -> Element {
     let enqueuer = use_context::<Enqueuer>();
     let shuffled = item.clone().shuffled();
     rsx! {
         div { class: "play-buttons",
-            button { class: "action", onclick: move |_| enqueuer.push(item.clone()), "▶ Play" }
+            button { class: "action", onclick: move |_| enqueuer.push(item.clone()), "▶ Enqueue" }
             button { class: "action", onclick: move |_| enqueuer.push(shuffled.clone()), "🔀 Shuffle" }
         }
     }
@@ -90,7 +90,7 @@ pub(super) fn ArtistPage(dir: ArtistDir) -> Element {
                         }
                     }
                     div { class: "hero-actions",
-                        PlayButtons { item: Enqueue::Artist(dir.clone()) }
+                        EnqueueButtons { item: Enqueue::Artist(dir.clone()) }
                     }
                 }
                 div { class: "grid",
@@ -178,7 +178,7 @@ pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Elem
                             }
                             // At the bottom right, as on the artist page.
                             div { class: "album-actions",
-                                PlayButtons { item: item.clone() }
+                                EnqueueButtons { item: item.clone() }
                             }
                         }
                         if tracklist.is_none() && !alternates.is_empty() {

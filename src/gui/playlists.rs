@@ -12,7 +12,7 @@ use super::{
     library::{SharedLibrary, loaded, use_query},
     navigation::{Navigator, View},
     notices::NoticeList,
-    pages::{BackButton, PlayButtons, track_number},
+    pages::{BackButton, EnqueueButtons, track_number},
     popup::{Popup, PopupButtons, PopupError},
 };
 use crate::{
@@ -398,7 +398,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                                         "Delete"
                                     }
                                 }
-                                PlayButtons { item }
+                                EnqueueButtons { item }
                             }
                         }
                         if let Some(UnknownType { value, .. }) = unknown_type {

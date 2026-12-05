@@ -39,7 +39,7 @@ impl Target {
         }
     }
 
-    /// The item that Play and Shuffle queue, if there is one.
+    /// The item that Enqueue and Shuffle queue, if there is one.
     fn item(&self) -> Option<&Enqueue> {
         match self {
             Target::Item(item) | Target::Entry { item, .. } => Some(item),
@@ -122,9 +122,9 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let enqueuer = use_context::<Enqueuer>();
     let item_menu = use_context::<ItemMenu>();
     let OpenMenu { x, y, target } = open;
-    let play = target.item().cloned();
+    let enqueue = target.item().cloned();
     // Shuffling a single track would do nothing.
-    let shuffle = play.as_ref().filter(|item| !item.is_track()).map(|item| item.clone().shuffled());
+    let shuffle = enqueue.as_ref().filter(|item| !item.is_track()).map(|item| item.clone().shuffled());
     // Kept within the window, as far as the menu's size, which is fixed in the styles.
     let style = format!(
         "left: min({x}px, calc(100vw - var(--menu-width))); \
@@ -153,13 +153,13 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                     }
                 },
                 onmousedown: |event| event.stop_propagation(),
-                if let Some(item) = play {
+                if let Some(item) = enqueue {
                     button {
                         onclick: move |_| {
                             enqueuer.push(item.clone());
                             onclose.call(());
                         },
-                        "Play"
+                        "Enqueue"
                     }
                 }
                 if let Some(item) = shuffle {
