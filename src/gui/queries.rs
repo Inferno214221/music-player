@@ -268,12 +268,6 @@ fn QueryEditor(file: QueryFile, saved: String, onreload: EventHandler) -> Elemen
                 }
                 button {
                     class: "action",
-                    title: "Read and run it again, in case it was changed elsewhere",
-                    onclick: move |_| onreload.call(()),
-                    "Reload"
-                }
-                button {
-                    class: "action",
                     title: "Open the file in the default application for it",
                     onclick: {
                         let (library, file) = (library.clone(), file.clone());
@@ -290,6 +284,12 @@ fn QueryEditor(file: QueryFile, saved: String, onreload: EventHandler) -> Elemen
                         }
                     },
                     "Open in Editor"
+                }
+                button {
+                    class: "action",
+                    title: "Read and run it again, in case it was changed elsewhere",
+                    onclick: move |_| onreload.call(()),
+                    "Reload"
                 }
             }
         }
