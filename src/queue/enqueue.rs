@@ -3,7 +3,7 @@ use std::sync::Arc;
 use diesel::QueryResult;
 
 use super::{Play, PlayReader};
-use crate::{library::Database, model::{AlbumDir, ArtistDir, Track, TrackPath, TracklistPath}};
+use crate::{library::{Database, Library}, model::{AlbumDir, ArtistDir, Track, TrackPath, TracklistPath}, playlist::{Kind, ListFile, Playlist, PlaylistFile, SetFile}, storage::Error};
 
 /// Anything that yields tracks to play.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,6 +14,8 @@ pub enum Enqueue {
     Tracklist(TracklistPath),
     /// Each of the artist's albums.
     Artist(ArtistDir),
+    List(ListFile),
+    Set(SetFile),
     Modified(Modifier, Box<Enqueue>),
 }
 
@@ -31,6 +33,14 @@ impl Modifier {
     }
 }
 
+/// The tracks that an item yielded.
+#[derive(Debug, Default)]
+pub struct Resolved {
+    pub tracks: Vec<Arc<Play>>,
+    /// Entries of a playlist that were left out, because they aren't in the library.
+    pub missing: Vec<TrackPath>,
+}
+
 impl Enqueue {
     pub fn modified(self, modifier: Modifier) -> Self {
         Enqueue::Modified(modifier, Box::new(self))
@@ -41,7 +51,7 @@ impl Enqueue {
     }
 
     /// Reads the tracks from the library. Each call shuffles again, so the result must be held.
-    pub fn resolve(&self, library: &mut Database) -> QueryResult<Vec<Arc<Play>>> {
+    pub fn resolve(&self, library: &mut Library) -> Result<Resolved, Error> {
         let tracks = match self {
             Enqueue::Track(path) => library.track(path)?.into_iter().collect(),
             Enqueue::Album(dir) => Self::album_tracks(dir, library)?,
@@ -53,13 +63,16 @@ impl Enqueue {
                 }
                 tracks
             },
+            Enqueue::List(file) => return Self::playlist_tracks(file, library),
+            Enqueue::Set(file) => return Self::playlist_tracks(file, library),
             Enqueue::Modified(modifier, item) => {
-                let mut tracks = item.resolve(library)?;
-                modifier.apply(&mut tracks);
-                return Ok(tracks);
+                let mut resolved = item.resolve(library)?;
+                modifier.apply(&mut resolved.tracks);
+                return Ok(resolved);
             },
         };
-        PlayReader::new(library).read_all(tracks)
+        let tracks = PlayReader::new(library).read_all(tracks)?;
+        Ok(Resolved { tracks, missing: Vec::new() })
     }
 
     fn album_tracks(album: &AlbumDir, library: &mut Database) -> QueryResult<Vec<Track>> {
@@ -67,5 +80,21 @@ impl Enqueue {
             Some(tracklist) => library.tracklist_tracks(tracklist.path()),
             None => library.tracks(album),
         }
+    }
+
+    fn playlist_tracks<K: Kind>(
+        file: &PlaylistFile<K>,
+        library: &mut Library,
+    ) -> Result<Resolved, Error> {
+        let entries = Playlist::read(file, library)?.into_entries();
+        let mut reader = PlayReader::new(library);
+        let mut resolved = Resolved::default();
+        for path in entries {
+            match reader.find(&path)? {
+                Some(track) => resolved.tracks.push(track),
+                None => resolved.missing.push(path),
+            }
+        }
+        Ok(resolved)
     }
 }

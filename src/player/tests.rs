@@ -172,7 +172,7 @@ impl Player {
 
     fn entry(&mut self, album: &str) -> Entry {
         let item = Enqueue::Album(format!("A/{album}").as_str().into());
-        Entry::resolve(item, &mut self.library).unwrap().unwrap()
+        Entry::resolve(item, &mut self.library).unwrap().0.unwrap()
     }
 
     fn enqueue(&mut self, album: &str, index: Option<usize>) {
@@ -646,7 +646,7 @@ fn runs_on_its_own_thread() {
     ).unwrap();
 
     let item = Enqueue::Album("A/X".into()).shuffled();
-    let entry = Entry::resolve(item, &mut library).unwrap().unwrap();
+    let entry = Entry::resolve(item, &mut library).unwrap().0.unwrap();
     player.commands().send(Command::Enqueue(entry, None)).unwrap();
     player.commands().send(Command::Play).unwrap();
     let commands = player.commands().clone();

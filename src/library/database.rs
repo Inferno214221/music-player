@@ -243,6 +243,23 @@ impl Database {
             .load(&mut self.0)
     }
 
+    /// The tracks at these paths, in library order and without repeats. Paths that aren't tracks in
+    /// the library are left out.
+    pub fn tracks_at(&mut self, paths: &[TrackPath]) -> QueryResult<Vec<Track>> {
+        use schema::{album, artist, track};
+
+        Track::query()
+            .inner_join(album::table)
+            .inner_join(artist::table)
+            .filter(track::track_path.eq_any(paths))
+            .order((
+                (artist::sort_name, artist::artist_dir),
+                (coalesce(album::original_date, album::date), album::title, album::album_dir),
+                (track::disc_number, track::track_number, track::track_path),
+            ))
+            .load(&mut self.0)
+    }
+
     pub fn release_types(&mut self, album: &AlbumDir) -> QueryResult<Vec<ArcStr>> {
         use schema::album_type::dsl::*;
 

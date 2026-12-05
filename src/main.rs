@@ -56,7 +56,11 @@ impl Args {
         }
         for item in self.items {
             let item = if self.shuffle { item.shuffled() } else { item };
-            match Entry::resolve(item.clone(), library)? {
+            let (entry, missing) = Entry::resolve(item.clone(), library)?;
+            for track in missing {
+                eprintln!("not in the library: {track}");
+            }
+            match entry {
                 Some(entry) => player.commands().send(Command::Enqueue(entry, None))?,
                 None => eprintln!("no tracks: {item:?}"),
             }

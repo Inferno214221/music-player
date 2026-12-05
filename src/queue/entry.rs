@@ -1,9 +1,7 @@
 use std::sync::{Arc, atomic::{AtomicU64, Ordering}};
 
-use diesel::QueryResult;
-
-use super::{Enqueue, Play};
-use crate::library::Database;
+use super::{Enqueue, Play, enqueue::Resolved};
+use crate::{library::Library, model::TrackPath, storage::Error};
 
 /// Identifies an entry while the app is running, wherever it moves within the queue.
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
@@ -30,10 +28,14 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// Returns `None` if the item has no tracks.
-    pub fn resolve(item: Enqueue, library: &mut Database) -> QueryResult<Option<Self>> {
-        let tracks = item.resolve(library)?;
-        Ok(Self::new(item, tracks))
+    /// The entry, which is `None` if the item has no tracks, and the entries of a playlist that were
+    /// left out, because they aren't in the library.
+    pub fn resolve(
+        item: Enqueue,
+        library: &mut Library,
+    ) -> Result<(Option<Self>, Vec<TrackPath>), Error> {
+        let Resolved { tracks, missing } = item.resolve(library)?;
+        Ok((Self::new(item, tracks), missing))
     }
 
     /// An entry with tracks that were already resolved. Returns `None` if there aren't any.

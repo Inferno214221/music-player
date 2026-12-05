@@ -30,7 +30,7 @@ fn queue() -> (Queue, [EntryId; 2]) {
     let (_fixture, mut library) = library();
     let mut queue = Queue::default();
     for item in [Enqueue::Tracklist("A/X/All.m3u".into()), Enqueue::Album("A/Y".into())] {
-        queue.push(Entry::resolve(item, &mut library).unwrap().unwrap());
+        queue.push(Entry::resolve(item, &mut library).unwrap().0.unwrap());
     }
     let ids = [queue.entries()[0].id(), queue.entries()[1].id()];
     (queue, ids)
@@ -38,13 +38,13 @@ fn queue() -> (Queue, [EntryId; 2]) {
 
 fn extra() -> Entry {
     let (_fixture, mut library) = library();
-    Entry::resolve(Enqueue::Track("A/X/2.flac".into()), &mut library).unwrap().unwrap()
+    Entry::resolve(Enqueue::Track("A/X/2.flac".into()), &mut library).unwrap().0.unwrap()
 }
 
 #[test]
 fn items_yield_tracks() {
     let (_fixture, mut library) = library();
-    let mut resolve = |item: Enqueue| item.resolve(&mut library).unwrap();
+    let mut resolve = |item: Enqueue| item.resolve(&mut library).unwrap().tracks;
     assert_eq!(names(&resolve(Enqueue::Track("A/X/3.flac".into()))), ["A/X/3.flac"]);
     assert_eq!(names(&resolve(Enqueue::Album("A/X".into()))), ["A/X/2.flac", "A/X/1.flac"]);
     assert_eq!(names(&resolve(Enqueue::Album("A/Y".into()))), ["A/Y/1.flac"]);
@@ -58,7 +58,7 @@ fn items_yield_tracks() {
 #[test]
 fn tracks_share_the_details_of_their_album_and_artist() {
     let (_fixture, mut library) = library();
-    let tracks = Enqueue::Artist("A".into()).resolve(&mut library).unwrap();
+    let tracks = Enqueue::Artist("A".into()).resolve(&mut library).unwrap().tracks;
     let albums: Vec<_> = tracks.iter().map(|play| play.album().dir().as_str()).collect();
     assert_eq!(albums, ["A/Y", "A/X", "A/X"]);
     assert!(std::ptr::eq(tracks[1].album(), tracks[2].album()));
@@ -70,7 +70,7 @@ fn tracks_share_the_details_of_their_album_and_artist() {
 fn items_without_tracks_make_no_entry() {
     let (_fixture, mut library) = library();
     for item in [Enqueue::Track("A/X/missing.flac".into()), Enqueue::Artist("B".into()).shuffled()] {
-        assert!(Entry::resolve(item, &mut library).unwrap().is_none());
+        assert!(Entry::resolve(item, &mut library).unwrap().0.is_none());
     }
 }
 
@@ -78,7 +78,7 @@ fn items_without_tracks_make_no_entry() {
 fn shuffled_keeps_every_track_in_a_fixed_order() {
     let (_fixture, mut library) = library();
     let item = Enqueue::Tracklist("A/X/All.m3u".into()).shuffled();
-    let entry = Entry::resolve(item, &mut library).unwrap().unwrap();
+    let entry = Entry::resolve(item, &mut library).unwrap().0.unwrap();
     let mut sorted = names(entry.tracks());
     sorted.sort();
     assert_eq!(sorted, ["A/X/1.flac", "A/X/2.flac", "A/X/3.flac"]);
