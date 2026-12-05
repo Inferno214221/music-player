@@ -80,6 +80,16 @@ impl Navigator {
         self.history.write().push(view);
     }
 
+    /// Replaces the current view, such as with a playlist's new file once it is renamed. A tab is
+    /// never replaced.
+    pub(super) fn replace(mut self, view: View) {
+        let mut history = self.history.write();
+        if history.len() > 1 {
+            history.pop();
+        }
+        history.push(view);
+    }
+
     /// Opens a tab, forgetting the history.
     pub(super) fn open_tab(mut self, tab: Tab) {
         self.history.set(vec![View::Tab(tab)]);

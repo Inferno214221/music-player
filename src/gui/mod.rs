@@ -12,6 +12,7 @@ mod notices;
 mod now_playing;
 mod pages;
 mod playlists;
+mod popup;
 mod queue_list;
 mod sorting;
 

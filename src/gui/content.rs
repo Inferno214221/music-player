@@ -8,7 +8,7 @@ use super::{
     navigation::{Navigator, Tab, View},
     notices::NoticeList,
     pages::{AlbumPage, ArtistPage},
-    playlists::{PlaylistFilterControls, PlaylistGrid, PlaylistPage, ShownPlaylists},
+    playlists::{PlaylistFilterControls, PlaylistGrid, PlaylistPage, PlaylistsTab},
     sorting::{AlbumSortControls, ArtistAlbumSortControls, ArtistSortControls},
 };
 
@@ -17,7 +17,7 @@ use super::{
 pub(super) fn Content() -> Element {
     let saved = use_context::<SavedLayout>();
     let navigator = use_context_provider(|| Navigator::new(saved.tab));
-    let shown_playlists = use_context_provider(ShownPlaylists::new);
+    let playlists_tab = use_context_provider(PlaylistsTab::new);
     let library = use_context::<SharedLibrary>();
     let notices = use_context::<NoticeList>();
     let tab = navigator.tab();
@@ -34,7 +34,7 @@ pub(super) fn Content() -> Element {
                             let library = library.clone();
                             move |_| {
                                 if each == Tab::Playlists {
-                                    shown_playlists.reset();
+                                    playlists_tab.reset();
                                 }
                                 navigator.open_tab(each);
                                 SavedLayout::save_tab(library.clone(), notices, each);

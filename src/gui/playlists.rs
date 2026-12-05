@@ -1,20 +1,22 @@
 //! The Playlists tab, with Lists and Sets together, and a page for each playlist.
 
-use std::sync::Arc;
+use std::{fs, io, path::{Path, PathBuf}, sync::Arc, time::UNIX_EPOCH};
 
 use dioxus::prelude::*;
 
 use super::{
-    artwork::ArtworkImage,
+    artwork::{ArtworkImage, Source},
     enqueue::Enqueuer,
     format_time,
-    library::{loaded, use_query},
+    library::{SharedLibrary, loaded, use_query},
     navigation::{Navigator, View},
+    notices::NoticeList,
     pages::{BackButton, PlayButtons, track_number},
+    popup::{Popup, PopupButtons, PopupError},
 };
 use crate::{
     library::Library,
-    playlist::{Listed, PlaylistFile, PlaylistKind, PlaylistName, UnknownType},
+    playlist::{List, Listed, Playlist, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Set, UnknownType},
     queue::{Enqueue, Play, Resolved, Warning},
     storage,
 };
@@ -58,20 +60,57 @@ impl PlaylistFilter {
     }
 }
 
-/// The filter in use, which the tab follows. It isn't saved, and every visit to the tab starts with
-/// every playlist shown. Cheap to copy.
+/// The tab's state, shared between its controls in the tab bar and its grid. Cheap to copy.
 #[derive(Clone, Copy)]
-pub(super) struct ShownPlaylists(Signal<PlaylistFilter>);
+pub(super) struct PlaylistsTab {
+    /// The filter in use. It isn't saved, and every visit to the tab starts with every playlist
+    /// shown.
+    filter: Signal<PlaylistFilter>,
+    /// Whether the popup for a new playlist is open. The grid shows it, as a popup can't be within
+    /// the tab bar.
+    creating: Signal<bool>,
+}
 
-impl ShownPlaylists {
+impl PlaylistsTab {
     pub(super) fn new() -> Self {
-        ShownPlaylists(Signal::new(PlaylistFilter::default()))
+        PlaylistsTab { filter: Signal::new(PlaylistFilter::default()), creating: Signal::new(false) }
     }
 
     /// Shows every playlist again.
     pub(super) fn reset(mut self) {
-        if *self.0.peek() != PlaylistFilter::default() {
-            self.0.set(PlaylistFilter::default());
+        if *self.filter.peek() != PlaylistFilter::default() {
+            self.filter.set(PlaylistFilter::default());
+        }
+    }
+}
+
+/// A playlist's image, as its file name within the playlists' directory, and a version that changes
+/// whenever it is replaced.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Image {
+    name: PathBuf,
+    version: u64,
+}
+
+impl Image {
+    /// Reads which image a playlist has, and when it was last changed.
+    fn read(file: &PlaylistFile, data_dir: &Path) -> Option<Self> {
+        let path = file.image(data_dir)?;
+        let modified = fs::metadata(&path).ok()?.modified().ok()?;
+        let version = modified.duration_since(UNIX_EPOCH).ok()?.as_nanos();
+        Some(Image { name: path.file_name()?.into(), version: version as u64 })
+    }
+}
+
+/// A playlist's image, or a placeholder.
+#[component]
+fn PlaylistImage(image: Option<Image>, class: &'static str) -> Element {
+    rsx! {
+        ArtworkImage {
+            path: image.as_ref().map(|image| image.name.clone()),
+            version: image.as_ref().map(|image| image.version),
+            source: Source::Playlists,
+            class,
         }
     }
 }
@@ -100,10 +139,10 @@ fn missing_text(missing: usize) -> String {
     }
 }
 
-/// Chooses which kinds of playlist are shown.
+/// Chooses which kinds of playlist are shown, and creates new ones.
 #[component]
 pub(super) fn PlaylistFilterControls() -> Element {
-    let ShownPlaylists(mut filter) = use_context();
+    let PlaylistsTab { mut filter, mut creating } = use_context();
 
     rsx! {
         div { class: "sort filter",
@@ -115,6 +154,7 @@ pub(super) fn PlaylistFilterControls() -> Element {
                     {each.label()}
                 }
             }
+            button { class: "tab new", title: "Create a playlist", onclick: move |_| creating.set(true), "New" }
         }
     }
 }
@@ -123,22 +163,31 @@ pub(super) fn PlaylistFilterControls() -> Element {
 #[component]
 pub(super) fn PlaylistGrid() -> Element {
     let navigator = use_context::<Navigator>();
-    let ShownPlaylists(filter) = use_context();
-    let playlists = use_query(|| |library: &mut Library| PlaylistFile::all(library.data_dir()));
+    let PlaylistsTab { filter, mut creating } = use_context();
+    let playlists = use_query(|| |library: &mut Library| -> io::Result<_> {
+        let data_dir = library.data_dir();
+        let listed = PlaylistFile::all(data_dir)?.into_iter()
+            .map(|listed| (Image::read(&listed.file, data_dir), listed))
+            .collect::<Vec<_>>();
+        Ok(listed)
+    });
 
     rsx! {
         div { class: "page",
-            {loaded(&playlists.read(), |playlists: &Vec<Listed>| {
+            if creating() {
+                NewPlaylistPopup { onclose: move |_| creating.set(false) }
+            }
+            {loaded(&playlists.read(), |playlists: &Vec<(Option<Image>, Listed)>| {
                 let filter = filter();
-                let shown: Vec<&Listed> = playlists.iter()
-                    .filter(|listed| filter.shows(listed.kind))
+                let shown: Vec<_> = playlists.iter()
+                    .filter(|(_, listed)| filter.shows(listed.kind))
                     .collect();
                 rsx! {
                     if shown.is_empty() {
                         div { class: "status", {filter.empty()} }
                     }
                     div { class: "grid",
-                        for Listed { file, name, kind } in shown {
+                        for (image, Listed { file, name, kind }) in shown {
                             button {
                                 key: "{file}",
                                 class: "tile",
@@ -146,8 +195,7 @@ pub(super) fn PlaylistGrid() -> Element {
                                     let view = View::Playlist(file.clone());
                                     move |_| navigator.open(view.clone())
                                 },
-                                // Images come with creating playlists.
-                                ArtworkImage { path: None, class: "tile-image" }
+                                PlaylistImage { image: image.clone(), class: "tile-image" }
                                 div { class: "tile-title", "{name}" }
                                 div { class: "tile-detail", {kind_label(*kind)} }
                             }
@@ -159,23 +207,130 @@ pub(super) fn PlaylistGrid() -> Element {
     }
 }
 
+/// Asks for a playlist's name and, if `choose_kind`, whether it is a List or a Set. The popup stays
+/// open until its owner closes it, so that `error` can say why the name wasn't accepted.
+#[component]
+fn NamePopup(
+    title: &'static str,
+    confirm: &'static str,
+    initial: String,
+    choose_kind: bool,
+    error: Signal<Option<String>>,
+    onsubmit: EventHandler<(PlaylistName, PlaylistKind)>,
+    oncancel: EventHandler,
+) -> Element {
+    let mut name = use_signal(|| initial.clone());
+    let mut kind = use_signal(|| PlaylistKind::List);
+
+    rsx! {
+        Popup { title, oncancel,
+            form {
+                class: "popup-form",
+                onsubmit: move |event| {
+                    event.prevent_default();
+                    match PlaylistName::new(&name()) {
+                        Ok(name) => onsubmit.call((name, kind())),
+                        Err(refused) => error.set(Some(refused.to_string())),
+                    }
+                },
+                input {
+                    r#type: "text",
+                    placeholder: "Name",
+                    value: name,
+                    autofocus: true,
+                    oninput: move |event| {
+                        name.set(event.value());
+                        error.set(None);
+                    },
+                }
+                if choose_kind {
+                    div { class: "popup-choice",
+                        for each in [PlaylistKind::List, PlaylistKind::Set] {
+                            label { key: "{kind_label(each)}",
+                                input {
+                                    r#type: "radio",
+                                    name: "kind",
+                                    checked: kind() == each,
+                                    onchange: move |_| kind.set(each),
+                                }
+                                {kind_label(each)}
+                            }
+                        }
+                    }
+                }
+                PopupError { error: error() }
+                PopupButtons { confirm, oncancel }
+            }
+        }
+    }
+}
+
+/// Creates an empty playlist, then opens its page. `onclose` is called when it is cancelled or the
+/// playlist is created.
+#[component]
+fn NewPlaylistPopup(onclose: EventHandler) -> Element {
+    let library = use_context::<SharedLibrary>();
+    let navigator = use_context::<Navigator>();
+    let mut error = use_signal(|| None::<String>);
+
+    rsx! {
+        NamePopup {
+            title: "New playlist",
+            confirm: "Create",
+            initial: String::new(),
+            choose_kind: true,
+            error,
+            oncancel: onclose,
+            onsubmit: move |(name, kind)| {
+                let library = library.clone();
+                spawn(async move {
+                    let created = library.query(move |library| match kind {
+                        PlaylistKind::List => Playlist::<List>::create(name, library),
+                        PlaylistKind::Set => Playlist::<Set>::create(name, library),
+                    }).await;
+                    match created {
+                        Ok(file) => {
+                            onclose.call(());
+                            navigator.open(View::Playlist(file));
+                        },
+                        Err(refused) => error.set(Some(refused.to_string())),
+                    }
+                });
+            },
+        }
+    }
+}
+
 struct PlaylistDetails {
     name: PlaylistName,
     kind: PlaylistKind,
+    image: Option<Image>,
     tracks: Vec<Arc<Play>>,
     /// How many entries were left out, because they aren't in the library.
     missing: usize,
     unknown_type: Option<UnknownType>,
 }
 
-/// A List's tracks in order, or a Set's grouped by album.
+/// A popup that a playlist's page can open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PagePopup {
+    Rename,
+    Delete,
+}
+
+/// A List's tracks in order, or a Set's grouped by album. Its name and image can be changed, and it
+/// can be deleted.
 #[component]
 pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
     let navigator = use_context::<Navigator>();
     let enqueuer = use_context::<Enqueuer>();
+    let mut popup = use_signal(|| None::<PagePopup>);
+    // Changed to read the playlist again, such as once its image is.
+    let mut revision = use_signal(|| 0_u32);
     let details = use_query({
         let file = file.clone();
         move || {
+            revision();
             let file = file.clone();
             move |library: &mut Library| -> Result<_, storage::Error> {
                 let (playlist, unknown_type) = file.read(library)?;
@@ -186,6 +341,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                 Ok(PlaylistDetails {
                     name: playlist.name().clone(),
                     kind: playlist.kind(),
+                    image: Image::read(&file, library.data_dir()),
                     tracks,
                     missing,
                     unknown_type,
@@ -196,19 +352,49 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
 
     rsx! {
         div { class: "page",
-            {loaded(&details.read(), |PlaylistDetails { name, kind, tracks, missing, unknown_type }| {
+            {loaded(&details.read(), |PlaylistDetails { name, kind, image, tracks, missing, unknown_type }| {
                 let item = Enqueue::playlist(*kind, file.clone(), name.clone());
                 let kind_label = kind_label(*kind);
                 rsx! {
+                    match popup() {
+                        Some(PagePopup::Rename) => rsx! {
+                            RenamePopup {
+                                file: file.clone(),
+                                name: name.clone(),
+                                onclose: move |_| popup.set(None),
+                                onrenamed: move |_| revision += 1,
+                            }
+                        },
+                        Some(PagePopup::Delete) => rsx! {
+                            DeletePopup { file: file.clone(), name: name.clone(), onclose: move |_| popup.set(None) }
+                        },
+                        None => rsx! {},
+                    }
                     div { class: "album-page",
                         BackButton {}
                         div { class: "album-header",
-                            ArtworkImage { path: None, class: "album-cover" }
+                            ImagePicker {
+                                file: file.clone(),
+                                image: image.clone(),
+                                onchange: move |_| revision += 1,
+                            }
                             div { class: "album-info",
                                 h1 { "{name}" }
                                 div { class: "detail", {format!("{kind_label} · {}", count(tracks.len(), "track"))} }
                             }
                             div { class: "album-actions",
+                                div { class: "play-buttons",
+                                    button {
+                                        class: "action",
+                                        onclick: move |_| popup.set(Some(PagePopup::Rename)),
+                                        "Rename"
+                                    }
+                                    button {
+                                        class: "action",
+                                        onclick: move |_| popup.set(Some(PagePopup::Delete)),
+                                        "Delete"
+                                    }
+                                }
                                 PlayButtons { item }
                             }
                         }
@@ -233,6 +419,140 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
     }
 }
 
+/// Renames a playlist. That moves its file, so the page is replaced by the new file's.
+/// `onrenamed` is called first, to read the playlist again in case its file is the same.
+#[component]
+fn RenamePopup(
+    file: PlaylistFile,
+    name: PlaylistName,
+    onclose: EventHandler,
+    onrenamed: EventHandler,
+) -> Element {
+    let library = use_context::<SharedLibrary>();
+    let navigator = use_context::<Navigator>();
+    let mut error = use_signal(|| None::<String>);
+
+    rsx! {
+        NamePopup {
+            title: "Rename playlist",
+            confirm: "Rename",
+            initial: name.to_string(),
+            choose_kind: false,
+            error,
+            oncancel: onclose,
+            onsubmit: move |(name, _)| {
+                let (library, file) = (library.clone(), file.clone());
+                spawn(async move {
+                    match library.query(move |library| file.rename(name, library)).await {
+                        Ok(renamed) => {
+                            onrenamed.call(());
+                            onclose.call(());
+                            navigator.replace(View::Playlist(renamed));
+                        },
+                        Err(refused) => error.set(Some(refused.to_string())),
+                    }
+                });
+            },
+        }
+    }
+}
+
+/// Deletes a playlist and its image permanently, once confirmed, then goes back.
+#[component]
+fn DeletePopup(file: PlaylistFile, name: PlaylistName, onclose: EventHandler) -> Element {
+    let library = use_context::<SharedLibrary>();
+    let navigator = use_context::<Navigator>();
+    let mut error = use_signal(|| None::<String>);
+
+    rsx! {
+        Popup { title: "Delete playlist", oncancel: onclose,
+            form {
+                class: "popup-form",
+                onsubmit: move |event| {
+                    event.prevent_default();
+                    let (library, file) = (library.clone(), file.clone());
+                    spawn(async move {
+                        match library.query(move |library| file.delete(library.data_dir())).await {
+                            Ok(()) => {
+                                onclose.call(());
+                                navigator.back();
+                            },
+                            Err(failed) => error.set(Some(failed.to_string())),
+                        }
+                    });
+                },
+                p { "{name} will be deleted, with its image. This can't be undone." }
+                PopupError { error: error() }
+                PopupButtons { confirm: "Delete", oncancel: onclose }
+            }
+        }
+    }
+}
+
+/// A playlist's image, which picks a new one with the system's file picker when selected, and a
+/// button to remove it. `onchange` is called once it has changed.
+#[component]
+fn ImagePicker(file: PlaylistFile, image: Option<Image>, onchange: EventHandler) -> Element {
+    let library = use_context::<SharedLibrary>();
+    let notices = use_context::<NoticeList>();
+    let has_image = image.is_some();
+
+    rsx! {
+        div { class: "image-picker",
+            label { title: "Choose an image",
+                input {
+                    r#type: "file",
+                    accept: ".jpg,.jpeg,.png,.webp,.svg",
+                    onchange: {
+                        let (library, file) = (library.clone(), file.clone());
+                        move |event: FormEvent| {
+                            let Some(source) = event.files().first().map(|picked| picked.path()) else {
+                                return;
+                            };
+                            let file = file.clone();
+                            change_image(library.clone(), notices, onchange, move |library| {
+                                file.set_image(library.data_dir(), &source).map(drop)
+                            });
+                        }
+                    },
+                }
+                PlaylistImage { image, class: "album-cover" }
+            }
+            if has_image {
+                button {
+                    class: "remove-image",
+                    title: "Remove the image",
+                    onclick: {
+                        let (library, file) = (library.clone(), file.clone());
+                        move |_| {
+                            let file = file.clone();
+                            change_image(library.clone(), notices, onchange, move |library| {
+                                Ok(file.remove_image(library.data_dir())?)
+                            });
+                        }
+                    },
+                    "×"
+                }
+            }
+        }
+    }
+}
+
+/// Changes a playlist's image in the background, then calls `onchange`, or says why it couldn't.
+fn change_image(
+    library: SharedLibrary,
+    mut notices: NoticeList,
+    onchange: EventHandler,
+    change: impl FnOnce(&mut Library) -> Result<(), PlaylistError> + Send + 'static,
+) {
+    spawn(async move {
+        match library.query(change).await {
+            Ok(()) => onchange.call(()),
+            Err(error) => notices.push(format!("can't change the playlist's image: {error}")),
+        }
+    });
+}
+
 /// Opens a page from within a row, without also selecting the row.
 fn open_from_row(navigator: Navigator, view: View) -> impl FnMut(MouseEvent) {
     move |event| {
@@ -242,8 +562,8 @@ fn open_from_row(navigator: Navigator, view: View) -> impl FnMut(MouseEvent) {
 }
 
 /// A List's tracks, in order, with their covers, album artists and albums in columns, as in the
-/// History tab. A track's own artist follows its title if it differs from the album artist. Each is added
-/// to the queue alone when selected.
+/// History tab. A track's own artist follows its title if it differs from the album artist. Each is
+/// added to the queue alone when selected.
 fn list_tracks(tracks: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -> Element {
     rsx! {
         ol { class: "tracks",
