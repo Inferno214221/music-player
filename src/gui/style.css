@@ -612,6 +612,13 @@ input[type="range"] {
     bottom: 0;
     max-width: 60%;
     padding: 30px;
+    text-align: left;
+}
+
+/* Opens the artist's songs page. Brightens rather than gaining a background. */
+.hero-name:hover {
+    background: none;
+    filter: brightness(1.15);
 }
 
 .hero-name h1 {

@@ -45,6 +45,8 @@ impl Tab {
 pub(super) enum View {
     Tab(Tab),
     Artist(ArtistDir),
+    /// Every track that an artist would queue, grouped by album.
+    ArtistSongs(ArtistDir),
     Album(AlbumDir),
     Playlist(PlaylistFile),
 }

@@ -7,7 +7,7 @@ use super::{
     library::SharedLibrary,
     navigation::{Navigator, Tab, View},
     notices::NoticeList,
-    pages::{AlbumPage, ArtistPage},
+    pages::{AlbumPage, ArtistPage, ArtistSongsPage},
     playlists::{PlaylistFilterControls, PlaylistGrid, PlaylistPage, PlaylistsTab},
     sorting::{AlbumSortControls, ArtistAlbumSortControls, ArtistSortControls},
 };
@@ -47,7 +47,7 @@ pub(super) fn Content() -> Element {
                     View::Tab(Tab::Artists) => rsx! { ArtistSortControls {} },
                     View::Tab(Tab::Albums) => rsx! { AlbumSortControls {} },
                     View::Tab(Tab::Playlists) => rsx! { PlaylistFilterControls {} },
-                    View::Artist(_) => rsx! { ArtistAlbumSortControls {} },
+                    View::Artist(_) | View::ArtistSongs(_) => rsx! { ArtistAlbumSortControls {} },
                     _ => rsx! {},
                 }
             }
@@ -58,6 +58,7 @@ pub(super) fn Content() -> Element {
                 View::Tab(Tab::Playlists) => rsx! { PlaylistGrid {} },
                 View::Tab(Tab::History) => rsx! { HistoryTab {} },
                 View::Artist(dir) => rsx! { ArtistPage { key: "{dir}", dir } },
+                View::ArtistSongs(dir) => rsx! { ArtistSongsPage { key: "{dir}", dir } },
                 View::Album(dir) => rsx! { AlbumPage { key: "{dir}", dir } },
                 View::Playlist(file) => rsx! {
                     PlaylistPage { key: "{file}", file }
