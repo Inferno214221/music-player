@@ -197,7 +197,7 @@ pub(super) fn HistoryTab() -> Element {
                                 }
                             }
                         },
-                        "Loading…"
+                        "Loading..."
                     }
                 }
             } else if loaded.played.is_empty() && loaded.hidden == 0 {

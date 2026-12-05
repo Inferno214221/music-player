@@ -109,7 +109,7 @@ pub(super) fn loaded<T>(
     show: impl FnOnce(&T) -> Element,
 ) -> Element {
     match rows {
-        None => rsx! { div { class: "status", "Loading…" } },
+        None => rsx! { div { class: "status", "Loading..." } },
         Some(Err(error)) => rsx! { div { class: "status", "{error}" } },
         Some(Ok(rows)) => show(rows),
     }

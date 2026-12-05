@@ -255,7 +255,7 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                             onclose.call(());
                         }
                     },
-                    "Add to Playlist…"
+                    "Add to Playlist"
                 }
                 if let Some(remove) = remove {
                     button {
@@ -301,7 +301,7 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                             item_menu.delete(saved.clone());
                             onclose.call(());
                         },
-                        "Delete…"
+                        "Delete"
                     }
                 }
             }
@@ -393,7 +393,7 @@ fn AddPopup(target: Target, onclose: EventHandler) -> Element {
             }
             PopupError { error: error() }
             div { class: "popup-buttons",
-                button { class: "action", onclick: move |_| creating.set(true), "New Playlist…" }
+                button { class: "action", onclick: move |_| creating.set(true), "New Playlist" }
                 button { class: "action", onclick: move |_| onclose.call(()), "Cancel" }
             }
         }
