@@ -4,12 +4,12 @@ use derive_more::{Display, Error, From};
 use diesel::QueryResult;
 use dioxus::prelude::*;
 
-use crate::{history::History, library::Library, state::Settings};
+use crate::{history::History, library::Library, state::Settings, storage};
 
 #[derive(Debug, Display, Error, From)]
 pub(super) enum QueryError {
     #[display("can't read the library: {_0}")]
-    Database(diesel::result::Error),
+    Storage(storage::Error),
     #[display("a query of the library stopped unexpectedly")]
     Stopped,
 }
@@ -35,9 +35,9 @@ impl SharedLibrary {
     }
 
     /// Runs a query on a blocking thread, waiting for any other query to finish first.
-    pub(super) async fn query<T: Send + 'static>(
+    pub(super) async fn query<T: Send + 'static, E: Into<storage::Error> + Send + 'static>(
         &self,
-        query: impl FnOnce(&mut Library) -> QueryResult<T> + Send + 'static,
+        query: impl FnOnce(&mut Library) -> Result<T, E> + Send + 'static,
     ) -> Result<T, QueryError> {
         let library = Arc::clone(&self.library);
         Self::run(move || query(&mut lock(&library))).await
@@ -58,12 +58,12 @@ impl SharedLibrary {
         Self::run(move || lock(&settings).set(&name, &value)).await
     }
 
-    async fn run<T: Send + 'static>(
-        query: impl FnOnce() -> QueryResult<T> + Send + 'static,
+    async fn run<T: Send + 'static, E: Into<storage::Error> + Send + 'static>(
+        query: impl FnOnce() -> Result<T, E> + Send + 'static,
     ) -> Result<T, QueryError> {
         let result = tokio::task::spawn_blocking(query).await;
         let rows = result.map_err(|_| QueryError::Stopped)?;
-        Ok(rows?)
+        rows.map_err(|error| QueryError::Storage(error.into()))
     }
 }
 
