@@ -174,7 +174,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - **Set**: a deduplicated list of tracks in library order. Stored as `.m3u`, sorted and deduplicated on load. Other `Enqueue` items are decomposed when added. Missing entries are written at the end, sorted by path.
 - Lists and Sets are in the same directory, so they can't share a name.
 - A playlist's file name is its name, with each of `*:<>?|"/.` replaced by `_`. The name itself is stored in the file, as `#PLAYLIST:`, and falls back to the file name if missing.
-- A Set's file says that it is one, with the custom directive `#PLAYLISTTYPE:Set`, whose value ignores case. Any other file is a List, and Lists don't have the directive.
+- A Set's file says that it is one, with the custom directive `#PLAYLISTTYPE:Set`, whose value ignores case. Any other file is a List, and Lists don't need the directive, though `List` is accepted. Any other value is read as a List, with a warning when the playlist is queued or its page is opened.
 - A queued playlist is read as whichever kind its file is then.
 - Lists and Sets are separate `Enqueue` items, as Queries will be.
 - A playlist may have an image, picked in the interface and copied next to its file, with the same name. Renaming or deleting the playlist does the same to its image.
