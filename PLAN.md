@@ -74,8 +74,7 @@ One directory per library, outside the music directory:
   library.sqlite    rebuildable from files
   history.sqlite    permanent
   state.sqlite      queue, playback position, volume and the interface's settings
-  lists/*.m3u
-  sets/*.m3u
+  playlists/*.m3u   Lists and Sets together
   queries/*.sql
 ```
 
@@ -173,8 +172,10 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - **List**: an ordered list of tracks. Other `Enqueue` items are decomposed when added.
 - Missing entries in playlists and sets are never queued, because their metadata isn't available. Files are never rewritten automatically to remove them.
 - **Set**: a deduplicated list of tracks in library order. Stored as `.m3u`, sorted and deduplicated on load. Other `Enqueue` items are decomposed when added. Missing entries are written at the end, sorted by path.
-- A List and a Set may share a name, because they are in different directories.
+- Lists and Sets are in the same directory, so they can't share a name.
 - A playlist's file name is its name, with each of `*:<>?|"/.` replaced by `_`. The name itself is stored in the file, as `#PLAYLIST:`, and falls back to the file name if missing.
+- A Set's file says that it is one, with the custom directive `#PLAYLISTTYPE:Set`, whose value ignores case. Any other file is a List, and Lists don't have the directive.
+- A queued playlist is read as whichever kind its file is then.
 - Lists and Sets are separate `Enqueue` items, as Queries will be.
 - A playlist may have an image, picked in the interface and copied next to its file, with the same name. Renaming or deleting the playlist does the same to its image.
 - **Query**: a saved, read-only `.sql` file, queued as one `Enqueue` item. It can read the library and history.
@@ -249,6 +250,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 ### Playlists tab
 
 - Lists and Sets together, each labelled with its type, with a filter to show only Lists or only Sets. Ordered by name **(proposed)**.
+- The filter isn't saved. It shows every playlist whenever the tab is opened.
 - Lists and Sets can be created, renamed and deleted. Each opens its own page.
 - A playlist's page is laid out like an album page, with its image, name and type, Play and Shuffle, and a Back button.
 - A List's tracks are shown in order. A Set's are grouped by album, then album artist, in columns like the queue's.
