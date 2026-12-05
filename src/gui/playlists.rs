@@ -474,7 +474,8 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                             }
                             div { class: "album-info",
                                 h1 { "{name}" }
-                                div { class: "detail", "{kind_label} ({summary})" }
+                                div { class: "detail", {kind_label} }
+                                div { class: "detail", "{summary}" }
                             }
                             div { class: "album-actions",
                                 div { class: "play-buttons",
