@@ -8,10 +8,8 @@ use super::{
     artwork::ArtworkImage,
     enqueue::Enqueuer,
     format_time,
-    layout::SavedLayout,
-    library::{SharedLibrary, loaded, use_query},
+    library::{loaded, use_query},
     navigation::{Navigator, View},
-    notices::NoticeList,
     pages::{BackButton, PlayButtons, track_number},
 };
 use crate::{
@@ -32,8 +30,7 @@ pub(super) enum PlaylistFilter {
 
 impl PlaylistFilter {
     /// Every filter, in the order shown.
-    pub(super) const ALL: [PlaylistFilter; 3] =
-        [PlaylistFilter::All, PlaylistFilter::Lists, PlaylistFilter::Sets];
+    const ALL: [PlaylistFilter; 3] = [PlaylistFilter::All, PlaylistFilter::Lists, PlaylistFilter::Sets];
 
     fn label(self) -> &'static str {
         match self {
@@ -41,19 +38,6 @@ impl PlaylistFilter {
             PlaylistFilter::Lists => "Lists",
             PlaylistFilter::Sets => "Sets",
         }
-    }
-
-    /// The name that it is saved as.
-    pub(super) fn name(self) -> &'static str {
-        match self {
-            PlaylistFilter::All => "all",
-            PlaylistFilter::Lists => "lists",
-            PlaylistFilter::Sets => "sets",
-        }
-    }
-
-    pub(super) fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|filter| filter.name() == name)
     }
 
     fn shows(self, file: &AnyPlaylistFile) -> bool {
@@ -74,9 +58,23 @@ impl PlaylistFilter {
     }
 }
 
-/// The filter in use, which the tab follows. Cheap to copy.
+/// The filter in use, which the tab follows. It isn't saved, and every visit to the tab starts with
+/// every playlist shown. Cheap to copy.
 #[derive(Clone, Copy)]
-pub(super) struct ShownPlaylists(pub(super) Signal<PlaylistFilter>);
+pub(super) struct ShownPlaylists(Signal<PlaylistFilter>);
+
+impl ShownPlaylists {
+    pub(super) fn new() -> Self {
+        ShownPlaylists(Signal::new(PlaylistFilter::default()))
+    }
+
+    /// Shows every playlist again.
+    pub(super) fn reset(mut self) {
+        if *self.0.peek() != PlaylistFilter::default() {
+            self.0.set(PlaylistFilter::default());
+        }
+    }
+}
 
 /// The kind of a playlist, as shown in the interface.
 fn kind_label(file: &AnyPlaylistFile) -> &'static str {
@@ -102,26 +100,18 @@ fn missing_text(missing: usize) -> String {
     }
 }
 
-/// Chooses which kinds of playlist are shown, and saves the choice.
+/// Chooses which kinds of playlist are shown.
 #[component]
 pub(super) fn PlaylistFilterControls() -> Element {
-    let library = use_context::<SharedLibrary>();
-    let notices = use_context::<NoticeList>();
     let ShownPlaylists(mut filter) = use_context();
 
     rsx! {
         div { class: "sort filter",
             for each in PlaylistFilter::ALL {
                 button {
-                    key: "{each.name()}",
+                    key: "{each.label()}",
                     class: if each == filter() { "tab open" } else { "tab" },
-                    onclick: {
-                        let library = library.clone();
-                        move |_| {
-                            filter.set(each);
-                            SavedLayout::save_playlist_filter(library.clone(), notices, each);
-                        }
-                    },
+                    onclick: move |_| filter.set(each),
                     {each.label()}
                 }
             }

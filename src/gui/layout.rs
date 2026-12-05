@@ -1,6 +1,5 @@
-//! How the window is laid out: the last open tab, whether the queue is expanded, the sidebar's
-//! width and which playlists are shown, which are saved and restored at the next launch, and which
-//! regions fit in the window.
+//! How the window is laid out: the last open tab, whether the queue is expanded and the sidebar's
+//! width, which are saved and restored at the next launch, and which regions fit in the window.
 
 use dioxus::{
     desktop::{
@@ -12,7 +11,7 @@ use dioxus::{
     prelude::*,
 };
 
-use super::{library::SharedLibrary, navigation::Tab, notices::NoticeList, playlists::PlaylistFilter};
+use super::{library::SharedLibrary, navigation::Tab, notices::NoticeList};
 use crate::state::Settings;
 
 /// How the window is laid out at its size: which breakpoints it is below, and how wide the sidebar
@@ -128,14 +127,12 @@ pub(super) struct SavedLayout {
     pub(super) tab: Tab,
     pub(super) queue_expanded: bool,
     pub(super) sidebar_width: f64,
-    pub(super) playlist_filter: PlaylistFilter,
 }
 
 impl SavedLayout {
     const TAB: &str = "tab";
     const QUEUE_EXPANDED: &str = "queue.expanded";
     const SIDEBAR_WIDTH: &str = "sidebar.width";
-    const PLAYLIST_FILTER: &str = "playlists.filter";
 
     /// Reads the layout that was saved, using the default for any part that wasn't or can't be
     /// read.
@@ -150,20 +147,7 @@ impl SavedLayout {
                 .and_then(|value| value.parse().ok())
                 .filter(|width: &f64| width.is_finite())
                 .unwrap_or(WindowFit::MIN_SIDEBAR),
-            playlist_filter: read(Self::PLAYLIST_FILTER)
-                .and_then(|name| PlaylistFilter::from_name(&name))
-                .unwrap_or_default(),
         }
-    }
-
-    /// Saves which playlists are shown, in the background.
-    pub(super) fn save_playlist_filter(
-        library: SharedLibrary,
-        notices: NoticeList,
-        filter: PlaylistFilter,
-    ) {
-        let what = "which playlists are shown";
-        Self::save(library, notices, Self::PLAYLIST_FILTER, filter.name().to_owned(), what);
     }
 
     /// Saves the tab that was opened, in the background.
@@ -202,7 +186,7 @@ impl SavedLayout {
 mod tests {
     use dioxus::desktop::LogicalSize;
 
-    use super::{PlaylistFilter, SavedLayout, Tab, WindowFit};
+    use super::{SavedLayout, Tab, WindowFit};
     use crate::{fixture::Fixture, state::Settings};
 
     fn fit(width: f64, height: f64, sidebar: f64) -> (bool, bool, f64) {
@@ -256,25 +240,24 @@ mod tests {
         SavedLayout::load(&mut settings)
     }
 
-    fn parts(layout: SavedLayout) -> (Tab, bool, f64, PlaylistFilter) {
-        (layout.tab, layout.queue_expanded, layout.sidebar_width, layout.playlist_filter)
+    fn parts(layout: SavedLayout) -> (Tab, bool, f64) {
+        (layout.tab, layout.queue_expanded, layout.sidebar_width)
     }
 
     #[test]
     fn defaults_when_nothing_is_saved() {
-        assert_eq!(parts(load(&[])), (Tab::Artists, false, 360.0, PlaylistFilter::All));
+        assert_eq!(parts(load(&[])), (Tab::Artists, false, 360.0));
     }
 
     #[test]
     fn restores_what_was_saved() {
-        for (tab, filter) in Tab::ALL.into_iter().zip(PlaylistFilter::ALL.into_iter().cycle()) {
+        for tab in Tab::ALL {
             let layout = load(&[
                 (SavedLayout::TAB, tab.name()),
                 (SavedLayout::QUEUE_EXPANDED, "true"),
                 (SavedLayout::SIDEBAR_WIDTH, "480"),
-                (SavedLayout::PLAYLIST_FILTER, filter.name()),
             ]);
-            assert_eq!(parts(layout), (tab, true, 480.0, filter));
+            assert_eq!(parts(layout), (tab, true, 480.0));
         }
     }
 
@@ -284,9 +267,8 @@ mod tests {
             (SavedLayout::TAB, "Artists"),
             (SavedLayout::QUEUE_EXPANDED, "1"),
             (SavedLayout::SIDEBAR_WIDTH, "wide"),
-            (SavedLayout::PLAYLIST_FILTER, "Lists"),
         ]);
-        assert_eq!(parts(layout), (Tab::Artists, false, 360.0, PlaylistFilter::All));
+        assert_eq!(parts(layout), (Tab::Artists, false, 360.0));
         let layout = load(&[(SavedLayout::SIDEBAR_WIDTH, "inf")]);
         assert_eq!(layout.sidebar_width, 360.0);
     }

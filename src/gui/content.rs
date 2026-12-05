@@ -17,7 +17,7 @@ use super::{
 pub(super) fn Content() -> Element {
     let saved = use_context::<SavedLayout>();
     let navigator = use_context_provider(|| Navigator::new(saved.tab));
-    use_context_provider(|| ShownPlaylists(Signal::new(saved.playlist_filter)));
+    let shown_playlists = use_context_provider(ShownPlaylists::new);
     let library = use_context::<SharedLibrary>();
     let notices = use_context::<NoticeList>();
     let tab = navigator.tab();
@@ -33,6 +33,9 @@ pub(super) fn Content() -> Element {
                         onclick: {
                             let library = library.clone();
                             move |_| {
+                                if each == Tab::Playlists {
+                                    shown_playlists.reset();
+                                }
                                 navigator.open_tab(each);
                                 SavedLayout::save_tab(library.clone(), notices, each);
                             }
