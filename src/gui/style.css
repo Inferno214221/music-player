@@ -986,11 +986,16 @@ input[type="range"] {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin: 0 30px 16px;
+    margin: 0 22px 8px;
+    padding: 8px;
+    background-color: var(--inf-grey3);
+    border-radius: 8px;
+    border: 1px solid #000;
 }
 
 .query-editor textarea {
-    min-height: 10em;
+    min-height: 1em;
+    max-height: 20em;
     padding: 8px;
     border: 1px solid #000;
     border-radius: 4px;
@@ -1002,6 +1007,7 @@ input[type="range"] {
     /* SQL can be selected and edited, unlike the rest of the interface. */
     -webkit-user-select: text;
     user-select: text;
+    field-sizing: content;
 }
 
 .query-editor textarea:focus {
