@@ -219,9 +219,17 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                 }
             },
             div {
-                class: if single { "entry-item single" } else { "entry-item" },
+                class: "entry-item",
+                class: if single { "single" },
+                class: if !draggable { "fixed" },
                 draggable: if draggable { "true" } else { "false" },
-                ondragstart: move |_| drag.set(Some(Drag { id, from: index, over: None })),
+                ondragstart: move |event| {
+                    if draggable {
+                        drag.set(Some(Drag { id, from: index, over: None }));
+                    } else {
+                        event.prevent_default();
+                    }
+                },
                 ondragend: move |_| drag.set(None),
                 onclick: move |_| {
                     if single {

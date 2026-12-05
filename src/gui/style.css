@@ -187,6 +187,12 @@ input[type="range"] {
     -webkit-user-drag: element;
 }
 
+/* An open Set's entries, which keep its order. */
+.entry-item.fixed {
+    cursor: default;
+    -webkit-user-drag: none;
+}
+
 .entry.current .entry-item {
     border-left: 3px solid var(--inf-blue1);
     padding-left: 9px;
