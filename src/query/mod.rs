@@ -32,18 +32,7 @@ impl QueryFile {
     const DIR: &str = "queries";
 
     /// What a new query starts with: every track, in library order.
-    const EXAMPLE: &str = "\
--- Every track, in library order. Rows are tracks, albums or artists, by whichever of track_path,
--- album_dir and artist_dir the query has first.
-SELECT track.track_path
-FROM track
-JOIN album ON album.album_dir = track.album_dir
-JOIN artist ON artist.artist_dir = album.artist_dir
-ORDER BY
-    artist.sort_name, artist.artist_dir,
-    coalesce(album.original_date, album.date), album.title, album.album_dir,
-    track.disc_number, track.track_number, track.track_path
-";
+    const EXAMPLE: &str = include_str!("example.sql");
 
     /// The file named after a query, which is also its name.
     pub fn for_name(name: &PlaylistName) -> Self {
