@@ -281,8 +281,15 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 
 ### Editing in place of the queue
 
-- A playlist can be opened in the sidebar in place of the queue, so that it can be quickly built and edited.
-- The queue's header then shows the playlist's name followed by "(List)" or "(Set)", and Clear becomes Close.
+- A playlist can be opened in the sidebar in place of the queue, so that it can be quickly built and edited. "Edit in sidebar" opens it, from a button on its page, beside Rename and Delete, and from its right-click menu.
+- The queue's header then shows the playlist's name followed by "(List)" or "(Set)", and Clear becomes Close. Save is hidden.
+- Opening a playlist puts the queue aside, with its position, and the playlist becomes the queue, paused at its first track. It is played like the queue, and selecting a track jumps to it.
+- Closing it brings the queue back, paused where it was. Nothing about playing the playlist is kept. Opening another playlist closes the first, without bringing the queue back in between.
+- While a playlist is open, the saved queue is the one that was put aside, so a restart brings back the queue, not the playlist.
+- The sidebar uses the queue's styles. A List's tracks are each an entry, which can be dragged to reorder it. A Set's tracks are grouped into an entry for each album, like a queued album, and can't be dragged.
+- Each change is written to the playlist's file, and the sidebar is rebuilt from it, so a Set stays in library order. The current track keeps playing if it is still in the playlist.
+- Entries and tracks are removed from the playlist by the queue's buttons and menus. Decompose isn't offered.
+- While a playlist is open, Enqueue becomes "Add to" the playlist's name, wherever it is, and selecting what would usually be queued, such as a track on an album's page, adds it to the playlist instead. Shuffle becomes "Shuffle into" the playlist, which adds the tracks in a shuffled order, and is hidden for a Set.
 
 ### Artist page
 
@@ -399,7 +406,10 @@ Not reused:
    3. Creating, renaming and deleting playlists, and their images. (done 2026-12-05)
    4. The right-click menu and the popup for adding to a playlist, on each page and in the queue, and saving the whole queue. (done 2026-12-05)
    5. Reordering and removing entries on a playlist's page. (done 2026-12-05)
-   6. Opening a playlist in place of the queue.
+   6. Opening a playlist in place of the queue. Done in smaller steps:
+      1. The player core: putting the queue aside and bringing it back, replacing the queue without interrupting the current track, and saving the queue that was put aside. Tests.
+      2. The sidebar: showing an open playlist, with its header and Close, editing it there, and Edit in sidebar.
+      3. Elsewhere: Enqueue and Shuffle adding to the open playlist, and selections that usually queue adding to it.
 6. **SQL queries**
 7. **Further modifiers**: track and duration limits, and nesting in the GUI.
 8. **Suspend to background**: provide a tray icon and continue playback when main window is closed.
