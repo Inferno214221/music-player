@@ -10,6 +10,7 @@ use super::{
     notices::NoticeList,
     playlists::{DeletePopup, EntryChange, Image, NamePopup, NewKind, PlaylistChanges, PlaylistEditor, PlaylistImage, SavedFile, count, kind_label},
     popup::{Popup, PopupError},
+    queries::open_in_editor,
     sidebar_playlist::SidebarPlaylist,
 };
 use crate::{
@@ -160,7 +161,8 @@ pub(super) fn ItemMenus() -> Element {
 }
 
 /// Enqueue, Shuffle, "Add to playlist", Remove where the item can be removed from what shows it,
-/// and Delete for a playlist, at the pointer. Pressing anywhere outside it, or Escape, closes it.
+/// "Edit in Sidebar" for a playlist, "Open in Editor" for a query, and Delete for either, at the
+/// pointer. Pressing anywhere outside it, or Escape, closes it.
 #[component]
 fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let enqueuer = use_context::<Enqueuer>();
@@ -168,6 +170,8 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let remote = use_context::<Remote>();
     let editor = PlaylistEditor::use_new();
     let sidebar_playlist = use_context::<SidebarPlaylist>();
+    let library = use_context::<SharedLibrary>();
+    let notices = use_context::<NoticeList>();
     let OpenMenu { x, y, target, remove } = open;
     let enqueue = target.item().cloned();
     let enqueue_label = enqueuer.enqueue_label();
@@ -177,14 +181,22 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
         .filter(|item| !item.is_track() && shuffle_label.is_some())
         .map(|item| item.clone().shuffled());
     let saved = target.saved();
-    // Only a playlist can be opened in the sidebar.
-    let playlist = match &saved {
-        Some((SavedFile::Playlist(file), _)) => Some(file.clone()),
-        _ => None,
+    // A playlist can be opened in the sidebar, and a query in another application.
+    let (playlist, query) = match &saved {
+        Some((SavedFile::Playlist(file), _)) => (Some(file.clone()), None),
+        Some((SavedFile::Query(file), _)) => (None, Some(file.clone())),
+        None => (None, None),
     };
     // Kept within the window, as far as the menu's size. Its width is fixed in the styles, and
     // its height is about 31 px for each entry, plus its padding and border.
-    let entries = 1 + [enqueue.is_some(), shuffle.is_some(), remove.is_some(), playlist.is_some(), saved.is_some()]
+    let entries = 1 + [
+        enqueue.is_some(),
+        shuffle.is_some(),
+        remove.is_some(),
+        playlist.is_some(),
+        query.is_some(),
+        saved.is_some(),
+    ]
         .into_iter()
         .filter(|&shown| shown)
         .count();
@@ -272,6 +284,15 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                             onclose.call(());
                         },
                         "Edit in Sidebar"
+                    }
+                }
+                if let Some(file) = query {
+                    button {
+                        onclick: move |_| {
+                            open_in_editor(library.clone(), notices, file.clone());
+                            onclose.call(());
+                        },
+                        "Open in Editor"
                     }
                 }
                 if let Some(saved) = saved {

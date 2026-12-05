@@ -3,7 +3,7 @@
 use std::{io, path::Path, process::Command, sync::Arc, thread};
 
 use diesel::OptionalExtension;
-use dioxus::prelude::*;
+use dioxus::{core::spawn_forever, prelude::*};
 
 use super::{
     TrackSummary,
@@ -271,17 +271,7 @@ fn QueryEditor(file: QueryFile, saved: String, onreload: EventHandler) -> Elemen
                     title: "Open the file in the default application for it",
                     onclick: {
                         let (library, file) = (library.clone(), file.clone());
-                        move |_| {
-                            let (library, file) = (library.clone(), file.clone());
-                            spawn(async move {
-                                let opened = library.query(move |library| {
-                                    open_externally(&file.path(library.data_dir()))
-                                }).await;
-                                if let Err(error) = opened {
-                                    notices.error(format!("can't open the query: {error}"));
-                                }
-                            });
-                        }
+                        move |_| open_in_editor(library.clone(), notices, file.clone())
                     },
                     "Open in Editor"
                 }
@@ -294,6 +284,17 @@ fn QueryEditor(file: QueryFile, saved: String, onreload: EventHandler) -> Elemen
             }
         }
     }
+}
+
+/// Opens a query's file in the system's default application for it, or says why it couldn't. This
+/// continues even if what asked, such as the menu, closes.
+pub(super) fn open_in_editor(library: SharedLibrary, mut notices: NoticeList, file: QueryFile) {
+    spawn_forever(async move {
+        let opened = library.query(move |library| open_externally(&file.path(library.data_dir()))).await;
+        if let Err(error) = opened {
+            notices.error(format!("can't open the query: {error}"));
+        }
+    });
 }
 
 /// Opens a file in the system's default application for it. Nothing waits for it, except a
