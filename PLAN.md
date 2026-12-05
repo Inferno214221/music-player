@@ -398,7 +398,7 @@ Not reused:
    2. The Playlists tab, with its filter, and a page for each playlist, with Play and Shuffle. Missing entries are hidden and counted. (done 2026-12-05)
    3. Creating, renaming and deleting playlists, and their images. (done 2026-12-05)
    4. The right-click menu and the popup for adding to a playlist, on each page and in the queue, and saving the whole queue. (done 2026-12-05)
-   5. Reordering and removing entries on a playlist's page.
+   5. Reordering and removing entries on a playlist's page. (done 2026-12-05)
    6. Opening a playlist in place of the queue.
 6. **SQL queries**
 7. **Further modifiers**: track and duration limits, and nesting in the GUI.
