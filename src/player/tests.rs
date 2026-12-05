@@ -175,6 +175,16 @@ impl Player {
         Entry::resolve(item, &mut self.library).unwrap().0.unwrap()
     }
 
+    /// An entry for each track, by name, as an open List has.
+    fn track_entries(&mut self, names: &[&str]) -> Vec<Entry> {
+        names.iter()
+            .map(|name| {
+                let item = Enqueue::Track(format!("A/{}/{name}.flac", &name[..1]).as_str().into());
+                Entry::resolve(item, &mut self.library).unwrap().0.unwrap()
+            })
+            .collect()
+    }
+
     fn enqueue(&mut self, album: &str, index: Option<usize>) {
         let entry = self.entry(album);
         self.send(Command::Enqueue(entry, index));
@@ -628,6 +638,75 @@ fn restoring_drops_missing_tracks() {
     let player = player.restart();
     assert_eq!(player.current().as_deref(), Some("X2"));
     assert!(player.notices.lock().unwrap().is_empty());
+}
+
+#[test]
+fn setting_the_queue_aside_pauses_at_the_first_track_and_bringing_it_back_restores_it() {
+    let mut player = Player::playing();
+    player.play_to(500);
+    let entries = player.track_entries(&["Y2", "X3"]);
+    player.send(Command::SetAside(entries));
+    assert_eq!(player.current().as_deref(), Some("Y2"));
+    assert!(player.core.state().paused);
+    assert_eq!((player.output.playing(), player.core.position()), (None, Duration::ZERO));
+    player.send(Command::Play);
+    player.assert_playing("Y2", Some("X3"));
+
+    // Setting another aside keeps the first queue aside.
+    let entries = player.track_entries(&["Y1"]);
+    player.send(Command::SetAside(entries));
+    assert_eq!(player.current().as_deref(), Some("Y1"));
+    assert!(player.core.state().paused);
+
+    player.send(Command::BringBack);
+    assert_eq!(player.current().as_deref(), Some("X1"));
+    assert!(player.core.state().paused);
+    assert_eq!((player.output.playing(), player.core.position()), (None, Duration::from_millis(500)));
+    assert_eq!(player.core.state().queue.entries().len(), 2);
+    player.send(Command::Play);
+    player.assert_playing("X1", Some("X2"));
+    assert_eq!(player.core.position(), Duration::from_millis(500));
+    // Bringing back with nothing aside does nothing.
+    player.send(Command::BringBack);
+    player.assert_playing("X1", Some("X2"));
+}
+
+#[test]
+fn replacing_keeps_the_current_track_playing() {
+    let mut player = Player::new();
+    let entries = player.track_entries(&["X1", "X2", "Y1"]);
+    player.send(Command::SetAside(entries));
+    player.send(Command::Play);
+    player.play_to(500);
+    player.assert_playing("X1", Some("X2"));
+
+    let entries = player.track_entries(&["Y1", "X1"]);
+    player.send(Command::Replace(entries));
+    player.assert_playing("X1", None);
+    assert_eq!(player.core.position(), Duration::from_millis(500));
+
+    // Without it, the track that took its place plays.
+    let entries = player.track_entries(&["Y1", "Y2"]);
+    player.send(Command::Replace(entries));
+    player.assert_playing("Y2", None);
+    assert_eq!(player.core.position(), Duration::ZERO);
+}
+
+#[test]
+fn the_queue_put_aside_is_the_one_saved() {
+    let mut player = Player::playing();
+    player.play_to(500);
+    let entries = player.track_entries(&["Y2"]);
+    player.send(Command::SetAside(entries));
+    player.send(Command::Play);
+    player.play_to(1500);
+
+    let mut player = player.restart();
+    assert_eq!(player.current().as_deref(), Some("X1"));
+    assert_eq!(player.core.position(), Duration::from_millis(500));
+    assert_eq!(player.core.state().queue.entries().len(), 2);
+    // Y2 was still recorded, as it played past the threshold.
+    assert_eq!(player.history(), ["Y2"]);
 }
 
 #[test]

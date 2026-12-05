@@ -25,6 +25,13 @@ struct Loaded {
     audio: Audio,
 }
 
+/// A queue that was put aside, such as while a playlist is edited in its place.
+struct Aside {
+    queue: Queue,
+    /// How far through its current track it was.
+    progress: Progress,
+}
+
 /// Which way to go from a track that can't be played.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Direction {
@@ -42,6 +49,8 @@ pub(super) struct Core<O> {
     notify: Box<dyn Fn(Notice) + Send>,
 
     queue: Queue,
+    /// The queue that was put aside, which is saved instead of `queue` while there is one.
+    aside: Option<Aside>,
     paused: bool,
     volume: Volume,
     seeks: u64,
@@ -83,6 +92,7 @@ impl<O: Output> Core<O> {
             state,
             notify: Box::new(notify),
             queue: saved.queue,
+            aside: None,
             paused: true,
             volume,
             seeks: 0,
@@ -184,6 +194,33 @@ impl<O: Output> Core<O> {
                 self.track_changed(Direction::Forward);
                 self.save();
             },
+            Command::SetAside(entries) => {
+                if self.aside.is_none() {
+                    let progress = Progress { position: self.position(), ..self.progress };
+                    let queue = mem::take(&mut self.queue);
+                    self.aside = Some(Aside { queue, progress });
+                }
+                self.queue = Queue::restore(entries, Some(0));
+                self.set_paused(true);
+                self.track_changed(Direction::Forward);
+                self.save();
+            },
+            Command::Replace(entries) => {
+                if !self.queue.replace(entries) {
+                    self.track_changed(Direction::Forward);
+                }
+                self.save();
+            },
+            Command::BringBack => {
+                if let Some(Aside { queue, progress }) = self.aside.take() {
+                    self.set_paused(true);
+                    self.queue = queue;
+                    self.finish_output();
+                    self.progress = progress;
+                    self.seeks += 1;
+                    self.save();
+                }
+            },
         }
         self.prepare_upcoming();
         self.record_past_threshold();
@@ -223,15 +260,26 @@ impl<O: Output> Core<O> {
     }
 
     pub fn save_progress(&mut self) {
-        let progress = Progress { position: self.position(), ..self.progress };
-        let result = self.state.save_progress(&self.queue, progress, self.volume);
+        let progress = self.progress_to_save();
+        // The one put aside, if there is one.
+        let queue = self.aside.as_ref().map_or(&self.queue, |aside| &aside.queue);
+        let result = self.state.save_progress(queue, progress, self.volume);
         self.saved(result);
     }
 
     fn save(&mut self) {
-        let progress = Progress { position: self.position(), ..self.progress };
-        let result = self.state.save(&self.queue, progress, self.volume);
+        let progress = self.progress_to_save();
+        let queue = self.aside.as_ref().map_or(&self.queue, |aside| &aside.queue);
+        let result = self.state.save(queue, progress, self.volume);
         self.saved(result);
+    }
+
+    /// The progress of the queue that is saved, which is the one put aside if there is one.
+    fn progress_to_save(&self) -> Progress {
+        match &self.aside {
+            Some(aside) => aside.progress,
+            None => Progress { position: self.position(), ..self.progress },
+        }
     }
 
     fn saved(&mut self, result: QueryResult<()>) {

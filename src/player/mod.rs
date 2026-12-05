@@ -53,6 +53,13 @@ pub enum Command {
     Move(EntryId, usize),
     Decompose(EntryId),
     Clear,
+    /// Puts the queue aside with its position, unless one already is, and replaces it with these
+    /// entries, paused at the first track. While a queue is aside, it is the one that is saved.
+    SetAside(Vec<Entry>),
+    /// Replaces every entry, keeping the current track playing if the new entries have it.
+    Replace(Vec<Entry>),
+    /// Brings back the queue that was put aside, paused where it was.
+    BringBack,
 }
 
 /// Something that the user is told about.
