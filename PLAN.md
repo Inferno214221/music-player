@@ -428,7 +428,7 @@ Not reused:
 6. **Interface improvements**. Done in steps, checking in after each:
    1. The now-playing panel keeping its album and artist line, empty, when nothing is current. (done 2026-12-05)
    2. The first track added becoming current when nothing is. Tests. (done 2026-12-05)
-   3. Numbers of tracks and durations wherever a list of tracks is shown.
+   3. Numbers of tracks and durations wherever a list of tracks is shown. (done 2026-12-05)
    4. Tracklists as tabs on the album page, instead of sub-pages, without adding to the navigation history.
    5. An artist's songs page, opened from the stylised name on their page.
    6. Limiting how far the stylised name is pushed down on wide windows, so a row of albums is always visible.
