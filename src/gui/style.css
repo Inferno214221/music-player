@@ -112,7 +112,7 @@ input[type="range"] {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    border-top: 1px solid var(--inf-grey1);
+    border-top: 1px solid #000;
     font-size: 0.9em;
 }
 
