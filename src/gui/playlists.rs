@@ -383,6 +383,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
         div { class: "page",
             {loaded(&details.read(), |PlaylistDetails { name, kind, image, tracks, missing, unknown_type }| {
                 let item = Enqueue::playlist(*kind, file.clone(), name.clone());
+                let open_menu = rows.item_menu.opener(item.clone());
                 let kind_label = kind_label(*kind);
                 rsx! {
                     match popup() {
@@ -399,7 +400,11 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                         },
                         None => rsx! {},
                     }
-                    div { class: "album-page",
+                    // Its background, image, name and buttons open the playlist's menu, as on an
+                    // album's page. Tracks and Set headings open their own.
+                    div {
+                        class: "album-page",
+                        oncontextmenu: open_menu,
                         BackButton {}
                         div { class: "album-header",
                             ImagePicker {
