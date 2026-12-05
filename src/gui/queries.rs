@@ -1,20 +1,22 @@
-//! A query's page, which runs it and shows its results.
+//! A query's page, which runs it and shows its results, with an editor for its SQL.
 
-use std::sync::Arc;
+use std::{io, path::Path, process::Command, sync::Arc, thread};
 
 use diesel::OptionalExtension;
 use dioxus::prelude::*;
 
 use super::{
     TrackSummary,
+    WindowFocus,
     artwork::ArtworkImage,
     enqueue::Enqueuer,
     format_time,
     grids::{AlbumTile, ArtistTile},
     item_menu::ItemMenu,
-    library::{loaded, use_query},
+    library::{SharedLibrary, loaded, use_query},
     library_drag::LibraryDrag,
     navigation::{Navigator, View},
+    notices::NoticeList,
     pages::{BackButton, EnqueueButtons},
     playlists::{DeletePopup, Image, ImagePicker, PlaylistChanges, RenamePopup, SavedFile},
 };
@@ -47,8 +49,8 @@ struct Results {
 
 impl Results {
     /// Runs the query, then reads what its rows are.
-    fn read(file: &QueryFile, library: &mut Library) -> Result<Self, storage::Error> {
-        let rows = file.run(library)?;
+    fn read(sql: &str, library: &mut Library) -> Result<Self, storage::Error> {
+        let rows = library.run_query(sql)?;
         let resolved = rows.resolve(library)?;
         let summary = TrackSummary::of(resolved.tracks.iter().map(|track| *track.duration()));
         // Each row that isn't in the library has a warning.
@@ -93,24 +95,51 @@ enum PagePopup {
     Delete,
 }
 
-/// A query, laid out like a playlist's page, with its results, or why it couldn't be run in their
-/// place. It runs whenever the page opens. Its name and image can be changed, and it can be
-/// deleted.
+/// What a query's page shows.
+struct QueryDetails {
+    image: Option<Image>,
+    /// The query's SQL, or why it couldn't be read.
+    sql: Result<String, String>,
+    /// Its results, or why it couldn't be run.
+    results: Result<Results, String>,
+}
+
+impl QueryDetails {
+    /// Reads the query's file, then runs it. Its own errors are shown on the page, rather than in
+    /// place of it.
+    fn read(file: &QueryFile, library: &mut Library) -> Self {
+        let image = Image::read(&SavedFile::Query(file.clone()), library.data_dir());
+        let sql = file.read(library.data_dir()).map_err(|error| error.to_string());
+        let results = match &sql {
+            Ok(sql) => Results::read(sql, library).map_err(|error| error.to_string()),
+            Err(error) => Err(error.clone()),
+        };
+        QueryDetails { image, sql, results }
+    }
+}
+
+/// A query, laid out like a playlist's page, with an editor for its SQL, and its results, or why
+/// it couldn't be run in their place. It runs whenever the page opens, it is saved or reloaded, or
+/// the window regains focus, in case it was edited elsewhere. Its name and image can be changed,
+/// and it can be deleted.
 #[component]
 pub(super) fn QueryPage(file: QueryFile) -> Element {
     let item_menu = use_context::<ItemMenu>();
     let changes = use_context::<PlaylistChanges>();
+    let focus = use_context::<WindowFocus>();
     let mut popup = use_signal(|| None::<PagePopup>);
+    // Increases whenever the query is saved or reloaded.
+    let mut reloads = use_signal(|| 0_u64);
     let saved = SavedFile::Query(file.clone());
     let page = use_query({
         let file = file.clone();
         move || {
             changes.track();
+            focus.track();
+            reloads.read();
             let file = file.clone();
-            // Its own errors are shown on the page, rather than in place of it.
             move |library: &mut Library| -> Result<_, storage::Error> {
-                let image = Image::read(&SavedFile::Query(file.clone()), library.data_dir());
-                Ok((image, Results::read(&file, library).map_err(|error| error.to_string())))
+                Ok(QueryDetails::read(&file, library))
             }
         }
     });
@@ -118,7 +147,7 @@ pub(super) fn QueryPage(file: QueryFile) -> Element {
 
     rsx! {
         div { class: "page",
-            {loaded(&page.read(), |(image, results): &(Option<Image>, Result<Results, String>)| rsx! {
+            {loaded(&page.read(), |QueryDetails { image, sql, results }| rsx! {
                 match popup() {
                     Some(PagePopup::Rename) => rsx! {
                         RenamePopup {
@@ -168,6 +197,9 @@ pub(super) fn QueryPage(file: QueryFile) -> Element {
                             EnqueueButtons { item: item.clone() }
                         }
                     }
+                    if let Ok(sql) = sql {
+                        QueryEditor { file: file.clone(), saved: sql.clone(), onreload: move |_| reloads += 1 }
+                    }
                     match results {
                         Err(error) => rsx! { div { class: "status", {error.as_str()} } },
                         Ok(results) => rsx! {
@@ -181,6 +213,95 @@ pub(super) fn QueryPage(file: QueryFile) -> Element {
             })}
         }
     }
+}
+
+/// The query's SQL, which can be changed then saved, or reverted to `saved`. Saving or reloading
+/// calls `onreload`, to read and run it again. Changes that haven't been saved are kept when it is
+/// reloaded.
+#[component]
+fn QueryEditor(file: QueryFile, saved: String, onreload: EventHandler) -> Element {
+    let library = use_context::<SharedLibrary>();
+    let mut notices = use_context::<NoticeList>();
+    // What has been typed since it was last saved or reverted.
+    let mut draft = use_signal(|| None::<String>);
+    let changed = draft.read().as_ref().is_some_and(|draft| *draft != saved);
+    let text = draft.read().clone().unwrap_or_else(|| saved.clone());
+
+    rsx! {
+        div { class: "query-editor",
+            // Its own menu would be the query's, which doesn't help while editing.
+            oncontextmenu: |event| event.stop_propagation(),
+            textarea {
+                spellcheck: "false",
+                value: text,
+                oninput: move |event| draft.set(Some(event.value())),
+            }
+            div { class: "query-editor-buttons",
+                button {
+                    class: "action",
+                    disabled: !changed,
+                    title: "Save the SQL, then run it",
+                    onclick: {
+                        let (library, file) = (library.clone(), file.clone());
+                        move |_| {
+                            let Some(sql) = draft() else { return };
+                            let (library, file) = (library.clone(), file.clone());
+                            spawn(async move {
+                                match library.query(move |library| file.write(library.data_dir(), &sql)).await {
+                                    Ok(()) => {
+                                        draft.set(None);
+                                        onreload.call(());
+                                    },
+                                    Err(error) => notices.error(format!("can't save the query: {error}")),
+                                }
+                            });
+                        }
+                    },
+                    "Save"
+                }
+                button {
+                    class: "action",
+                    disabled: !changed,
+                    title: "Undo the changes since it was saved",
+                    onclick: move |_| draft.set(None),
+                    "Revert"
+                }
+                button {
+                    class: "action",
+                    title: "Read and run it again, in case it was changed elsewhere",
+                    onclick: move |_| onreload.call(()),
+                    "Reload"
+                }
+                button {
+                    class: "action",
+                    title: "Open the file in the default application for it",
+                    onclick: {
+                        let (library, file) = (library.clone(), file.clone());
+                        move |_| {
+                            let (library, file) = (library.clone(), file.clone());
+                            spawn(async move {
+                                let opened = library.query(move |library| {
+                                    open_externally(&file.path(library.data_dir()))
+                                }).await;
+                                if let Err(error) = opened {
+                                    notices.error(format!("can't open the query: {error}"));
+                                }
+                            });
+                        }
+                    },
+                    "Open in editor"
+                }
+            }
+        }
+    }
+}
+
+/// Opens a file in the system's default application for it. Nothing waits for it, except a
+/// thread that collects it once it exits.
+fn open_externally(path: &Path) -> io::Result<()> {
+    let mut child = Command::new("xdg-open").arg(path).spawn()?;
+    thread::spawn(move || child.wait());
+    Ok(())
 }
 
 /// Tracks in the columns of a List's page, and albums and artists in grids.

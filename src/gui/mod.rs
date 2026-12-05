@@ -63,6 +63,38 @@ const DEVTOOLS_SHORTCUT: &str = r#"
     await new Promise(() => {});
 "#;
 
+/// Tells the app whenever the window regains focus, and keeps running so that it can.
+const WINDOW_FOCUS: &str = r"
+    window.addEventListener('focus', () => dioxus.send(null));
+    await new Promise(() => {});
+";
+
+/// Counts the times that the window has regained focus, such as after a file was edited in another
+/// application, so that what shows it can read it again. Cheap to copy.
+#[derive(Clone, Copy)]
+struct WindowFocus(Signal<u64>);
+
+impl WindowFocus {
+    /// Starts counting, for as long as the component exists.
+    fn use_new() -> Self {
+        use_hook(|| {
+            let mut count = Signal::new(0);
+            spawn(async move {
+                let mut focus = document::eval(WINDOW_FOCUS);
+                while focus.recv::<()>().await.is_ok() {
+                    count += 1;
+                }
+            });
+            WindowFocus(count)
+        })
+    }
+
+    /// Reads the count, so that the caller, such as a query's `make`, runs again when it changes.
+    fn track(self) {
+        self.0.read();
+    }
+}
+
 /// What the interface is started with.
 #[derive(Clone)]
 struct Session {
@@ -174,6 +206,8 @@ fn App() -> Element {
     Artwork::use_handler(Source::Playlists, Arc::clone(&session.playlists));
     Artwork::use_handler(Source::Queries, Arc::clone(&session.queries));
     use_devtools_shortcut();
+    let focus = WindowFocus::use_new();
+    use_context_provider(|| focus);
     let remote = use_context_provider(|| Remote(CopyValue::new(session.player.commands().clone())));
     let state = use_watch(|| session.player.state());
     let position = use_watch(|| session.player.position());

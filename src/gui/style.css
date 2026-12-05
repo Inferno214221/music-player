@@ -978,6 +978,47 @@ input[type="range"] {
     padding: 0;
 }
 
+/* Queries */
+
+/* A query's SQL, below its details, with its buttons beneath. */
+.query-editor {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 30px 16px;
+}
+
+.query-editor textarea {
+    min-height: 10em;
+    padding: 8px;
+    border: 1px solid #000;
+    border-radius: 4px;
+    background-color: var(--inf-grey1);
+    color: inherit;
+    font-family: monospace;
+    font-size: 0.95em;
+    resize: vertical;
+    /* SQL can be selected and edited, unlike the rest of the interface. */
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.query-editor textarea:focus {
+    outline: 1px solid var(--inf-blue1);
+}
+
+.query-editor-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.query-editor-buttons .action:disabled {
+    color: var(--inf-white1);
+    cursor: default;
+}
+
 /* History */
 
 .history {
