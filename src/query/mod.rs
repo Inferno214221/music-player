@@ -48,6 +48,27 @@ impl QueryFile {
         Self::dir(data_dir).join(format!("{self}.sql"))
     }
 
+    /// Every query, by name, ignoring the case of ASCII letters. Other files are ignored, and
+    /// without the directory, there are none.
+    pub fn all(data_dir: &Path) -> io::Result<Vec<Self>> {
+        let entries = match fs::read_dir(Self::dir(data_dir)) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error),
+        };
+        let mut files = Vec::new();
+        for entry in entries {
+            let path = entry?.path();
+            if path.extension().is_some_and(|extension| extension == "sql")
+                && let Some(file) = path.file_stem().and_then(|stem| stem.to_str()).and_then(Self::from_stem)
+            {
+                files.push(file);
+            }
+        }
+        files.sort_by_cached_key(|file| (file.as_str().to_ascii_lowercase(), file.as_str().to_owned()));
+        Ok(files)
+    }
+
     /// The query's SQL, as it is saved.
     pub fn read(&self, data_dir: &Path) -> io::Result<String> {
         fs::read_to_string(self.path(data_dir))

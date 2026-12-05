@@ -134,6 +134,19 @@ fn a_query_is_queued_as_the_tracks_of_its_rows() {
 }
 
 #[test]
+fn every_query_is_listed_by_name() {
+    let (_fixture, library) = library();
+    assert_eq!(QueryFile::all(library.data_dir()).unwrap(), []);
+    let dir = QueryFile::dir(library.data_dir());
+    fs::create_dir_all(&dir).unwrap();
+    for name in ["b.sql", "A.sql", "c.txt", ".hidden.sql", "C.sql"] {
+        fs::write(dir.join(name), "SELECT 1").unwrap();
+    }
+    let names: Vec<String> = QueryFile::all(library.data_dir()).unwrap().iter().map(ToString::to_string).collect();
+    assert_eq!(names, ["A", "b", "C"]);
+}
+
+#[test]
 fn file_names_are_checked() {
     assert!(QueryFile::from_stem("Recent plays").is_some());
     for stem in ["", "a.b", "a/b", "a:b"] {
