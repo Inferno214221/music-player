@@ -1,7 +1,7 @@
 use std::fs;
 
-use super::{AnyPlaylist, List, Listed, NameError, Playlist, PlaylistFile, PlaylistKind, PlaylistName, Set};
-use crate::{fixture::Fixture, library::Library, model::TrackPath, queue::{Enqueue, Entry}};
+use super::{AnyPlaylist, List, Listed, NameError, Playlist, PlaylistFile, PlaylistKind, PlaylistName, Set, UnknownType};
+use crate::{fixture::Fixture, library::Library, model::TrackPath, queue::{Enqueue, Entry, Warning}};
 
 /// Artists Alpha (`A/X/1` and `A/X/2`) and Beta (`B/Y/1`), in that library order.
 fn library() -> (Fixture, Library) {
@@ -25,6 +25,10 @@ fn names(paths: &[TrackPath]) -> Vec<&str> {
     paths.iter().map(TrackPath::as_str).collect()
 }
 
+fn names_of(entry: &Entry) -> Vec<&str> {
+    entry.tracks().iter().map(|track| track.path().as_str()).collect()
+}
+
 /// Writes a file by hand, as a user might.
 fn write_by_hand(library: &Library, stem: &str, text: &str) -> PlaylistFile {
     let file = PlaylistFile::from_stem(stem).unwrap();
@@ -33,9 +37,10 @@ fn write_by_hand(library: &Library, stem: &str, text: &str) -> PlaylistFile {
     file
 }
 
-/// The kind, name and entries of a playlist, as read from its file.
+/// The kind, name and entries of a playlist, as read from its file, which must have a known type.
 fn read(file: &PlaylistFile, library: &mut Library) -> (PlaylistKind, String, Vec<String>) {
-    let playlist = file.read(library).unwrap();
+    let (playlist, unknown) = file.read(library).unwrap();
+    assert_eq!(unknown, None);
     let entries = match &playlist {
         AnyPlaylist::List(list) => list.entries(),
         AnyPlaylist::Set(set) => set.entries(),
@@ -101,12 +106,29 @@ fn files_written_by_hand_are_arranged_as_their_type() {
     let text = "B/Y/1.flac\nA/X/1.flac\nB/Y/1.flac\n";
     let set = write_by_hand(&library, "Set", &format!("#PLAYLISTTYPE: set\n{text}"));
     assert_eq!(read(&set, &mut library).2, ["A/X/1.flac", "B/Y/1.flac"]);
-    for directive in ["", "#PLAYLISTTYPE:List\n", "#PLAYLISTTYPE:Other\n"] {
+    for directive in ["", "#PLAYLISTTYPE:List\n", "#PLAYLISTTYPE: list \n"] {
         let list = write_by_hand(&library, "List", &format!("{directive}{text}"));
         assert_eq!(read(&list, &mut library), (PlaylistKind::List, "List".to_owned(), vec![
             "B/Y/1.flac".to_owned(), "A/X/1.flac".to_owned(), "B/Y/1.flac".to_owned(),
         ]));
     }
+}
+
+#[test]
+fn an_unrecognised_type_is_reported_and_read_as_a_list() {
+    let (_fixture, mut library) = library();
+    let file = write_by_hand(&library, "Odd", "#PLAYLISTTYPE: Sett\nB/Y/1.flac\nA/X/1.flac\n");
+    let unknown = UnknownType { file: file.clone(), value: "Sett".into() };
+
+    let (playlist, reported) = file.read(&mut library).unwrap();
+    assert_eq!(playlist.kind(), PlaylistKind::List);
+    assert_eq!(reported.as_ref(), Some(&unknown));
+    assert_eq!(PlaylistFile::all(library.data_dir()).unwrap()[0].kind, PlaylistKind::List);
+
+    let item = Enqueue::List { file, name: name("Odd") };
+    let (entry, warnings) = Entry::resolve(item, &mut library).unwrap();
+    assert_eq!(names_of(&entry.unwrap()), ["B/Y/1.flac", "A/X/1.flac"]);
+    assert_eq!(warnings, [Warning::UnknownType(unknown)]);
 }
 
 #[test]
@@ -132,22 +154,21 @@ fn playlists_yield_their_tracks_and_report_missing_ones() {
     let list = Playlist::<List>::new(name("List"), entries.clone()).write(&mut library).unwrap();
     let set = Playlist::<Set>::new(name("Set"), entries).write(&mut library).unwrap();
 
+    let missing = vec![Warning::Missing("Z/missing.flac".into())];
     let resolve = |item: Enqueue, library: &mut Library| {
-        let (entry, missing) = Entry::resolve(item, library).unwrap();
-        let tracks: Vec<String> = entry.unwrap().tracks().iter()
-            .map(|track| track.path().to_string())
-            .collect();
-        (tracks, names(&missing).join(","))
+        let (entry, warnings) = Entry::resolve(item, library).unwrap();
+        let tracks: Vec<String> = names_of(&entry.unwrap()).into_iter().map(String::from).collect();
+        (tracks, warnings)
     };
     assert_eq!(
         resolve(Enqueue::List { file: list, name: name("List") }, &mut library),
-        (vec!["B/Y/1.flac".to_owned(), "A/X/1.flac".to_owned()], "Z/missing.flac".to_owned()),
+        (vec!["B/Y/1.flac".to_owned(), "A/X/1.flac".to_owned()], missing.clone()),
     );
     let set = Enqueue::Set { file: set, name: name("Set") };
-    assert_eq!(resolve(set.clone().shuffled(), &mut library).1, "Z/missing.flac");
+    assert_eq!(resolve(set.clone().shuffled(), &mut library).1, missing);
     assert_eq!(
         resolve(set, &mut library),
-        (vec!["A/X/1.flac".to_owned(), "B/Y/1.flac".to_owned()], "Z/missing.flac".to_owned()),
+        (vec!["A/X/1.flac".to_owned(), "B/Y/1.flac".to_owned()], missing),
     );
 }
 

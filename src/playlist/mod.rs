@@ -9,7 +9,7 @@ use std::{collections::HashSet, fmt::Debug, fs, io, marker::PhantomData, mem, pa
 use derive_more::{Display, Error};
 use diesel::QueryResult;
 
-use crate::{library::{Database, Library, M3u}, model::{ArcStr, TrackPath}, queue::{PlayReader, Resolved}, storage::Error};
+use crate::{library::{Database, Library, M3u}, model::{ArcStr, TrackPath}, queue::{PlayReader, Resolved, Warning}, storage::Error};
 
 /// Whether a playlist is a List or a Set, when that is only known once its file is read.
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
@@ -30,14 +30,25 @@ impl PlaylistKind {
         }
     }
 
-    /// The kind that a file says it is, ignoring the case of ASCII letters. Without a known kind,
-    /// it is a List.
-    fn of(m3u: &M3u) -> Self {
-        match m3u.directive(Self::DIRECTIVE) {
-            Some(value) if value.trim().eq_ignore_ascii_case("set") => PlaylistKind::Set,
-            _ => PlaylistKind::List,
+    /// The kind that a file says it is, ignoring the case of ASCII letters. Without the directive,
+    /// it is a List. With a value that isn't recognised, it is also a List, and the value is
+    /// returned too.
+    fn of(m3u: &M3u) -> (Self, Option<&str>) {
+        match m3u.directive(Self::DIRECTIVE).map(str::trim) {
+            None => (PlaylistKind::List, None),
+            Some(value) if value.eq_ignore_ascii_case("list") => (PlaylistKind::List, None),
+            Some(value) if value.eq_ignore_ascii_case("set") => (PlaylistKind::Set, None),
+            Some(value) => (PlaylistKind::List, Some(value)),
         }
     }
+}
+
+/// A playlist whose `#PLAYLISTTYPE` isn't recognised, so it is read as a List.
+#[derive(Debug, Display, Clone, PartialEq, Eq)]
+#[display("the type of the playlist {file}, {value}, isn't recognised, so it is read as a List")]
+pub struct UnknownType {
+    pub file: PlaylistFile,
+    pub value: ArcStr,
 }
 
 /// A kind of playlist, which decides the order of its entries.
@@ -166,20 +177,25 @@ impl PlaylistFile {
     }
 
     /// Reads the playlist, as whichever kind its file says it is, with its entries arranged. If the
-    /// file doesn't have a usable name, it is named after the file.
-    pub fn read(&self, library: &mut Library) -> Result<AnyPlaylist, Error> {
+    /// file doesn't have a usable name, it is named after the file. If its type isn't recognised,
+    /// that is returned too.
+    pub fn read(&self, library: &mut Library) -> Result<(AnyPlaylist, Option<UnknownType>), Error> {
         let m3u = M3u::read(&self.path(library.data_dir()))?;
-        Ok(match PlaylistKind::of(&m3u) {
+        let (kind, unknown) = PlaylistKind::of(&m3u);
+        let unknown = unknown.map(|value| UnknownType { file: self.clone(), value: value.into() });
+        let playlist = match kind {
             PlaylistKind::List => AnyPlaylist::List(Playlist::from_m3u(self, &m3u, library)?),
             PlaylistKind::Set => AnyPlaylist::Set(Playlist::from_m3u(self, &m3u, library)?),
-        })
+        };
+        Ok((playlist, unknown))
     }
 
     /// Reads only the playlist's name and kind. A file that can't be read is listed as a List
-    /// named after the file, so that opening it shows why.
+    /// named after the file, so that opening it shows why. So is one with a type that isn't
+    /// recognised, which is only reported when it is opened or queued.
     fn list(self, data_dir: &Path) -> Listed {
         match M3u::read(&self.path(data_dir)) {
-            Ok(m3u) => Listed { name: self.name_in(&m3u), kind: PlaylistKind::of(&m3u), file: self },
+            Ok(m3u) => Listed { name: self.name_in(&m3u), kind: PlaylistKind::of(&m3u).0, file: self },
             Err(_) => Listed { name: self.fallback_name(), kind: PlaylistKind::List, file: self },
         }
     }
@@ -234,7 +250,7 @@ impl<K: Kind> Playlist<K> {
         for path in &self.entries {
             match reader.find(path)? {
                 Some(track) => resolved.tracks.push(track),
-                None => resolved.missing.push(path.clone()),
+                None => resolved.warnings.push(Warning::Missing(path.clone())),
             }
         }
         Ok(resolved)

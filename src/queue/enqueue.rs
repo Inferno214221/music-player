@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
+use derive_more::Display;
 use diesel::QueryResult;
 
 use super::{Play, PlayReader};
-use crate::{library::{Database, Library}, model::{AlbumDir, ArtistDir, Track, TrackPath, TracklistPath}, playlist::{PlaylistFile, PlaylistKind, PlaylistName}, storage::Error};
+use crate::{library::{Database, Library}, model::{AlbumDir, ArtistDir, Track, TrackPath, TracklistPath}, playlist::{PlaylistFile, PlaylistKind, PlaylistName, UnknownType}, storage::Error};
 
 /// Anything that yields tracks to play.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,8 +39,17 @@ impl Modifier {
 #[derive(Debug, Default)]
 pub struct Resolved {
     pub tracks: Vec<Arc<Play>>,
-    /// Entries of a playlist that were left out, because they aren't in the library.
-    pub missing: Vec<TrackPath>,
+    pub warnings: Vec<Warning>,
+}
+
+/// A problem with an item that didn't stop it being queued.
+#[derive(Debug, Display, Clone, PartialEq, Eq)]
+pub enum Warning {
+    /// An entry of a playlist that was left out.
+    #[display("{_0} wasn't queued, because it isn't in the library")]
+    Missing(TrackPath),
+    #[display("{_0}")]
+    UnknownType(UnknownType),
 }
 
 impl Enqueue {
@@ -81,7 +91,7 @@ impl Enqueue {
             },
         };
         let tracks = PlayReader::new(library).read_all(tracks)?;
-        Ok(Resolved { tracks, missing: Vec::new() })
+        Ok(Resolved { tracks, warnings: Vec::new() })
     }
 
     fn album_tracks(album: &AlbumDir, library: &mut Database) -> QueryResult<Vec<Track>> {
@@ -93,6 +103,11 @@ impl Enqueue {
 
     /// The file's tracks, arranged as whichever kind it is now, which may have changed.
     fn playlist_tracks(file: &PlaylistFile, library: &mut Library) -> Result<Resolved, Error> {
-        Ok(file.read(library)?.resolve(library)?)
+        let (playlist, unknown) = file.read(library)?;
+        let mut resolved = playlist.resolve(library)?;
+        if let Some(unknown) = unknown {
+            resolved.warnings.insert(0, Warning::UnknownType(unknown));
+        }
+        Ok(resolved)
     }
 }

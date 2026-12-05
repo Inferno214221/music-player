@@ -1,7 +1,7 @@
 use std::sync::{Arc, atomic::{AtomicU64, Ordering}};
 
-use super::{Enqueue, Play, enqueue::Resolved};
-use crate::{library::Library, model::TrackPath, storage::Error};
+use super::{Enqueue, Play, Resolved, Warning};
+use crate::{library::Library, storage::Error};
 
 /// Identifies an entry while the app is running, wherever it moves within the queue.
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
@@ -28,14 +28,14 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// The entry, which is `None` if the item has no tracks, and the entries of a playlist that were
-    /// left out, because they aren't in the library.
+    /// The entry, which is `None` if the item has no tracks, and any problems that didn't stop it
+    /// being queued.
     pub fn resolve(
         item: Enqueue,
         library: &mut Library,
-    ) -> Result<(Option<Self>, Vec<TrackPath>), Error> {
-        let Resolved { tracks, missing } = item.resolve(library)?;
-        Ok((Self::new(item, tracks), missing))
+    ) -> Result<(Option<Self>, Vec<Warning>), Error> {
+        let Resolved { tracks, warnings } = item.resolve(library)?;
+        Ok((Self::new(item, tracks), warnings))
     }
 
     /// An entry with tracks that were already resolved. Returns `None` if there aren't any.

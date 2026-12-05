@@ -7,7 +7,7 @@ mod tests;
 
 use std::sync::Arc;
 
-pub use enqueue::{Enqueue, Modifier, Resolved};
+pub use enqueue::{Enqueue, Modifier, Resolved, Warning};
 pub use entry::{Entry, EntryId};
 pub use play::{Play, PlayReader};
 

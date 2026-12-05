@@ -23,9 +23,9 @@ impl Enqueuer {
         let Enqueuer { remote, mut notices, .. } = self;
         spawn_forever(async move {
             match library.query(move |library| Entry::resolve(item, library)).await {
-                Ok((entry, missing)) => {
-                    for track in missing {
-                        notices.push(format!("{track} wasn't queued, because it isn't in the library"));
+                Ok((entry, warnings)) => {
+                    for warning in warnings {
+                        notices.push(warning.to_string());
                     }
                     match entry {
                         Some(entry) => remote.send(Command::Enqueue(entry, None)),

@@ -14,8 +14,8 @@ use super::{
 };
 use crate::{
     library::Library,
-    playlist::{Listed, PlaylistFile, PlaylistKind, PlaylistName},
-    queue::{Enqueue, Play, Resolved},
+    playlist::{Listed, PlaylistFile, PlaylistKind, PlaylistName, UnknownType},
+    queue::{Enqueue, Play, Resolved, Warning},
     storage,
 };
 
@@ -165,6 +165,7 @@ struct PlaylistDetails {
     tracks: Vec<Arc<Play>>,
     /// How many entries were left out, because they aren't in the library.
     missing: usize,
+    unknown_type: Option<UnknownType>,
 }
 
 /// A List's tracks in order, or a Set's grouped by album.
@@ -177,13 +178,17 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
         move || {
             let file = file.clone();
             move |library: &mut Library| -> Result<_, storage::Error> {
-                let playlist = file.read(library)?;
-                let Resolved { tracks, missing } = playlist.resolve(library)?;
+                let (playlist, unknown_type) = file.read(library)?;
+                let Resolved { tracks, warnings } = playlist.resolve(library)?;
+                let missing = warnings.iter()
+                    .filter(|warning| matches!(warning, Warning::Missing(_)))
+                    .count();
                 Ok(PlaylistDetails {
                     name: playlist.name().clone(),
                     kind: playlist.kind(),
                     tracks,
-                    missing: missing.len(),
+                    missing,
+                    unknown_type,
                 })
             }
         }
@@ -191,7 +196,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
 
     rsx! {
         div { class: "page",
-            {loaded(&details.read(), |PlaylistDetails { name, kind, tracks, missing }| {
+            {loaded(&details.read(), |PlaylistDetails { name, kind, tracks, missing, unknown_type }| {
                 let item = Enqueue::playlist(*kind, file.clone(), name.clone());
                 let kind_label = kind_label(*kind);
                 rsx! {
@@ -205,6 +210,11 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                             }
                             div { class: "album-actions",
                                 PlayButtons { item }
+                            }
+                        }
+                        if let Some(UnknownType { value, .. }) = unknown_type {
+                            div { class: "status",
+                                "This playlist's type, {value}, isn't recognised, so it is read as a List."
                             }
                         }
                         if *missing > 0 {
