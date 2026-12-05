@@ -218,7 +218,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 
 - Two columns: each `Enqueue` item on the left, beside every `Play` item that it yielded on the right. The whole queue is shown, not only a selected entry.
 - Played entries and tracks are dimmed, and the current entry and track are highlighted. The queue doesn't scroll by itself.
-- Selecting a track jumps to it. An entry can be removed or decomposed, and the queue can be cleared.
+- Selecting a track jumps to it. An entry can be removed or decomposed, and the queue can be cleared. An entry's right-click menu can also remove it.
 - Entries are reordered by dragging an item onto another entry, which it takes the place of.
 
 ### Content area
@@ -263,7 +263,10 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - A List's tracks are shown in order, with columns for a small cover, the title, album artist and album, as in the History tab. A track's own artist follows its title if it differs from the album artist.
 - A Set's tracks are grouped by album artist, beside their image and name, and then by album, beside its cover and title, in columns like the queue's. The images are at least 120 px square, and grow with the window up to 180 px.
 - Missing entries are hidden, and how many is shown at the top, as in the History tab. Queueing a playlist with missing entries notifies the user, as restoring the queue does.
-- A List's entries can be reordered and removed, and a Set's removed. Missing entries are kept in the file where they were.
+- A List's entries can be reordered and removed, and a Set's removed. Missing entries are kept in the file where they were, as far as possible.
+- A List's tracks are reordered by dragging one onto another, which it takes the place of. While dragging, the row shows where it will go, as in the queue.
+- A track is removed by a button that appears while it is hovered, or from its right-click menu, which has "Remove from playlist" on its playlist's page. Only that entry is removed, even if the List repeats the track. A Set's artists and albums can be removed in the same ways, from their headings. Nothing asks for confirmation.
+- A "Remove missing tracks" button, beside the count of missing entries, removes them from the file.
 
 ### Adding to playlists
 
