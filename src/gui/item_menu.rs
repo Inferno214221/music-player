@@ -115,7 +115,8 @@ pub(super) fn ItemMenus() -> Element {
     }
 }
 
-/// Play, Shuffle and "Add to playlist", at the pointer. Pressing anywhere outside it closes it.
+/// Enqueue, Shuffle and "Add to playlist", at the pointer. Pressing anywhere outside it, or Escape,
+/// closes it.
 #[component]
 fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let enqueuer = use_context::<Enqueuer>();
@@ -141,6 +142,16 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
             div {
                 class: "menu",
                 style,
+                // Focused when it opens, so that Escape reaches it.
+                tabindex: "-1",
+                onmounted: |event| async move {
+                    _ = event.set_focus(true).await;
+                },
+                onkeydown: move |event| {
+                    if event.key() == Key::Escape {
+                        onclose.call(());
+                    }
+                },
                 onmousedown: |event| event.stop_propagation(),
                 if let Some(item) = play {
                     button {

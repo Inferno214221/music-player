@@ -1032,6 +1032,11 @@ input[type="range"] {
     box-shadow: 0 4px 16px #000a;
 }
 
+/* It is only focused so that Escape reaches it. */
+.menu:focus {
+    outline: none;
+}
+
 .menu button {
     padding: 6px 10px;
     text-align: left;
