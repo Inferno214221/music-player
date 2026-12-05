@@ -5,6 +5,7 @@ use std::{fs, io, path::{Path, PathBuf}, sync::Arc, time::UNIX_EPOCH};
 use dioxus::{core::spawn_forever, prelude::*};
 
 use super::{
+    TrackSummary,
     artwork::{ArtworkImage, Source},
     enqueue::Enqueuer,
     format_time,
@@ -443,6 +444,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                 let item = Enqueue::playlist(*kind, file.clone(), name.clone());
                 let open_menu = rows.item_menu.opener(item.clone());
                 let kind_label = kind_label(*kind);
+                let summary = TrackSummary::of(tracks.iter().map(|(_, track)| *track.duration()));
                 rsx! {
                     match popup() {
                         Some(PagePopup::Rename) => rsx! {
@@ -472,7 +474,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                             }
                             div { class: "album-info",
                                 h1 { "{name}" }
-                                div { class: "detail", {format!("{kind_label} ({})", count(tracks.len(), "track"))} }
+                                div { class: "detail", "{kind_label} ({summary})" }
                             }
                             div { class: "album-actions",
                                 div { class: "play-buttons",

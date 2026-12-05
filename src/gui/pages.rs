@@ -6,6 +6,7 @@ use dioxus::prelude::*;
 use super::{
     artwork::ArtworkImage,
     enqueue::Enqueuer,
+    TrackSummary,
     format_time,
     grids::AlbumTile,
     item_menu::ItemMenu,
@@ -185,6 +186,9 @@ pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Elem
                                 }
                                 if let Some(date) = album.original_date() {
                                     div { class: "detail", "{date}" }
+                                }
+                                div { class: "detail",
+                                    {TrackSummary::of(tracks.iter().map(|track| *track.duration())).to_string()}
                                 }
                             }
                             // At the bottom right, as on the artist page.

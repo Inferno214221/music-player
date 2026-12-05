@@ -18,7 +18,7 @@ mod queue_list;
 mod sidebar_playlist;
 mod sorting;
 
-use std::{path::Path, sync::Arc, time::Duration};
+use std::{fmt, path::Path, sync::Arc, time::Duration};
 
 use dioxus::{
     desktop::{Config, LogicalSize, WindowBuilder, tao::event::Event, window},
@@ -278,11 +278,42 @@ fn format_time(time: Duration) -> String {
     }
 }
 
+/// How many tracks a list has, and how long they last together, shown as `12 tracks, 45:12`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct TrackSummary {
+    count: usize,
+    duration: Duration,
+}
+
+impl TrackSummary {
+    /// The summary of tracks with these durations.
+    fn of(durations: impl IntoIterator<Item = Duration>) -> Self {
+        durations.into_iter().fold(Self::default(), |summary, duration| TrackSummary {
+            count: summary.count + 1,
+            duration: summary.duration + duration,
+        })
+    }
+}
+
+impl fmt::Display for TrackSummary {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{}, {}", playlists::count(self.count, "track"), format_time(self.duration))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
 
-    use super::format_time;
+    use super::{TrackSummary, format_time};
+
+    #[test]
+    fn track_summaries_count_and_add_up() {
+        assert_eq!(TrackSummary::of([]).to_string(), "0 tracks, 0:00");
+        assert_eq!(TrackSummary::of([Duration::from_millis(61_500)]).to_string(), "1 track, 1:01");
+        let durations = [Duration::from_millis(1_800_600), Duration::from_millis(1_800_600)];
+        assert_eq!(TrackSummary::of(durations).to_string(), "2 tracks, 1:00:01");
+    }
 
     #[test]
     fn times_are_formatted() {
