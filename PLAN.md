@@ -448,7 +448,7 @@ Not reused:
 7. **SQL queries**. Done in steps, checking in after each:
    1. Running queries: the read-only connection with the history attached and the authorizer, rows converted to items by their type, and a Query `Enqueue` item that is held and saved with the queue. Tests.
    2. Queries in the Playlists tab, with the filter's Queries option, and a page for each, showing its results or its error, with Enqueue, Shuffle and the right-click menu. (done 2026-12-05)
-   3. Creating, renaming and deleting queries, and their images.
+   3. Creating, renaming and deleting queries, and their images. (done 2026-12-05)
    4. The editor on a query's page, and opening the file in the default editor.
 8. **Further modifiers**: track and duration limits, and nesting in the GUI.
 9. **Suspend to background**: provide a tray icon and continue playback when main window is closed.
