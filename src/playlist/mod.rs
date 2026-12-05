@@ -159,6 +159,16 @@ impl PlaylistName {
 #[derive(Debug, Display, Clone, Hash, PartialEq, Eq)]
 pub struct PlaylistFile(ArcStr);
 
+/// What adding tracks to a playlist did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Added {
+    /// The playlist's name.
+    pub name: PlaylistName,
+    /// How many entries the playlist gained, which is fewer than were added if a Set already had
+    /// some of them.
+    pub count: usize,
+}
+
 /// A playlist, as it is listed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listed {
@@ -296,6 +306,22 @@ impl PlaylistFile {
         }
     }
 
+    /// Adds tracks to the end of a List, or merges them into a Set. The file is rewritten.
+    pub fn add(&self, tracks: Vec<TrackPath>, library: &mut Library) -> Result<Added, Error> {
+        let (playlist, _) = self.read(library)?;
+        let (name, count) = match playlist {
+            AnyPlaylist::List(mut list) => {
+                let count = list.add_and_write(tracks, self, library)?;
+                (list.name, count)
+            },
+            AnyPlaylist::Set(mut set) => {
+                let count = set.add_and_write(tracks, self, library)?;
+                (set.name, count)
+            },
+        };
+        Ok(Added { name, count })
+    }
+
     /// Removes the playlist's file and image, permanently.
     pub fn delete(&self, data_dir: &Path) -> io::Result<()> {
         if let Some(image) = self.image(data_dir) {
@@ -400,8 +426,29 @@ impl<K: Kind> Playlist<K> {
     /// Arranges the entries, then writes them to the file named after the playlist, replacing any
     /// playlist of either kind that is already there.
     pub fn write(&mut self, library: &mut Library) -> Result<PlaylistFile, Error> {
-        self.entries = K::arrange(mem::take(&mut self.entries), library)?;
         let file = PlaylistFile::for_name(&self.name);
+        self.write_to(&file, library)?;
+        Ok(file)
+    }
+
+    /// Adds tracks to the end of a List, or merges them into a Set, then writes it back to `file`,
+    /// which it was read from. Returns how many entries it gained.
+    fn add_and_write(
+        &mut self,
+        tracks: Vec<TrackPath>,
+        file: &PlaylistFile,
+        library: &mut Library,
+    ) -> Result<usize, Error> {
+        let before = self.entries.len();
+        self.entries.extend(tracks);
+        self.write_to(file, library)?;
+        Ok(self.entries.len() - before)
+    }
+
+    /// Arranges the entries, then writes them to `file`. That is usually the file named after the
+    /// playlist, but needn't be for a file that was written by hand.
+    fn write_to(&mut self, file: &PlaylistFile, library: &mut Library) -> Result<(), Error> {
+        self.entries = K::arrange(mem::take(&mut self.entries), library)?;
         let dir = PlaylistFile::dir(library.data_dir());
         fs::create_dir_all(&dir)?;
 
@@ -418,7 +465,7 @@ impl<K: Kind> Playlist<K> {
         let temporary = dir.join(format!(".{file}.m3u.new"));
         fs::write(&temporary, text)?;
         fs::rename(&temporary, file.path(library.data_dir()))?;
-        Ok(file)
+        Ok(())
     }
 
     pub fn name(&self) -> &PlaylistName {

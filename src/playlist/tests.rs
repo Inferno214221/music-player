@@ -1,6 +1,6 @@
 use std::fs;
 
-use super::{AnyPlaylist, List, Listed, NameError, Playlist, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Set, UnknownType};
+use super::{Added, AnyPlaylist, List, Listed, NameError, Playlist, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Set, UnknownType};
 use crate::{fixture::Fixture, library::Library, model::TrackPath, queue::{Enqueue, Entry, Warning}};
 
 /// Artists Alpha (`A/X/1` and `A/X/2`) and Beta (`B/Y/1`), in that library order.
@@ -289,6 +289,34 @@ fn images_are_replaced_and_removed_with_their_playlists() {
     file.set_image(data_dir, &source).unwrap();
     file.delete(data_dir).unwrap();
     assert_eq!(files_in(&library), Vec::<String>::new());
+}
+
+#[test]
+fn tracks_are_appended_to_lists_and_merged_into_sets() {
+    let (_fixture, mut library) = library();
+    let entries = paths(&["B/Y/1.flac", "Z/missing.flac"]);
+    let list = Playlist::<List>::new(name("List"), entries.clone()).write(&mut library).unwrap();
+    let set = Playlist::<Set>::new(name("Set"), entries).write(&mut library).unwrap();
+    let added = paths(&["A/X/2.flac", "B/Y/1.flac", "A/X/1.flac"]);
+
+    let result = list.add(added.clone(), &mut library).unwrap();
+    assert_eq!(result, Added { name: name("List"), count: 3 });
+    assert_eq!(read(&list, &mut library).2, [
+        "B/Y/1.flac", "Z/missing.flac", "A/X/2.flac", "B/Y/1.flac", "A/X/1.flac",
+    ]);
+
+    // B/Y/1 was already in it.
+    assert_eq!(set.add(added, &mut library).unwrap().count, 2);
+    assert_eq!(read(&set, &mut library).2, ["A/X/1.flac", "A/X/2.flac", "B/Y/1.flac", "Z/missing.flac"]);
+}
+
+#[test]
+fn adding_keeps_a_file_whose_name_differs_from_its_playlist() {
+    let (_fixture, mut library) = library();
+    let file = write_by_hand(&library, "by hand", "#PLAYLIST:Road Trip\nA/X/1.flac\n");
+    file.add(paths(&["B/Y/1.flac"]), &mut library).unwrap();
+    assert_eq!(files_in(&library), ["by hand.m3u"]);
+    assert_eq!(read(&file, &mut library).2, ["A/X/1.flac", "B/Y/1.flac"]);
 }
 
 #[test]
