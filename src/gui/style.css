@@ -859,11 +859,17 @@ input[type="range"] {
 }
 
 /* A List's tracks have their covers, album artists and albums beside them, as in the History tab.
-   The last column is the button that removes them. */
+   The last column is the button that removes them. Each row is its own grid, so the duration's
+   column has a fixed width, wide enough for `1:02:03`. Otherwise it would differ between rows,
+   moving the columns before it. */
 .list-track {
-    grid-template-columns: 3em 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto auto;
+    grid-template-columns: 3em 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 7ch auto;
     align-items: center;
     padding: 4px 8px;
+}
+
+.list-track .time {
+    text-align: right;
 }
 
 .set-track {
