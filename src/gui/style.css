@@ -758,6 +758,7 @@ input[type="range"] {
     filter: brightness(1.15);
 }
 
+/* Only shown while the image is hovered. */
 .remove-image {
     position: absolute;
     top: 8px;
@@ -766,6 +767,11 @@ input[type="range"] {
     height: 28px;
     border-radius: 14px;
     background-color: #0008;
+    visibility: hidden;
+}
+
+.image-picker:hover .remove-image {
+    visibility: visible;
 }
 
 /* A List's tracks have their covers, album artists and albums beside them, as in the History tab. */
