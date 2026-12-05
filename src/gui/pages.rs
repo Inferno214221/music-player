@@ -65,6 +65,7 @@ struct ArtistDetails {
 #[component]
 pub(super) fn ArtistPage(dir: ArtistDir) -> Element {
     let sorting = use_context::<Sorts>().artist_albums;
+    let item_menu = use_context::<ItemMenu>();
     let details = use_query({
         let dir = dir.clone();
         move || {
@@ -79,7 +80,10 @@ pub(super) fn ArtistPage(dir: ArtistDir) -> Element {
     rsx! {
         div { class: "page",
             {loaded(&details.read(), |ArtistDetails { artist, albums }| rsx! {
-                div { class: "hero",
+                // Its background, stylised name and buttons open the artist's menu.
+                div {
+                    class: "hero",
+                    oncontextmenu: item_menu.opener(Enqueue::Artist(dir.clone())),
                     Backdrop { artist: artist.clone() }
                     BackButton {}
                     div { class: "hero-name",
@@ -154,7 +158,11 @@ pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Elem
                     .and_then(|path| alternates.iter().find(|tracklist| tracklist.path() == path));
                 let artist_view = View::Artist(artist.dir().clone());
                 rsx! {
-                    div { class: "album-page",
+                    // Its background, cover, title and buttons open the album's or tracklist's
+                    // menu. Tracks and other tracklists open their own.
+                    div {
+                        class: "album-page",
+                        oncontextmenu: item_menu.opener(item.clone()),
                         Backdrop { artist: artist.clone() }
                         BackButton {}
                         div { class: "album-header",
