@@ -9,12 +9,25 @@ use dioxus::prelude::*;
 /// the tab bar, which is a size container.
 #[component]
 pub(super) fn Popup(title: String, oncancel: EventHandler, children: Element) -> Element {
+    // Whether the last press started outside the popup. A press that starts inside, such as to
+    // select text, and is released outside is also a click outside, which mustn't cancel it.
+    let mut pressed_outside = use_signal(|| false);
+
     rsx! {
         div {
             class: "popup-backdrop",
-            onclick: move |_| oncancel.call(()),
+            onmousedown: move |_| pressed_outside.set(true),
+            onclick: move |_| {
+                if pressed_outside() {
+                    oncancel.call(());
+                }
+            },
             div {
                 class: "popup",
+                onmousedown: move |event| {
+                    event.stop_propagation();
+                    pressed_outside.set(false);
+                },
                 onclick: |event| event.stop_propagation(),
                 onkeydown: move |event| {
                     if event.key() == Key::Escape {
