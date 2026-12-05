@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory.
-- Milestones 1 to 6 have been approved so far, and 1 to 5 are done. Later ones haven't been approved.
+- Milestones 1 to 6 have been approved so far, and all of them are done. Later ones haven't been approved.
 
 ## Library
 
@@ -425,7 +425,7 @@ Not reused:
       1. The player core: putting the queue aside and bringing it back, replacing the queue without interrupting the current track, and saving the queue that was put aside. Tests. (done 2026-12-05)
       2. The sidebar: showing an open playlist, with its header and Close, editing it there, and Edit in sidebar. (done 2026-12-05)
       3. Elsewhere: Enqueue and Shuffle adding to the open playlist, and selections that usually queue adding to it. (done 2026-12-05)
-6. **Interface improvements**. Done in steps, checking in after each:
+6. **Interface improvements** (done 2026-12-05). Done in steps, checking in after each:
    1. The now-playing panel keeping its album and artist line, empty, when nothing is current. (done 2026-12-05)
    2. The first track added becoming current when nothing is. Tests. (done 2026-12-05)
    3. Numbers of tracks and durations wherever a list of tracks is shown. (done 2026-12-05)
@@ -433,7 +433,7 @@ Not reused:
    5. An artist's songs page, opened from the stylised name on their page. (done 2026-12-05)
    6. Limiting how far the stylised name is pushed down on wide windows, so a row of albums is always visible. The background carries on behind the albums, and backgrounds end at the bottom of the page, so they never make it scroll. (done 2026-12-05)
    7. Dragging artists, albums, tracks and playlists onto the queue, where they are added. Dropped onto an entry, they go after it, and onto the queue's header, at the start. (done 2026-12-05)
-   8. Fixing the alignment of the album artists' and albums' names on a List's page.
+   8. Fixing the alignment of the album artists' and albums' names on a List's page, by giving durations a fixed width. (done 2026-12-05)
 7. **SQL queries**
 8. **Further modifiers**: track and duration limits, and nesting in the GUI.
 9. **Suspend to background**: provide a tray icon and continue playback when main window is closed.
