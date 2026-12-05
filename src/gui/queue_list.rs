@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{
     player::Command,
-    playlist::{PlaylistKind, Removal},
+    playlist::Removal,
     queue::{Enqueue, EntryId, Modifier, Play},
 };
 
@@ -156,8 +156,7 @@ fn QueueToggle(expanded: Signal<bool>) -> Element {
 /// An item, beside its tracks. It can be dragged onto another entry to take its place.
 ///
 /// While a playlist is open in place of the queue, the entry stands for some of its entries: a
-/// List's track, or a Set's album. Removing or moving it changes the playlist, and a Set's entries
-/// can't be moved.
+/// List's track, or a Set's album. Removing it changes the playlist, and it can't be moved.
 #[component]
 fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> Element {
     let remote = use_context::<Remote>();
@@ -174,7 +173,8 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
     // A track queued on its own takes both columns, and is selected through its item.
     let single = entry.item().is_track();
     let opened = sidebar_playlist.opened();
-    let draggable = opened.as_ref().is_none_or(|opened| opened.kind == PlaylistKind::List);
+    // A playlist's entries are reordered on its page instead.
+    let draggable = opened.is_none();
     // Where the entry is removed from.
     let remove = match &opened {
         Some(opened) => opened.removal(entry)
@@ -192,36 +192,32 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
         div {
             class: "entry {progress.class()} {drop_class}",
             ondragover: move |event| {
+                if !draggable {
+                    return;
+                }
                 // Allows the drop.
                 event.prevent_default();
                 if let Some(current) = drag() && current.over != Some(index) {
                     drag.set(Some(Drag { over: Some(index), ..current }));
                 }
             },
-            ondrop: {
-                let opened = opened.clone();
-                move |event: DragEvent| {
-                    event.prevent_default();
-                    let Some(Drag { id: dragged, from, .. }) = drag.take() else { return };
-                    if from == index {
-                        return;
-                    }
-                    match &opened {
-                        // A List's entries each stand for one of its tracks.
-                        Some(opened) => {
-                            if let (Some(from), Some(to)) = (opened.entry(dragged, 0), opened.entry(id, 0)) {
-                                let change = EntryChange::Move { from: from.clone(), to: to.clone() };
-                                editor.change(opened.file.clone(), change);
-                            }
-                        },
-                        None => remote.send(Command::Move(dragged, index)),
-                    }
+            ondrop: move |event: DragEvent| {
+                event.prevent_default();
+                let Some(Drag { id: dragged, from, .. }) = drag.take() else { return };
+                if draggable && from != index {
+                    remote.send(Command::Move(dragged, index));
                 }
             },
             div {
                 class: if single { "entry-item single" } else { "entry-item" },
                 draggable: if draggable { "true" } else { "false" },
-                ondragstart: move |_| drag.set(Some(Drag { id, from: index, over: None })),
+                ondragstart: move |event| {
+                    if draggable {
+                        drag.set(Some(Drag { id, from: index, over: None }));
+                    } else {
+                        event.prevent_default();
+                    }
+                },
                 ondragend: move |_| drag.set(None),
                 onclick: move |_| {
                     if single {
