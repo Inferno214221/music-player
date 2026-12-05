@@ -74,7 +74,7 @@ One directory per library, outside the music directory:
   library.sqlite    rebuildable from files
   history.sqlite    permanent
   state.sqlite      queue, playback position, volume and the interface's settings
-  playlists/*.m3u
+  lists/*.m3u
   sets/*.m3u
   queries/*.sql
 ```
@@ -172,8 +172,10 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - In the interface, the two kinds of playlist are called **Lists** and **Sets**, and "Playlists" means both.
 - **List**: an ordered list of tracks. Other `Enqueue` items are decomposed when added.
 - Missing entries in playlists and sets are never queued, because their metadata isn't available. Files are never rewritten automatically to remove them.
-- **Set**: a deduplicated list of tracks in library order. Stored as `.m3u`, sorted and deduplicated on load. Other `Enqueue` items are decomposed when added.
+- **Set**: a deduplicated list of tracks in library order. Stored as `.m3u`, sorted and deduplicated on load. Other `Enqueue` items are decomposed when added. Missing entries are written at the end, sorted by path.
 - A List and a Set may share a name, because they are in different directories.
+- A playlist's file name is its name, with each of `*:<>?|"/.` replaced by `_`. The name itself is stored in the file, as `#PLAYLIST:`, and falls back to the file name if missing.
+- Lists and Sets are separate `Enqueue` items, as Queries will be.
 - A playlist may have an image, picked in the interface and copied next to its file, with the same name. Renaming or deleting the playlist does the same to its image.
 - **Query**: a saved, read-only `.sql` file, queued as one `Enqueue` item. It can read the library and history.
   - All rows are the same type, decided by the smallest identifying column present: Track, then Album, then Artist.
