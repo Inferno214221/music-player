@@ -618,7 +618,7 @@ input[type="range"] {
 /* Opens the artist's songs page. Brightens rather than gaining a background. */
 .hero-name:hover {
     background: none;
-    filter: brightness(1.15);
+    filter: brightness(0.85);
 }
 
 .hero-name h1 {
