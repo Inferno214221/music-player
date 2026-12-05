@@ -163,4 +163,49 @@ impl Queue {
         self.entries.clear();
         self.current = 0;
     }
+
+    /// Replaces every entry, returning whether the current track is still current. It is if the
+    /// new entries have it, at the place nearest to where it was, counted in tracks. Otherwise, the
+    /// track that takes its place becomes current, or else the end.
+    pub fn replace(&mut self, entries: Vec<Entry>) -> bool {
+        let current = self.current_slot().map(|slot| {
+            (self.position_of(slot), self.entries[slot.entry].current().path().clone())
+        });
+        self.entries = entries;
+        let Some((position, path)) = current else {
+            self.select_end();
+            return false;
+        };
+
+        let slots: Vec<Slot> = self.slots().collect();
+        let kept = slots.iter().enumerate()
+            .filter(|&(_, &slot)| self.track(slot).is_some_and(|track| *track.path() == path))
+            .min_by_key(|&(index, _)| index.abs_diff(position));
+        match kept {
+            Some((_, &slot)) => {
+                self.select(slot);
+                true
+            },
+            None => {
+                match slots.get(position) {
+                    Some(&slot) => self.select(slot),
+                    None => self.select_end(),
+                }
+                false
+            },
+        }
+    }
+
+    /// How many tracks come before a slot.
+    fn position_of(&self, slot: Slot) -> usize {
+        let before: usize = self.entries[..slot.entry].iter().map(|entry| entry.tracks().len()).sum();
+        before + slot.track
+    }
+
+    /// Every slot, in order.
+    fn slots(&self) -> impl Iterator<Item = Slot> {
+        self.entries.iter().enumerate().flat_map(|(entry, contents)| {
+            (0..contents.tracks().len()).map(move |track| Slot { entry, track })
+        })
+    }
 }

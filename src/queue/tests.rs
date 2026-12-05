@@ -126,6 +126,43 @@ fn entries_start_again_when_reached_again() {
     assert_eq!(current(&queue), Some("A/X/1.flac"));
 }
 
+/// An entry for each track, as an open List has.
+fn track_entries(paths: &[&str]) -> Vec<Entry> {
+    let (_fixture, mut library) = library();
+    paths.iter()
+        .map(|path| Entry::resolve(Enqueue::Track((*path).into()), &mut library).unwrap().0.unwrap())
+        .collect()
+}
+
+#[test]
+fn replacing_keeps_the_current_track_nearest_where_it_was() {
+    let (mut queue, _) = queue();
+    queue.select(Slot { entry: 0, track: 1 });
+    // A/X/2 was second. Of its two places, the first is nearer.
+    let kept = queue.replace(track_entries(&["A/X/2.flac", "A/Y/1.flac", "A/X/1.flac", "A/X/2.flac"]));
+    assert!(kept);
+    assert_eq!(queue.current_slot(), Some(Slot { entry: 0, track: 0 }));
+
+    queue.select(Slot { entry: 2, track: 0 });
+    assert!(queue.replace(track_entries(&["A/Y/1.flac", "A/X/2.flac", "A/X/2.flac", "A/X/1.flac"])));
+    assert_eq!(current(&queue), Some("A/X/1.flac"));
+    assert_eq!(queue.current_slot(), Some(Slot { entry: 3, track: 0 }));
+}
+
+#[test]
+fn replacing_without_the_current_track_moves_to_what_took_its_place() {
+    let (mut queue, _) = queue();
+    queue.select(Slot { entry: 0, track: 1 });
+    assert!(!queue.replace(track_entries(&["A/X/1.flac", "A/X/3.flac", "A/Y/1.flac"])));
+    assert_eq!(current(&queue), Some("A/X/3.flac"));
+
+    // Past the last track, the queue is at its end.
+    assert!(!queue.replace(track_entries(&["A/X/1.flac"])));
+    assert_eq!(current(&queue), None);
+    assert!(!queue.replace(track_entries(&["A/X/1.flac"])));
+    assert_eq!(current(&queue), None);
+}
+
 #[test]
 fn selecting_a_missing_slot_does_nothing() {
     let (mut queue, _) = queue();
