@@ -705,12 +705,21 @@ input[type="range"] {
     gap: 4px;
     margin: 0 30px 12px;
     padding-bottom: 6px;
-    border-bottom: 1px solid #000;
 }
 
-/* Darker than the page, which is the colour of the top tabs' open one. */
+.tracklist-tabs .tab {
+    background-color: transparent;
+    border: 2px solid transparent;
+    border-radius: 4px 4px 0px 0px;
+}
+
+.tracklist-tabs .tab:hover {
+    background-color: var(--inf-grey5-hover);
+}
+
 .tracklist-tabs .tab.open {
-    background-color: var(--inf-grey1);
+    background-color: var(--inf-grey5-hover);
+    border-bottom-color: var(--inf-blue1);
 }
 
 .tracks {
