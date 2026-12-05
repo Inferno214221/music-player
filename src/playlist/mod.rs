@@ -1,34 +1,63 @@
-//! Lists and Sets, kept as `.m3u` files in the library's data directory.
+//! Lists and Sets, kept together as `.m3u` files in the library's data directory. A Set's file says
+//! that it is one, with `#PLAYLISTTYPE:Set`. Any other file is a List.
 
 #[cfg(test)]
 mod tests;
 
-use std::{collections::HashSet, fmt::Debug, fs, hash::Hash, io, marker::PhantomData, mem, path::{Path, PathBuf}};
+use std::{collections::HashSet, fmt::Debug, fs, io, marker::PhantomData, mem, path::{Path, PathBuf}};
 
 use derive_more::{Display, Error};
 use diesel::QueryResult;
 
 use crate::{library::{Database, Library, M3u}, model::{ArcStr, TrackPath}, queue::{PlayReader, Resolved}, storage::Error};
 
-/// A kind of playlist, which decides where its files are and the order of its entries.
-pub trait Kind: Debug + Clone + Copy + Hash + PartialEq + Eq {
-    /// The directory of this kind's files, within the library's data directory.
-    const DIR: &str;
+/// Whether a playlist is a List or a Set, when that is only known once its file is read.
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
+pub enum PlaylistKind {
+    List,
+    Set,
+}
+
+impl PlaylistKind {
+    /// The extended M3U directive that says what kind a playlist is.
+    const DIRECTIVE: &str = "PLAYLISTTYPE";
+
+    /// The directive's value for this kind. Lists don't have one.
+    const fn directive(self) -> Option<&'static str> {
+        match self {
+            PlaylistKind::List => None,
+            PlaylistKind::Set => Some("Set"),
+        }
+    }
+
+    /// The kind that a file says it is, ignoring the case of ASCII letters. Without a known kind,
+    /// it is a List.
+    fn of(m3u: &M3u) -> Self {
+        match m3u.directive(Self::DIRECTIVE) {
+            Some(value) if value.trim().eq_ignore_ascii_case("set") => PlaylistKind::Set,
+            _ => PlaylistKind::List,
+        }
+    }
+}
+
+/// A kind of playlist, which decides the order of its entries.
+pub trait Kind: Debug + Clone + Copy + PartialEq + Eq {
+    const KIND: PlaylistKind;
 
     /// Puts entries in the order that they are kept in.
     fn arrange(entries: Vec<TrackPath>, library: &mut Database) -> QueryResult<Vec<TrackPath>>;
 }
 
 /// An ordered list of tracks, which can repeat.
-#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum List {}
 
 /// Tracks in library order, without repeats.
-#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Set {}
 
 impl Kind for List {
-    const DIR: &str = "lists";
+    const KIND: PlaylistKind = PlaylistKind::List;
 
     fn arrange(entries: Vec<TrackPath>, _: &mut Database) -> QueryResult<Vec<TrackPath>> {
         Ok(entries)
@@ -36,7 +65,7 @@ impl Kind for List {
 }
 
 impl Kind for Set {
-    const DIR: &str = "sets";
+    const KIND: PlaylistKind = PlaylistKind::Set;
 
     /// Library order, followed by any entries that aren't in the library, sorted by path.
     fn arrange(entries: Vec<TrackPath>, library: &mut Database) -> QueryResult<Vec<TrackPath>> {
@@ -81,42 +110,43 @@ impl PlaylistName {
     }
 }
 
-/// The name of a playlist's file, without its extension. It also names the playlist's image.
+/// The name of a playlist's file, without its extension. It also names the playlist's image. Lists
+/// and Sets are in the same directory, so they can't share a name.
 #[derive(Debug, Display, Clone, Hash, PartialEq, Eq)]
-#[display("{stem}")]
-pub struct PlaylistFile<K: Kind> {
-    stem: ArcStr,
-    kind: PhantomData<K>,
+pub struct PlaylistFile(ArcStr);
+
+/// A playlist, as it is listed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    pub file: PlaylistFile,
+    pub name: PlaylistName,
+    pub kind: PlaylistKind,
 }
 
-pub type ListFile = PlaylistFile<List>;
-pub type SetFile = PlaylistFile<Set>;
-
-impl<K: Kind> PlaylistFile<K> {
+impl PlaylistFile {
     /// Characters that are replaced by `_` in file names.
     const REPLACED: [char; 9] = ['*', ':', '<', '>', '?', '|', '"', '/', '.'];
 
+    /// The directory of every playlist's file, within the library's data directory.
+    const DIR: &str = "playlists";
+
     /// The file named after a playlist.
     pub fn for_name(name: &PlaylistName) -> Self {
-        Self::new(name.as_str().replace(Self::REPLACED, "_").into())
+        PlaylistFile(name.as_str().replace(Self::REPLACED, "_").into())
     }
 
     /// A file name that was saved, such as in the queue. Returns `None` if no playlist could have it.
     pub fn from_stem(stem: &str) -> Option<Self> {
-        (!stem.is_empty() && !stem.contains(Self::REPLACED)).then(|| Self::new(stem.into()))
-    }
-
-    fn new(stem: ArcStr) -> Self {
-        PlaylistFile { stem, kind: PhantomData }
+        (!stem.is_empty() && !stem.contains(Self::REPLACED)).then(|| PlaylistFile(stem.into()))
     }
 
     pub fn as_str(&self) -> &str {
-        &self.stem
+        &self.0
     }
 
     /// The name of a playlist that doesn't have a usable one of its own.
     pub fn fallback_name(&self) -> PlaylistName {
-        PlaylistName(self.stem.clone())
+        PlaylistName(self.0.clone())
     }
 
     /// The name in the playlist's file, or the fallback if it doesn't have a usable one.
@@ -126,40 +156,55 @@ impl<K: Kind> PlaylistFile<K> {
             .unwrap_or_else(|| self.fallback_name())
     }
 
-    /// Reads only the playlist's name. If the file can't be read, it is named after the file.
-    pub fn read_name(&self, data_dir: &Path) -> PlaylistName {
+    /// The directory of every playlist's file.
+    pub fn dir(data_dir: &Path) -> PathBuf {
+        data_dir.join(Self::DIR)
+    }
+
+    pub fn path(&self, data_dir: &Path) -> PathBuf {
+        Self::dir(data_dir).join(format!("{self}.m3u"))
+    }
+
+    /// Reads the playlist, as whichever kind its file says it is, with its entries arranged. If the
+    /// file doesn't have a usable name, it is named after the file.
+    pub fn read(&self, library: &mut Library) -> Result<AnyPlaylist, Error> {
+        let m3u = M3u::read(&self.path(library.data_dir()))?;
+        Ok(match PlaylistKind::of(&m3u) {
+            PlaylistKind::List => AnyPlaylist::List(Playlist::from_m3u(self, &m3u, library)?),
+            PlaylistKind::Set => AnyPlaylist::Set(Playlist::from_m3u(self, &m3u, library)?),
+        })
+    }
+
+    /// Reads only the playlist's name and kind. A file that can't be read is listed as a List
+    /// named after the file, so that opening it shows why.
+    fn list(self, data_dir: &Path) -> Listed {
         match M3u::read(&self.path(data_dir)) {
-            Ok(m3u) => self.name_in(&m3u),
-            Err(_) => self.fallback_name(),
+            Ok(m3u) => Listed { name: self.name_in(&m3u), kind: PlaylistKind::of(&m3u), file: self },
+            Err(_) => Listed { name: self.fallback_name(), kind: PlaylistKind::List, file: self },
         }
     }
 
-    /// Every playlist of this kind, in no particular order. Other files are ignored.
-    pub fn all(data_dir: &Path) -> io::Result<Vec<Self>> {
+    /// Every playlist, by name, ignoring the case of ASCII letters, then by file name. Other files
+    /// are ignored.
+    pub fn all(data_dir: &Path) -> io::Result<Vec<Listed>> {
         let entries = match fs::read_dir(Self::dir(data_dir)) {
             Ok(entries) => entries,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(error) => return Err(error),
         };
-        let mut files = Vec::new();
+        let mut listed = Vec::new();
         for entry in entries {
             let path = entry?.path();
             if path.extension().is_some_and(|extension| extension == "m3u")
                 && let Some(file) = path.file_stem().and_then(|stem| stem.to_str()).and_then(Self::from_stem)
             {
-                files.push(file);
+                listed.push(file.list(data_dir));
             }
         }
-        Ok(files)
-    }
-
-    /// The directory of this kind's files, within the library's data directory.
-    pub fn dir(data_dir: &Path) -> PathBuf {
-        data_dir.join(K::DIR)
-    }
-
-    pub fn path(&self, data_dir: &Path) -> PathBuf {
-        Self::dir(data_dir).join(format!("{}.m3u", self.stem))
+        listed.sort_by_cached_key(|Listed { file, name, .. }| {
+            (name.as_str().to_ascii_lowercase(), file.as_str().to_owned())
+        });
+        Ok(listed)
     }
 }
 
@@ -177,13 +222,9 @@ impl<K: Kind> Playlist<K> {
         Playlist { name, entries, kind: PhantomData }
     }
 
-    /// Reads a playlist, with its entries arranged. If the file doesn't have a usable name, it is
-    /// named after the file.
-    pub fn read(file: &PlaylistFile<K>, library: &mut Library) -> Result<Self, Error> {
-        let m3u = M3u::read(&file.path(library.data_dir()))?;
-        let name = file.name_in(&m3u);
+    fn from_m3u(file: &PlaylistFile, m3u: &M3u, library: &mut Database) -> QueryResult<Self> {
         let entries = K::arrange(m3u.entries().map(TrackPath::from).collect(), library)?;
-        Ok(Self::new(name, entries))
+        Ok(Self::new(file.name_in(m3u), entries))
     }
 
     /// Reads the tracks of the entries, leaving out those that aren't in the library.
@@ -200,14 +241,17 @@ impl<K: Kind> Playlist<K> {
     }
 
     /// Arranges the entries, then writes them to the file named after the playlist, replacing any
-    /// that is already there.
-    pub fn write(&mut self, library: &mut Library) -> Result<PlaylistFile<K>, Error> {
+    /// playlist of either kind that is already there.
+    pub fn write(&mut self, library: &mut Library) -> Result<PlaylistFile, Error> {
         self.entries = K::arrange(mem::take(&mut self.entries), library)?;
         let file = PlaylistFile::for_name(&self.name);
-        let dir = PlaylistFile::<K>::dir(library.data_dir());
+        let dir = PlaylistFile::dir(library.data_dir());
         fs::create_dir_all(&dir)?;
 
         let mut text = format!("#EXTM3U\n#PLAYLIST:{}\n", self.name);
+        if let Some(kind) = K::KIND.directive() {
+            text.push_str(&format!("#{}:{kind}\n", PlaylistKind::DIRECTIVE));
+        }
         for entry in &self.entries {
             text.push_str(entry.as_str());
             text.push('\n');
@@ -229,67 +273,32 @@ impl<K: Kind> Playlist<K> {
     }
 }
 
-/// A List or Set, whichever it is.
-#[derive(Debug, Display, Clone, Hash, PartialEq, Eq)]
-pub enum AnyPlaylistFile {
-    List(ListFile),
-    Set(SetFile),
-}
-
-/// A playlist, as it is listed.
+/// A List or Set, whichever its file says it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Listed {
-    pub file: AnyPlaylistFile,
-    pub name: PlaylistName,
+pub enum AnyPlaylist {
+    List(Playlist<List>),
+    Set(Playlist<Set>),
 }
 
-impl AnyPlaylistFile {
-    /// Every List and Set, by name, ignoring the case of ASCII letters. Ties are Lists first, then
-    /// by file name.
-    pub fn all(data_dir: &Path) -> io::Result<Vec<Listed>> {
-        let lists = ListFile::all(data_dir)?.into_iter().map(AnyPlaylistFile::List);
-        let sets = SetFile::all(data_dir)?.into_iter().map(AnyPlaylistFile::Set);
-        let mut listed: Vec<Listed> = lists.chain(sets)
-            .map(|file| Listed { name: file.read_name(data_dir), file })
-            .collect();
-        listed.sort_by_cached_key(|Listed { file, name }| {
-            (name.as_str().to_ascii_lowercase(), file.is_set(), file.as_str().to_owned())
-        });
-        Ok(listed)
-    }
-
-    pub fn is_set(&self) -> bool {
-        matches!(self, AnyPlaylistFile::Set(_))
-    }
-
-    pub fn as_str(&self) -> &str {
+impl AnyPlaylist {
+    pub fn kind(&self) -> PlaylistKind {
         match self {
-            AnyPlaylistFile::List(file) => file.as_str(),
-            AnyPlaylistFile::Set(file) => file.as_str(),
+            AnyPlaylist::List(_) => PlaylistKind::List,
+            AnyPlaylist::Set(_) => PlaylistKind::Set,
         }
     }
 
-    pub fn read_name(&self, data_dir: &Path) -> PlaylistName {
+    pub fn name(&self) -> &PlaylistName {
         match self {
-            AnyPlaylistFile::List(file) => file.read_name(data_dir),
-            AnyPlaylistFile::Set(file) => file.read_name(data_dir),
+            AnyPlaylist::List(playlist) => playlist.name(),
+            AnyPlaylist::Set(playlist) => playlist.name(),
         }
     }
 
-    /// Reads the playlist's name, and the tracks of its entries that are in the library.
-    pub fn resolve(&self, library: &mut Library) -> Result<(PlaylistName, Resolved), Error> {
-        fn resolve<K: Kind>(
-            file: &PlaylistFile<K>,
-            library: &mut Library,
-        ) -> Result<(PlaylistName, Resolved), Error> {
-            let playlist = Playlist::read(file, library)?;
-            let resolved = playlist.resolve(library)?;
-            Ok((playlist.name, resolved))
-        }
-
+    pub fn resolve(&self, library: &mut Database) -> QueryResult<Resolved> {
         match self {
-            AnyPlaylistFile::List(file) => resolve(file, library),
-            AnyPlaylistFile::Set(file) => resolve(file, library),
+            AnyPlaylist::List(playlist) => playlist.resolve(library),
+            AnyPlaylist::Set(playlist) => playlist.resolve(library),
         }
     }
 }

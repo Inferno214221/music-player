@@ -3,7 +3,7 @@ use std::sync::Arc;
 use diesel::QueryResult;
 
 use super::{Play, PlayReader};
-use crate::{library::{Database, Library}, model::{AlbumDir, ArtistDir, Track, TrackPath, TracklistPath}, playlist::{AnyPlaylistFile, Kind, ListFile, Playlist, PlaylistFile, PlaylistName, SetFile}, storage::Error};
+use crate::{library::{Database, Library}, model::{AlbumDir, ArtistDir, Track, TrackPath, TracklistPath}, playlist::{PlaylistFile, PlaylistKind, PlaylistName}, storage::Error};
 
 /// Anything that yields tracks to play.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,8 +15,8 @@ pub enum Enqueue {
     /// Each of the artist's albums.
     Artist(ArtistDir),
     /// With the playlist's name when it was queued, as only its file identifies it.
-    List { file: ListFile, name: PlaylistName },
-    Set { file: SetFile, name: PlaylistName },
+    List { file: PlaylistFile, name: PlaylistName },
+    Set { file: PlaylistFile, name: PlaylistName },
     Modified(Modifier, Box<Enqueue>),
 }
 
@@ -51,11 +51,11 @@ impl Enqueue {
         self.modified(Modifier::Shuffled)
     }
 
-    /// A List or Set, whichever the file is.
-    pub fn playlist(file: AnyPlaylistFile, name: PlaylistName) -> Self {
-        match file {
-            AnyPlaylistFile::List(file) => Enqueue::List { file, name },
-            AnyPlaylistFile::Set(file) => Enqueue::Set { file, name },
+    /// A List or Set, whichever the file was when it was read.
+    pub fn playlist(kind: PlaylistKind, file: PlaylistFile, name: PlaylistName) -> Self {
+        match kind {
+            PlaylistKind::List => Enqueue::List { file, name },
+            PlaylistKind::Set => Enqueue::Set { file, name },
         }
     }
 
@@ -91,10 +91,8 @@ impl Enqueue {
         }
     }
 
-    fn playlist_tracks<K: Kind>(
-        file: &PlaylistFile<K>,
-        library: &mut Library,
-    ) -> Result<Resolved, Error> {
-        Ok(Playlist::read(file, library)?.resolve(library)?)
+    /// The file's tracks, arranged as whichever kind it is now, which may have changed.
+    fn playlist_tracks(file: &PlaylistFile, library: &mut Library) -> Result<Resolved, Error> {
+        Ok(file.read(library)?.resolve(library)?)
     }
 }

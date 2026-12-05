@@ -6,7 +6,7 @@ use std::{path::{Path, PathBuf}, time};
 use diesel::prelude::*;
 use diesel_migrations::{EmbeddedMigrations, embed_migrations};
 
-use crate::{audio::Volume, library::Database, model::{ArcStr, Duration, TrackPath}, playlist::{Kind, PlaylistFile, PlaylistName}, queue::{Enqueue, Entry, Modifier, PlayReader, Queue, Slot}, storage::{self, Error}};
+use crate::{audio::Volume, library::Database, model::{ArcStr, Duration, TrackPath}, playlist::{PlaylistFile, PlaylistName}, queue::{Enqueue, Entry, Modifier, PlayReader, Queue, Slot}, storage::{self, Error}};
 
 pub use settings::Settings;
 
@@ -80,7 +80,7 @@ impl EntryRow {
     }
 
     /// The file and name of a playlist. Without a usable name, it is named after its file.
-    fn playlist<K: Kind>(&self) -> Result<(PlaylistFile<K>, PlaylistName), Error> {
+    fn playlist(&self) -> Result<(PlaylistFile, PlaylistName), Error> {
         let file = PlaylistFile::from_stem(&self.path).ok_or_else(|| Error::Unknown {
             what: "playlist file",
             value: self.path.to_string(),
@@ -301,7 +301,7 @@ mod tests {
     use std::{fs, time::Duration};
 
     use super::{Progress, Saved, State};
-    use crate::{audio::Volume, fixture::Fixture, library::Library, playlist::{List, Playlist, PlaylistName, Set}, queue::{Enqueue, Entry, Queue, Slot}};
+    use crate::{audio::Volume, fixture::Fixture, library::Library, playlist::{List, Playlist, PlaylistFile, PlaylistName, Set}, queue::{Enqueue, Entry, Queue, Slot}};
 
     const PROGRESS: Progress = Progress { position: Duration::from_millis(1234), recorded: true };
 
@@ -407,8 +407,7 @@ mod tests {
         }
         State::open(library.data_dir()).unwrap().save(&queue, PROGRESS, volume()).unwrap();
 
-        fs::remove_dir_all(library.data_dir().join("lists")).unwrap();
-        fs::remove_dir_all(library.data_dir().join("sets")).unwrap();
+        fs::remove_dir_all(PlaylistFile::dir(library.data_dir())).unwrap();
         let saved = reload(&mut library);
         assert_eq!(describe(&saved.queue), describe(&queue));
         assert!(saved.missing.is_empty());

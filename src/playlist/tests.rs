@@ -1,6 +1,6 @@
 use std::fs;
 
-use super::{AnyPlaylistFile, List, ListFile, Listed, NameError, Playlist, PlaylistFile, PlaylistName, Set, SetFile};
+use super::{AnyPlaylist, List, Listed, NameError, Playlist, PlaylistFile, PlaylistKind, PlaylistName, Set};
 use crate::{fixture::Fixture, library::Library, model::TrackPath, queue::{Enqueue, Entry}};
 
 /// Artists Alpha (`A/X/1` and `A/X/2`) and Beta (`B/Y/1`), in that library order.
@@ -25,6 +25,25 @@ fn names(paths: &[TrackPath]) -> Vec<&str> {
     paths.iter().map(TrackPath::as_str).collect()
 }
 
+/// Writes a file by hand, as a user might.
+fn write_by_hand(library: &Library, stem: &str, text: &str) -> PlaylistFile {
+    let file = PlaylistFile::from_stem(stem).unwrap();
+    fs::create_dir_all(PlaylistFile::dir(library.data_dir())).unwrap();
+    fs::write(file.path(library.data_dir()), text).unwrap();
+    file
+}
+
+/// The kind, name and entries of a playlist, as read from its file.
+fn read(file: &PlaylistFile, library: &mut Library) -> (PlaylistKind, String, Vec<String>) {
+    let playlist = file.read(library).unwrap();
+    let entries = match &playlist {
+        AnyPlaylist::List(list) => list.entries(),
+        AnyPlaylist::Set(set) => set.entries(),
+    };
+    let entries = entries.iter().map(TrackPath::to_string).collect();
+    (playlist.kind(), playlist.name().to_string(), entries)
+}
+
 #[test]
 fn names_are_single_lines() {
     assert_eq!(name("  Road Trip ").as_str(), "Road Trip");
@@ -34,35 +53,32 @@ fn names_are_single_lines() {
 
 #[test]
 fn file_names_replace_special_characters() {
-    let file = ListFile::for_name(&name(r#"a*b:c<d>e?f|g"h/i.j k"#));
+    let file = PlaylistFile::for_name(&name(r#"a*b:c<d>e?f|g"h/i.j k"#));
     assert_eq!(file.as_str(), "a_b_c_d_e_f_g_h_i_j k");
-    assert_eq!(ListFile::from_stem("a_b"), Some(ListFile::for_name(&name("a.b"))));
-    assert_eq!(ListFile::from_stem(""), None);
-    assert_eq!(ListFile::from_stem("../a"), None);
+    assert_eq!(PlaylistFile::from_stem("a_b"), Some(PlaylistFile::for_name(&name("a.b"))));
+    assert_eq!(PlaylistFile::from_stem(""), None);
+    assert_eq!(PlaylistFile::from_stem("../a"), None);
 }
 
 #[test]
-fn lists_keep_their_order_repeats_and_missing_entries() {
+fn lists_keep_their_order_repeats_and_missing_entries_without_a_type() {
     let (_fixture, mut library) = library();
-    let entries = paths(&["B/Y/1.flac", "Z/missing.flac", "A/X/1.flac", "B/Y/1.flac"]);
-    let file = Playlist::<List>::new(name("Road: Trip"), entries.clone())
+    let entries = ["B/Y/1.flac", "Z/missing.flac", "A/X/1.flac", "B/Y/1.flac"];
+    let file = Playlist::<List>::new(name("Road: Trip"), paths(&entries))
         .write(&mut library)
         .unwrap();
 
     let path = file.path(library.data_dir());
-    assert_eq!(path, library.data_dir().join("lists/Road_ Trip.m3u"));
+    assert_eq!(path, library.data_dir().join("playlists/Road_ Trip.m3u"));
     assert_eq!(
         fs::read_to_string(path).unwrap(),
         "#EXTM3U\n#PLAYLIST:Road: Trip\nB/Y/1.flac\nZ/missing.flac\nA/X/1.flac\nB/Y/1.flac\n",
     );
-
-    let list = Playlist::read(&file, &mut library).unwrap();
-    assert_eq!(list.name(), &name("Road: Trip"));
-    assert_eq!(list.entries(), entries);
+    assert_eq!(read(&file, &mut library), (PlaylistKind::List, "Road: Trip".to_owned(), entries.map(String::from).into()));
 }
 
 #[test]
-fn sets_are_in_library_order_without_repeats() {
+fn sets_say_so_and_are_in_library_order_without_repeats() {
     let (_fixture, mut library) = library();
     let entries = paths(&[
         "B/Y/1.flac", "Z/missing.flac", "A/X/2.flac", "A/X/1.flac", "B/Y/1.flac", "M/gone.flac",
@@ -72,29 +88,49 @@ fn sets_are_in_library_order_without_repeats() {
     let file = set.write(&mut library).unwrap();
     let arranged = ["A/X/1.flac", "A/X/2.flac", "B/Y/1.flac", "M/gone.flac", "Z/missing.flac"];
     assert_eq!(names(set.entries()), arranged);
-    assert_eq!(file.path(library.data_dir()), library.data_dir().join("sets/Mix.m3u"));
+    assert_eq!(
+        fs::read_to_string(file.path(library.data_dir())).unwrap(),
+        format!("#EXTM3U\n#PLAYLIST:Mix\n#PLAYLISTTYPE:Set\n{}\n", arranged.join("\n")),
+    );
+    assert_eq!(read(&file, &mut library), (PlaylistKind::Set, "Mix".to_owned(), arranged.map(String::from).into()));
+}
 
-    // Files written by hand are arranged when they are read.
-    fs::write(file.path(library.data_dir()), "B/Y/1.flac\nA/X/1.flac\nB/Y/1.flac\n").unwrap();
-    let set = Playlist::read(&file, &mut library).unwrap();
-    assert_eq!(names(set.entries()), ["A/X/1.flac", "B/Y/1.flac"]);
+#[test]
+fn files_written_by_hand_are_arranged_as_their_type() {
+    let (_fixture, mut library) = library();
+    let text = "B/Y/1.flac\nA/X/1.flac\nB/Y/1.flac\n";
+    let set = write_by_hand(&library, "Set", &format!("#PLAYLISTTYPE: set\n{text}"));
+    assert_eq!(read(&set, &mut library).2, ["A/X/1.flac", "B/Y/1.flac"]);
+    for directive in ["", "#PLAYLISTTYPE:List\n", "#PLAYLISTTYPE:Other\n"] {
+        let list = write_by_hand(&library, "List", &format!("{directive}{text}"));
+        assert_eq!(read(&list, &mut library), (PlaylistKind::List, "List".to_owned(), vec![
+            "B/Y/1.flac".to_owned(), "A/X/1.flac".to_owned(), "B/Y/1.flac".to_owned(),
+        ]));
+    }
 }
 
 #[test]
 fn a_missing_name_falls_back_to_the_file_name() {
     let (_fixture, mut library) = library();
-    let file = SetFile::from_stem("By Hand").unwrap();
-    fs::create_dir_all(PlaylistFile::<Set>::dir(library.data_dir())).unwrap();
-    fs::write(file.path(library.data_dir()), "#EXTM3U\n#PLAYLIST:\nA/X/1.flac\n").unwrap();
-    assert_eq!(Playlist::read(&file, &mut library).unwrap().name(), &name("By Hand"));
+    let file = write_by_hand(&library, "By Hand", "#EXTM3U\n#PLAYLIST:\nA/X/1.flac\n");
+    assert_eq!(read(&file, &mut library).1, "By Hand");
+}
+
+#[test]
+fn a_list_and_a_set_cannot_share_a_name() {
+    let (_fixture, mut library) = library();
+    let list = Playlist::<List>::new(name("Mix"), paths(&["A/X/1.flac"])).write(&mut library).unwrap();
+    let set = Playlist::<Set>::new(name("Mix"), paths(&["B/Y/1.flac"])).write(&mut library).unwrap();
+    assert_eq!(list, set);
+    assert_eq!(read(&list, &mut library), (PlaylistKind::Set, "Mix".to_owned(), vec!["B/Y/1.flac".to_owned()]));
 }
 
 #[test]
 fn playlists_yield_their_tracks_and_report_missing_ones() {
     let (_fixture, mut library) = library();
     let entries = paths(&["B/Y/1.flac", "Z/missing.flac", "A/X/1.flac"]);
-    let list = Playlist::new(name("List"), entries.clone()).write(&mut library).unwrap();
-    let set = Playlist::new(name("Set"), entries).write(&mut library).unwrap();
+    let list = Playlist::<List>::new(name("List"), entries.clone()).write(&mut library).unwrap();
+    let set = Playlist::<Set>::new(name("Set"), entries).write(&mut library).unwrap();
 
     let resolve = |item: Enqueue, library: &mut Library| {
         let (entry, missing) = Entry::resolve(item, library).unwrap();
@@ -118,24 +154,27 @@ fn playlists_yield_their_tracks_and_report_missing_ones() {
 #[test]
 fn every_playlist_is_listed_by_name() {
     let (_fixture, mut library) = library();
-    assert_eq!(AnyPlaylistFile::all(library.data_dir()).unwrap(), []);
+    assert_eq!(PlaylistFile::all(library.data_dir()).unwrap(), []);
 
     Playlist::<List>::new(name("b"), Vec::new()).write(&mut library).unwrap();
     Playlist::<Set>::new(name("A: Set"), Vec::new()).write(&mut library).unwrap();
-    Playlist::<List>::new(name("A: Set"), Vec::new()).write(&mut library).unwrap();
-    let data_dir = library.data_dir();
-    // Not playlists.
-    fs::write(data_dir.join("lists/notes.txt"), "").unwrap();
-    fs::write(data_dir.join("lists/.b.m3u.new"), "").unwrap();
     // Named after its file.
-    fs::write(data_dir.join("sets/C.m3u"), "A/X/1.flac\n").unwrap();
+    write_by_hand(&library, "C", "A/X/1.flac\n");
+    let dir = PlaylistFile::dir(library.data_dir());
+    // Not playlists.
+    fs::write(dir.join("notes.txt"), "").unwrap();
+    fs::write(dir.join(".b.m3u.new"), "").unwrap();
 
-    let listed: Vec<_> = AnyPlaylistFile::all(data_dir).unwrap().into_iter()
-        .map(|Listed { file, name }| (file.is_set(), file.to_string(), name.to_string()))
+    let listed: Vec<_> = PlaylistFile::all(library.data_dir()).unwrap().into_iter()
+        .map(|Listed { file, name, kind }| (kind, file.to_string(), name.to_string()))
         .collect();
-    let expected = [(false, "A_ Set", "A: Set"), (true, "A_ Set", "A: Set"), (false, "b", "b"), (true, "C", "C")];
+    let expected = [
+        (PlaylistKind::Set, "A_ Set", "A: Set"),
+        (PlaylistKind::List, "b", "b"),
+        (PlaylistKind::List, "C", "C"),
+    ];
     let expected: Vec<_> = expected.into_iter()
-        .map(|(set, file, name)| (set, file.to_owned(), name.to_owned()))
+        .map(|(kind, file, name)| (kind, file.to_owned(), name.to_owned()))
         .collect();
     assert_eq!(listed, expected);
 }
@@ -143,6 +182,8 @@ fn every_playlist_is_listed_by_name() {
 #[test]
 fn a_missing_file_is_an_error() {
     let (_fixture, mut library) = library();
-    let item = Enqueue::List { file: ListFile::from_stem("Nothing").unwrap(), name: name("Nothing") };
+    let file = PlaylistFile::from_stem("Nothing").unwrap();
+    assert!(file.read(&mut library).is_err());
+    let item = Enqueue::List { file, name: name("Nothing") };
     assert!(Entry::resolve(item, &mut library).is_err());
 }

@@ -64,7 +64,7 @@ pub(super) fn Content() -> Element {
                     AlbumPage { key: "{tracklist}", dir, tracklist: Some(tracklist) }
                 },
                 View::Playlist(file) => rsx! {
-                    PlaylistPage { key: "{file.is_set()}/{file}", file }
+                    PlaylistPage { key: "{file}", file }
                 },
             }
         }

@@ -14,7 +14,7 @@ use super::{
 };
 use crate::{
     library::Library,
-    playlist::{AnyPlaylistFile, Listed, PlaylistName},
+    playlist::{Listed, PlaylistFile, PlaylistKind, PlaylistName},
     queue::{Enqueue, Play, Resolved},
     storage,
 };
@@ -40,11 +40,11 @@ impl PlaylistFilter {
         }
     }
 
-    fn shows(self, file: &AnyPlaylistFile) -> bool {
+    fn shows(self, kind: PlaylistKind) -> bool {
         match self {
             PlaylistFilter::All => true,
-            PlaylistFilter::Lists => !file.is_set(),
-            PlaylistFilter::Sets => file.is_set(),
+            PlaylistFilter::Lists => kind == PlaylistKind::List,
+            PlaylistFilter::Sets => kind == PlaylistKind::Set,
         }
     }
 
@@ -77,10 +77,10 @@ impl ShownPlaylists {
 }
 
 /// The kind of a playlist, as shown in the interface.
-fn kind_label(file: &AnyPlaylistFile) -> &'static str {
-    match file {
-        AnyPlaylistFile::List(_) => "List",
-        AnyPlaylistFile::Set(_) => "Set",
+fn kind_label(kind: PlaylistKind) -> &'static str {
+    match kind {
+        PlaylistKind::List => "List",
+        PlaylistKind::Set => "Set",
     }
 }
 
@@ -124,23 +124,23 @@ pub(super) fn PlaylistFilterControls() -> Element {
 pub(super) fn PlaylistGrid() -> Element {
     let navigator = use_context::<Navigator>();
     let ShownPlaylists(filter) = use_context();
-    let playlists = use_query(|| |library: &mut Library| AnyPlaylistFile::all(library.data_dir()));
+    let playlists = use_query(|| |library: &mut Library| PlaylistFile::all(library.data_dir()));
 
     rsx! {
         div { class: "page",
             {loaded(&playlists.read(), |playlists: &Vec<Listed>| {
                 let filter = filter();
                 let shown: Vec<&Listed> = playlists.iter()
-                    .filter(|listed| filter.shows(&listed.file))
+                    .filter(|listed| filter.shows(listed.kind))
                     .collect();
                 rsx! {
                     if shown.is_empty() {
                         div { class: "status", {filter.empty()} }
                     }
                     div { class: "grid",
-                        for Listed { file, name } in shown {
+                        for Listed { file, name, kind } in shown {
                             button {
-                                key: "{kind_label(file)}/{file}",
+                                key: "{file}",
                                 class: "tile",
                                 onclick: {
                                     let view = View::Playlist(file.clone());
@@ -149,7 +149,7 @@ pub(super) fn PlaylistGrid() -> Element {
                                 // Images come with creating playlists.
                                 ArtworkImage { path: None, class: "tile-image" }
                                 div { class: "tile-title", "{name}" }
-                                div { class: "tile-detail", {kind_label(file)} }
+                                div { class: "tile-detail", {kind_label(*kind)} }
                             }
                         }
                     }
@@ -161,6 +161,7 @@ pub(super) fn PlaylistGrid() -> Element {
 
 struct PlaylistDetails {
     name: PlaylistName,
+    kind: PlaylistKind,
     tracks: Vec<Arc<Play>>,
     /// How many entries were left out, because they aren't in the library.
     missing: usize,
@@ -168,7 +169,7 @@ struct PlaylistDetails {
 
 /// A List's tracks in order, or a Set's grouped by album.
 #[component]
-pub(super) fn PlaylistPage(file: AnyPlaylistFile) -> Element {
+pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
     let navigator = use_context::<Navigator>();
     let enqueuer = use_context::<Enqueuer>();
     let details = use_query({
@@ -176,16 +177,23 @@ pub(super) fn PlaylistPage(file: AnyPlaylistFile) -> Element {
         move || {
             let file = file.clone();
             move |library: &mut Library| -> Result<_, storage::Error> {
-                let (name, Resolved { tracks, missing }) = file.resolve(library)?;
-                Ok(PlaylistDetails { name, tracks, missing: missing.len() })
+                let playlist = file.read(library)?;
+                let Resolved { tracks, missing } = playlist.resolve(library)?;
+                Ok(PlaylistDetails {
+                    name: playlist.name().clone(),
+                    kind: playlist.kind(),
+                    tracks,
+                    missing: missing.len(),
+                })
             }
         }
     });
 
     rsx! {
         div { class: "page",
-            {loaded(&details.read(), |PlaylistDetails { name, tracks, missing }| {
-                let kind = kind_label(&file);
+            {loaded(&details.read(), |PlaylistDetails { name, kind, tracks, missing }| {
+                let item = Enqueue::playlist(*kind, file.clone(), name.clone());
+                let kind_label = kind_label(*kind);
                 rsx! {
                     div { class: "album-page",
                         BackButton {}
@@ -193,20 +201,20 @@ pub(super) fn PlaylistPage(file: AnyPlaylistFile) -> Element {
                             ArtworkImage { path: None, class: "album-cover" }
                             div { class: "album-info",
                                 h1 { "{name}" }
-                                div { class: "detail", {format!("{kind} · {}", count(tracks.len(), "track"))} }
+                                div { class: "detail", {format!("{kind_label} · {}", count(tracks.len(), "track"))} }
                             }
                             div { class: "album-actions",
-                                PlayButtons { item: Enqueue::playlist(file.clone(), name.clone()) }
+                                PlayButtons { item }
                             }
                         }
                         if *missing > 0 {
                             div { class: "status", {missing_text(*missing)} }
                         } else if tracks.is_empty() {
-                            div { class: "status", "This {kind} is empty." }
+                            div { class: "status", "This {kind_label} is empty." }
                         }
-                        match file {
-                            AnyPlaylistFile::List(_) => list_tracks(tracks, navigator, enqueuer),
-                            AnyPlaylistFile::Set(_) => set_tracks(tracks, navigator, enqueuer),
+                        match kind {
+                            PlaylistKind::List => list_tracks(tracks, navigator, enqueuer),
+                            PlaylistKind::Set => set_tracks(tracks, navigator, enqueuer),
                         }
                     }
                 }
