@@ -39,7 +39,7 @@ impl Enqueuer {
     /// playlist.
     pub(super) fn enqueue_label(self) -> String {
         match self.sidebar_playlist.opened() {
-            Some(opened) => format!("Add to {}", opened.name),
+            Some(opened) => format!("Add to \"{}\"", opened.name),
             None => "Enqueue".to_owned(),
         }
     }
@@ -47,7 +47,7 @@ impl Enqueuer {
     /// The title of a row that adds its item when clicked. The caller follows the open playlist.
     pub(super) fn add_title(self) -> String {
         match self.sidebar_playlist.opened() {
-            Some(opened) => format!("Add to {}", opened.name),
+            Some(opened) => format!("Add to \"{}\"", opened.name),
             None => "Add to the queue".to_owned(),
         }
     }
@@ -57,7 +57,7 @@ impl Enqueuer {
     pub(super) fn shuffle_label(self) -> Option<String> {
         match self.sidebar_playlist.opened() {
             Some(opened) if opened.kind == PlaylistKind::Set => None,
-            Some(opened) => Some(format!("Shuffle into {}", opened.name)),
+            Some(opened) => Some(format!("Shuffle into \"{}\"", opened.name)),
             None => Some("Shuffle".to_owned()),
         }
     }
