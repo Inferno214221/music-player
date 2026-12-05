@@ -430,7 +430,7 @@ Not reused:
    2. The first track added becoming current when nothing is. Tests. (done 2026-12-05)
    3. Numbers of tracks and durations wherever a list of tracks is shown. (done 2026-12-05)
    4. Tracklists as tabs on the album page, instead of sub-pages, without adding to the navigation history. (done 2026-12-05)
-   5. An artist's songs page, opened from the stylised name on their page.
+   5. An artist's songs page, opened from the stylised name on their page. (done 2026-12-05)
    6. Limiting how far the stylised name is pushed down on wide windows, so a row of albums is always visible.
    7. Dragging artists, albums, tracks and playlists onto the queue, where they are added.
 7. **SQL queries**
