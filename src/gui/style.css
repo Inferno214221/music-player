@@ -763,7 +763,10 @@ input[type="range"] {
     gap: 20px;
 }
 
+/* The heading doesn't add to its group's height, which comes from what is beside it, so that its
+   image can be dropped when that is shorter. */
 .set-heading {
+    container-type: size;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -777,15 +780,25 @@ input[type="range"] {
     text-overflow: ellipsis;
     white-space: nowrap;
     text-align: left;
+    /* Fixed, so that the heading's full height is known below. */
+    line-height: 22px;
 }
 
 .set-image {
     display: flex;
-    width: 100%;
-    aspect-ratio: 1;
+    width: 120px;
+    height: 120px;
+    flex-shrink: 0;
     object-fit: cover;
     border-radius: 4px;
     margin-bottom: 4px;
+}
+
+/* Shorter than the image, its margin, the gap and the title, so only the title is shown. */
+@container (height < 150px) {
+    .set-image {
+        display: none;
+    }
 }
 
 .set-tracks {
