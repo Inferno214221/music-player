@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory.
-- Milestones 1 to 6 have been approved so far, and all of them are done. Later ones haven't been approved.
+- Milestones 1 to 7 have been approved so far, and 1 to 6 are done. Later ones haven't been approved.
 
 ## Library
 
@@ -272,6 +272,17 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - A track is removed by a button that appears while it is hovered, or from its right-click menu, which has "Remove from playlist" on its playlist's page. Only that entry is removed, even if the List repeats the track. A Set's artists and albums can be removed in the same ways, from their headings. Nothing asks for confirmation.
 - A "Remove missing tracks" button, beside the count of missing entries, removes them from the file.
 
+### Queries in the Playlists tab
+
+- Queries are listed in the Playlists tab with Lists and Sets, labelled "Query", and the filter gains a Queries option. They share most of what a playlist has: a tile, a page with Enqueue and Shuffle, a right-click menu, and renaming and deleting.
+- Unlike a playlist, a query's results can't be added to, removed from or reordered. It isn't offered in "Add to playlist", and can't be opened in the sidebar.
+- A query's name is its file's name, without `.sql`, with the same replaced characters as a playlist's **(proposed)**. Its name can't be the same as a playlist's, ignoring case **(proposed)**.
+- A query may have an image, like a playlist's, kept next to its file **(proposed)**.
+- New offers Query as a third kind. A new query starts with a short example, such as every track in library order **(proposed)**.
+- A query's page runs it when opened, and shows its results, laid out by their type: tracks as a List's are, and albums and artists as grids **(proposed)**. Errors, such as invalid SQL or a missing identifier, are shown in place of the results.
+- The page has a basic editor for the SQL: a monospaced text area, with Save and Revert buttons **(proposed)**. Saving runs the query again.
+- An "Open in editor" button opens the file in the system's default application for it. The page reads the file again when the window regains focus, or with a Reload button **(proposed)**.
+
 ### Adding to playlists
 
 - Right-clicking an item or track opens a menu with Enqueue, Shuffle and "Add to playlist". Enqueue and Shuffle add it to the end of the queue, as the pages' buttons do. Shuffle isn't offered for a single track. Escape or pressing outside it closes it.
@@ -434,7 +445,11 @@ Not reused:
    6. Limiting how far the stylised name is pushed down on wide windows, so a row of albums is always visible. The background carries on behind the albums, and backgrounds end at the bottom of the page, so they never make it scroll. (done 2026-12-05)
    7. Dragging artists, albums, tracks and playlists onto the queue, where they are added. Dropped onto an entry, they go after it, and onto the queue's header, at the start. (done 2026-12-05)
    8. Fixing the alignment of the album artists' and albums' names on a List's page, by giving durations a fixed width. (done 2026-12-05)
-7. **SQL queries**
+7. **SQL queries**. Done in steps, checking in after each:
+   1. Running queries: the read-only connection with the history attached and the authorizer, rows converted to items by their type, and a Query `Enqueue` item that is held and saved with the queue. Tests.
+   2. Queries in the Playlists tab, with the filter's Queries option, and a page for each, showing its results or its error, with Enqueue, Shuffle and the right-click menu.
+   3. Creating, renaming and deleting queries, and their images.
+   4. The editor on a query's page, and opening the file in the default editor.
 8. **Further modifiers**: track and duration limits, and nesting in the GUI.
 9. **Suspend to background**: provide a tray icon and continue playback when main window is closed.
 
