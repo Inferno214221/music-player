@@ -10,8 +10,8 @@ use super::{
 };
 use crate::{
     player::Command,
-    playlist::{Added, PlaylistError, PlaylistFile, PlaylistKind},
-    queue::{Enqueue, Entry},
+    playlist::{Added, EntryRef, PlaylistError, PlaylistFile, PlaylistKind},
+    queue::{Enqueue, Entry, EntryId},
 };
 
 /// Adds items from the library to the queue, or to the playlist open in its place. Cheap to copy.
@@ -65,13 +65,23 @@ impl Enqueuer {
     /// Adds an item to the end of the queue, or of the open playlist. Its tracks are read in the
     /// background, which continues even if the page that asked is closed.
     pub(super) fn push(self, item: Enqueue) {
+        self.insert(item, None);
+    }
+
+    /// Adds an item before one of the queue's entries, or to the end, as dropping it on the queue
+    /// does. While a playlist is open, it goes before the playlist's entry that the queue's entry
+    /// stands for.
+    pub(super) fn insert(self, item: Enqueue, next: Option<EntryId>) {
         match self.sidebar_playlist.file() {
-            Some(file) => self.add_to(file, item),
-            None => self.enqueue(item),
+            Some(file) => {
+                let next = next.and_then(|id| self.sidebar_playlist.entry(id));
+                self.add_to(file, item, next);
+            },
+            None => self.enqueue(item, next),
         }
     }
 
-    fn enqueue(self, item: Enqueue) {
+    fn enqueue(self, item: Enqueue, next: Option<EntryId>) {
         let library = self.library.read().clone();
         let Enqueuer { remote, mut notices, .. } = self;
         spawn_forever(async move {
@@ -81,7 +91,7 @@ impl Enqueuer {
                         notices.warn(warning.to_string());
                     }
                     match entry {
-                        Some(entry) => remote.send(Command::Enqueue(entry, None)),
+                        Some(entry) => remote.send(Command::Enqueue(entry, next)),
                         None => notices.warn("nothing was queued, because it has no tracks".to_owned()),
                     }
                 },
@@ -90,9 +100,9 @@ impl Enqueuer {
         });
     }
 
-    /// Adds the item's tracks to the playlist's file, which the sidebar then follows. A notice is
-    /// only shown if some weren't added.
-    fn add_to(self, file: PlaylistFile, item: Enqueue) {
+    /// Adds the item's tracks to the playlist's file, before an entry or at the end, which the
+    /// sidebar then follows. A notice is only shown if some weren't added.
+    fn add_to(self, file: PlaylistFile, item: Enqueue, next: Option<EntryRef>) {
         let library = self.library.read().clone();
         let Enqueuer { changes, mut notices, .. } = self;
         spawn_forever(async move {
@@ -102,7 +112,11 @@ impl Enqueuer {
                     return Ok(None);
                 }
                 let given = tracks.len();
-                Ok(Some((file.add(tracks, library)?, given)))
+                let added = match &next {
+                    Some(next) => file.insert(tracks, next, library)?,
+                    None => file.add(tracks, library)?,
+                };
+                Ok(Some((added, given)))
             }).await;
             match added {
                 Ok(added) => {

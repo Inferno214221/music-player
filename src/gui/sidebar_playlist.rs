@@ -69,6 +69,12 @@ impl SidebarPlaylist {
         self.opened.peek().as_ref().map(|opened| opened.file.clone())
     }
 
+    /// The open playlist's entry that the start of one of the queue's entries stands for, without
+    /// following it.
+    pub(super) fn entry(self, id: EntryId) -> Option<EntryRef> {
+        self.opened.peek().as_ref()?.entry(id, 0).cloned()
+    }
+
     /// Opens a playlist, putting the queue aside, or else closing the playlist that was open.
     pub(super) fn open(self, file: PlaylistFile) {
         self.rebuild(file, Command::SetAside);

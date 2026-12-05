@@ -1,0 +1,85 @@
+//! Artists, albums, tracks and playlists being dragged from the content area onto the queue.
+
+use dioxus::prelude::*;
+
+use crate::queue::{Enqueue, EntryId};
+
+/// Where a dragged item would be added to the queue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum DropTarget {
+    /// Before an entry, which it takes the place of.
+    Before(EntryId),
+    End,
+}
+
+impl DropTarget {
+    /// The entry that the item would go before, if any.
+    pub(super) fn next(self) -> Option<EntryId> {
+        match self {
+            DropTarget::Before(id) => Some(id),
+            DropTarget::End => None,
+        }
+    }
+}
+
+/// The item being dragged from the content area, if any, and where it would be dropped. Cheap to
+/// copy.
+#[derive(Clone, Copy)]
+pub(super) struct LibraryDrag {
+    item: Signal<Option<Enqueue>>,
+    target: Signal<Option<DropTarget>>,
+}
+
+impl LibraryDrag {
+    pub(super) fn new() -> Self {
+        LibraryDrag { item: Signal::new(None), target: Signal::new(None) }
+    }
+
+    /// A `dragstart` handler, which starts dragging an item.
+    pub(super) fn starter(mut self, item: Enqueue) -> impl FnMut(DragEvent) {
+        move |_| self.item.set(Some(item.clone()))
+    }
+
+    /// A `dragend` handler, which happens whether or not the item was dropped.
+    pub(super) fn ender(mut self) -> impl FnMut(DragEvent) {
+        move |_| {
+            self.item.set(None);
+            self.target.set(None);
+        }
+    }
+
+    /// Whether an item is being dragged, without following it.
+    pub(super) fn active(self) -> bool {
+        self.item.peek().is_some()
+    }
+
+    /// Where the item would be dropped.
+    pub(super) fn target(self) -> Option<DropTarget> {
+        (self.target)()
+    }
+
+    /// Moves the item over a place in the queue. Returns whether an item is being dragged, so that
+    /// the caller can allow the drop.
+    pub(super) fn over(mut self, target: DropTarget) -> bool {
+        if !self.active() {
+            return false;
+        }
+        if *self.target.peek() != Some(target) {
+            self.target.set(Some(target));
+        }
+        true
+    }
+
+    /// Moves the item away from the queue.
+    pub(super) fn leave(mut self) {
+        if self.target.peek().is_some() {
+            self.target.set(None);
+        }
+    }
+
+    /// Drops the item, returning it and where it goes.
+    pub(super) fn dropped(mut self) -> Option<(Enqueue, DropTarget)> {
+        let target = self.target.take();
+        Some((self.item.take()?, target.unwrap_or(DropTarget::End)))
+    }
+}

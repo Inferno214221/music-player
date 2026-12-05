@@ -8,6 +8,7 @@ mod history_tab;
 mod item_menu;
 mod layout;
 mod library;
+mod library_drag;
 mod navigation;
 mod notices;
 mod now_playing;
@@ -36,7 +37,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedLibrary, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
+use self::{artwork::{Artwork, Source}, content::Content, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedLibrary, library_drag::LibraryDrag, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -178,6 +179,7 @@ fn App() -> Element {
     let sidebar_playlist =
         use_context_provider(|| SidebarPlaylist::new(library.clone(), remote, notices));
     use_context_provider(|| Enqueuer::new(library.clone(), remote, notices, sidebar_playlist, changes));
+    let library_drag = use_context_provider(LibraryDrag::new);
     // The playlist open in the sidebar follows changes to it, wherever they were made.
     use_effect(move || {
         changes.track();
@@ -251,6 +253,8 @@ fn App() -> Element {
                     finish_resize(&library);
                 }
             },
+            // The queue stops these, so they only arrive from elsewhere.
+            ondragover: move |_| library_drag.leave(),
             aside { class: sidebar_class,
                 div {
                     class: "sidebar-edge",

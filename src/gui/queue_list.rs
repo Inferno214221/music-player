@@ -5,10 +5,12 @@ use dioxus::prelude::*;
 use super::{
     Live,
     Remote,
+    enqueue::Enqueuer,
     format_time,
     item_menu::{ItemMenu, Remove, Target},
     layout::SavedLayout,
     library::SharedLibrary,
+    library_drag::{DropTarget, LibraryDrag},
     notices::NoticeList,
     playlists::{EntryChange, PlaylistEditor, kind_label},
     sidebar_playlist::SidebarPlaylist,
@@ -64,6 +66,8 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
     let remote = use_context::<Remote>();
     let item_menu = use_context::<ItemMenu>();
     let sidebar_playlist = use_context::<SidebarPlaylist>();
+    let enqueuer = use_context::<Enqueuer>();
+    let library_drag = use_context::<LibraryDrag>();
     let Live { state: live, .. } = use_context();
     let drag = use_signal(|| None::<Drag>);
 
@@ -74,7 +78,24 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
     let opened = sidebar_playlist.opened();
 
     rsx! {
-        section { class: "queue",
+        // An item from the content area dropped anywhere but on an entry goes at the end. Entries
+        // stop the events that they handle themselves.
+        section {
+            class: "queue",
+            class: if library_drag.target() == Some(DropTarget::End) { "drop-end" },
+            ondragover: move |event| {
+                event.stop_propagation();
+                if library_drag.over(DropTarget::End) {
+                    // Allows the drop.
+                    event.prevent_default();
+                }
+            },
+            ondrop: move |event| {
+                event.prevent_default();
+                if let Some((item, target)) = library_drag.dropped() {
+                    enqueuer.insert(item, target.next());
+                }
+            },
             div { class: "queue-header",
                 match &opened {
                     Some(opened) => rsx! {
@@ -161,6 +182,8 @@ fn QueueToggle(expanded: Signal<bool>) -> Element {
 #[component]
 fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> Element {
     let remote = use_context::<Remote>();
+    let enqueuer = use_context::<Enqueuer>();
+    let library_drag = use_context::<LibraryDrag>();
     let item_menu = use_context::<ItemMenu>();
     let sidebar_playlist = use_context::<SidebarPlaylist>();
     let editor = PlaylistEditor::use_new();
@@ -184,16 +207,21 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
     let drop_class = match drag() {
         Some(Drag { from, over: Some(over), .. }) if over == index && from < index => "drop-after",
         Some(Drag { from, over: Some(over), .. }) if over == index && from > index => "drop-before",
+        // An item from the content area goes before the entry.
+        _ if library_drag.target() == Some(DropTarget::Before(id)) => "drop-before",
         _ => "",
     };
 
     rsx! {
-        // The whole entry accepts drops, but only its item can be dragged.
+        // The whole entry accepts drops, but only its item can be dragged. An entry being dragged
+        // takes its place, and an item from the content area goes before it.
         div {
             class: "entry {progress.class()} {drop_class}",
             ondragover: move |event| {
-                // Allows the drop.
+                // Allows the drop, and stops the queue treating it as being at the end.
                 event.prevent_default();
+                event.stop_propagation();
+                library_drag.over(DropTarget::Before(id));
                 if let Some(current) = drag() && current.over != Some(index) {
                     drag.set(Some(Drag { over: Some(index), ..current }));
                 }
@@ -202,6 +230,11 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                 let opened = opened.clone();
                 move |event: DragEvent| {
                     event.prevent_default();
+                    event.stop_propagation();
+                    if let Some((item, target)) = library_drag.dropped() {
+                        enqueuer.insert(item, target.next());
+                        return;
+                    }
                     let Some(Drag { id: dragged, from, .. }) = drag.take() else { return };
                     if from == index {
                         return;
