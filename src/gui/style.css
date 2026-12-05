@@ -255,6 +255,7 @@ input[type="range"] {
 }
 
 .entry.played .entry-detail,
+.entry.played .time,
 .queue-track.played .time {
     color: var(--inf-white1);
 }
