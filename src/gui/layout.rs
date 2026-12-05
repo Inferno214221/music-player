@@ -176,7 +176,7 @@ impl SavedLayout {
     ) {
         spawn(async move {
             if let Err(error) = library.save_setting(name.to_owned(), value).await {
-                notices.push(format!("can't save {what}: {error}"));
+                notices.error(format!("can't save {what}: {error}"));
             }
         });
     }

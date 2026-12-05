@@ -166,7 +166,7 @@ fn SortControls<K: Label + std::fmt::Debug>(
         let library = library.clone();
         spawn(async move {
             if let Err(error) = library.save_setting(part.setting(grid), sort.to_name()).await {
-                notices.push(format!("can't save how the grid is sorted: {error}"));
+                notices.error(format!("can't save how the grid is sorted: {error}"));
             }
         });
     };

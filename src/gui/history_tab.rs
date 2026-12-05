@@ -80,7 +80,7 @@ pub(super) fn HistoryTab() -> Element {
                 spawn(async move {
                     match shared.query_history(move |history, library| history.after(newest, library)).await {
                         Ok(page) => loaded.write().push_newer(page),
-                        Err(error) => notices.push(error.to_string()),
+                        Err(error) => notices.error(error.to_string()),
                     }
                 });
             },
@@ -114,7 +114,7 @@ pub(super) fn HistoryTab() -> Element {
                 Err(error) => {
                     // Stops reading, rather than failing again for every scroll.
                     loaded.complete = true;
-                    notices.push(error.to_string());
+                    notices.error(error.to_string());
                 },
             }
         });

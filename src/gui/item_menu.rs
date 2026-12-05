@@ -205,7 +205,7 @@ fn AddPopup(target: Target, onclose: EventHandler) -> Element {
                 match added {
                     Ok(added) => {
                         onclose.call(());
-                        notices.push(added_text(added));
+                        notices.info(added_text(added));
                     },
                     Err(failed) => error.set(Some(failed.to_string())),
                 }

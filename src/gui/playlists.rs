@@ -551,7 +551,7 @@ fn change_image(
     spawn(async move {
         match library.query(change).await {
             Ok(()) => onchange.call(()),
-            Err(error) => notices.push(format!("can't change the playlist's image: {error}")),
+            Err(error) => notices.error(format!("can't change the playlist's image: {error}")),
         }
     });
 }

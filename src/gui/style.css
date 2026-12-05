@@ -1059,9 +1059,21 @@ input[type="range"] {
     gap: 8px;
     padding: 8px 8px 8px 12px;
     border-radius: 6px;
-    background-color: #2a2010;
     box-shadow: 0 2px 8px #000c;
     font-size: 0.9em;
+}
+
+/* Coloured by how serious they are. */
+.notice.info {
+    background-color: var(--inf-grey1);
+}
+
+.notice.warning {
+    background-color: #2a2010;
+}
+
+.notice.error {
+    background-color: #3a1418;
 }
 
 .dismiss-all {

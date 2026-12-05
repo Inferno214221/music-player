@@ -35,7 +35,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedLibrary, notices::{Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
+use self::{artwork::{Artwork, Source}, content::Content, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedLibrary, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -193,7 +193,7 @@ fn App() -> Element {
         let player = Arc::clone(&session.player);
         spawn(async move {
             while let Some(notice) = player.next_notice().await {
-                notices.push(notice.to_string());
+                notices.push(Level::from(&notice), notice.to_string());
             }
         });
     });
@@ -205,13 +205,13 @@ fn App() -> Element {
                 Ok(controls) => {
                     spawn(async move {
                         if let Err(error) = controls.run().await {
-                            notices.push(format!("media controls: {error}"));
+                            notices.error(format!("media controls: {error}"));
                         }
                     });
                     quit.notified().await;
                     window().close();
                 },
-                Err(error) => notices.push(format!("can't connect media controls: {error}")),
+                Err(error) => notices.error(format!("can't connect media controls: {error}")),
             }
         });
     });

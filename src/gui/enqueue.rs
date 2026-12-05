@@ -25,14 +25,14 @@ impl Enqueuer {
             match library.query(move |library| Entry::resolve(item, library)).await {
                 Ok((entry, warnings)) => {
                     for warning in warnings {
-                        notices.push(warning.to_string());
+                        notices.warn(warning.to_string());
                     }
                     match entry {
                         Some(entry) => remote.send(Command::Enqueue(entry, None)),
-                        None => notices.push("nothing was queued, because it has no tracks".to_owned()),
+                        None => notices.warn("nothing was queued, because it has no tracks".to_owned()),
                     }
                 },
-                Err(error) => notices.push(error.to_string()),
+                Err(error) => notices.error(error.to_string()),
             }
         });
     }
