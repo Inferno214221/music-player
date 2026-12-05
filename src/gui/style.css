@@ -754,8 +754,8 @@ input[type="range"] {
     display: none;
 }
 
-.image-picker label:hover .album-cover {
-    filter: brightness(1.15);
+.image-picker:hover label .album-cover {
+    filter: brightness(0.85);
 }
 
 /* Only shown while the image is hovered. */
