@@ -8,6 +8,7 @@ use super::{
     navigation::{Navigator, Tab, View},
     notices::NoticeList,
     pages::{AlbumPage, ArtistPage},
+    playlists::{PlaylistFilterControls, PlaylistGrid, PlaylistPage, ShownPlaylists},
     sorting::{AlbumSortControls, ArtistAlbumSortControls, ArtistSortControls},
 };
 
@@ -16,6 +17,7 @@ use super::{
 pub(super) fn Content() -> Element {
     let saved = use_context::<SavedLayout>();
     let navigator = use_context_provider(|| Navigator::new(saved.tab));
+    use_context_provider(|| ShownPlaylists(Signal::new(saved.playlist_filter)));
     let library = use_context::<SharedLibrary>();
     let notices = use_context::<NoticeList>();
     let tab = navigator.tab();
@@ -38,10 +40,11 @@ pub(super) fn Content() -> Element {
                         {each.label()}
                     }
                 }
-                // Only while a grid of artists or albums is open, at the right.
+                // Only while a grid is open, at the right.
                 match view {
                     View::Tab(Tab::Artists) => rsx! { ArtistSortControls {} },
                     View::Tab(Tab::Albums) => rsx! { AlbumSortControls {} },
+                    View::Tab(Tab::Playlists) => rsx! { PlaylistFilterControls {} },
                     View::Artist(_) => rsx! { ArtistAlbumSortControls {} },
                     _ => rsx! {},
                 }
@@ -50,16 +53,15 @@ pub(super) fn Content() -> Element {
             match navigator.current() {
                 View::Tab(Tab::Artists) => rsx! { ArtistGrid {} },
                 View::Tab(Tab::Albums) => rsx! { AlbumGrid {} },
-                View::Tab(Tab::Playlists) => rsx! {
-                    div { class: "page",
-                        div { class: "status", "Playlists come in a later milestone." }
-                    }
-                },
+                View::Tab(Tab::Playlists) => rsx! { PlaylistGrid {} },
                 View::Tab(Tab::History) => rsx! { HistoryTab {} },
                 View::Artist(dir) => rsx! { ArtistPage { key: "{dir}", dir } },
                 View::Album(dir) => rsx! { AlbumPage { key: "{dir}", dir, tracklist: None } },
                 View::Tracklist(dir, tracklist) => rsx! {
                     AlbumPage { key: "{tracklist}", dir, tracklist: Some(tracklist) }
+                },
+                View::Playlist(file) => rsx! {
+                    PlaylistPage { key: "{file.is_set()}/{file}", file }
                 },
             }
         }

@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 
-use crate::model::{AlbumDir, ArtistDir, TracklistPath};
+use crate::{model::{AlbumDir, ArtistDir, TracklistPath}, playlist::AnyPlaylistFile};
 
 /// A top-level page, chosen from the tabs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -48,6 +48,7 @@ pub(super) enum View {
     Album(AlbumDir),
     /// An album's alternate tracklist.
     Tracklist(AlbumDir, TracklistPath),
+    Playlist(AnyPlaylistFile),
 }
 
 /// Every view that led to the current one, so that Back can return to each. Cheap to copy.

@@ -11,6 +11,7 @@ mod navigation;
 mod notices;
 mod now_playing;
 mod pages;
+mod playlists;
 mod queue_list;
 mod sorting;
 
