@@ -241,7 +241,8 @@ fn open_from_row(navigator: Navigator, view: View) -> impl FnMut(MouseEvent) {
     }
 }
 
-/// A List's tracks, in order, with their albums. Each is added to the queue alone when selected.
+/// A List's tracks, in order, with their artists and albums in columns, as in the History tab. Each
+/// is added to the queue alone when selected.
 fn list_tracks(tracks: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -> Element {
     rsx! {
         ol { class: "tracks",
@@ -255,9 +256,12 @@ fn list_tracks(tracks: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -
                             move |_| enqueuer.push(item.clone())
                         },
                         span { class: "number", "{index + 1}" }
-                        span { class: "track-title",
-                            "{track.title()}"
-                            span { class: "detail", " - {track.artist_text()}" }
+                        span { class: "track-title", "{track.title()}" }
+                        // The track's own artist, which opens its album artist's page.
+                        span {
+                            class: "link detail",
+                            onclick: open_from_row(navigator, View::Artist(track.artist().dir().clone())),
+                            "{track.artist_text()}"
                         }
                         span {
                             class: "link detail",
@@ -272,20 +276,46 @@ fn list_tracks(tracks: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -
     }
 }
 
-/// A Set's tracks, which are in library order, grouped by album beside its cover, title and album
-/// artist. Each is added to the queue alone when selected.
+/// A Set's tracks, which are in library order, grouped by album artist and then by album, each
+/// beside its image and name. Each track is added to the queue alone when selected.
 fn set_tracks(tracks: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -> Element {
     rsx! {
         div { class: "set-groups",
-            for group in tracks.chunk_by(|a, b| a.album_dir() == b.album_dir()) {
-                {set_group(group, navigator, enqueuer)}
+            for group in tracks.chunk_by(|a, b| a.artist_dir() == b.artist_dir()) {
+                {artist_group(group, navigator, enqueuer)}
+            }
+        }
+    }
+}
+
+/// An album artist's tracks in a Set, grouped by album. Never empty.
+fn artist_group(group: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -> Element {
+    let artist = group[0].artist();
+
+    rsx! {
+        div { key: "{artist.dir()}", class: "set-group",
+            div { class: "set-heading",
+                ArtworkImage {
+                    path: artist.mug().map(|mug| mug.to_path_buf()),
+                    class: "set-image",
+                }
+                button {
+                    class: "link",
+                    onclick: open_from_row(navigator, View::Artist(artist.dir().clone())),
+                    "{artist.name()}"
+                }
+            }
+            div { class: "set-albums",
+                for album_group in group.chunk_by(|a, b| a.album_dir() == b.album_dir()) {
+                    {album_group_of(album_group, navigator, enqueuer)}
+                }
             }
         }
     }
 }
 
 /// An album's tracks in a Set. Never empty.
-fn set_group(group: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -> Element {
+fn album_group_of(group: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -> Element {
     let first = &group[0];
     let (album, artist) = (first.album(), first.artist());
     // Disc numbers are only shown if there is more than one disc.
@@ -293,20 +323,15 @@ fn set_group(group: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -> E
 
     rsx! {
         div { key: "{album.dir()}", class: "set-group",
-            div { class: "set-album",
+            div { class: "set-heading",
                 ArtworkImage {
                     path: album.cover().map(|cover| cover.to_path_buf()),
-                    class: "set-cover",
+                    class: "set-image",
                 }
                 button {
                     class: "link",
                     onclick: open_from_row(navigator, View::Album(album.dir().clone())),
                     "{album.title()}"
-                }
-                button {
-                    class: "link detail",
-                    onclick: open_from_row(navigator, View::Artist(artist.dir().clone())),
-                    "{artist.name()}"
                 }
             }
             ol { class: "tracks set-tracks",

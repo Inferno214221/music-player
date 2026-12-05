@@ -732,9 +732,9 @@ input[type="range"] {
     padding: 4px 12px;
 }
 
-/* A List's tracks have their albums beside them. */
+/* A List's tracks have their artists and albums beside them, as in the History tab. */
 .list-track {
-    grid-template-columns: 3em minmax(0, 2fr) minmax(0, 1fr) auto;
+    grid-template-columns: 3em minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
 }
 
 .list-track .link {
@@ -744,21 +744,26 @@ input[type="range"] {
     font-size: 0.95em;
 }
 
-/* A Set's tracks, grouped by album, with the album on the left as in the queue. */
-.set-groups {
+/* A Set's tracks, grouped by album artist and then by album, each heading on the left as in the
+   queue. */
+.set-groups,
+.set-albums {
     display: flex;
     flex-direction: column;
     gap: 16px;
+}
+
+.set-groups {
     padding: 0 30px 30px;
 }
 
 .set-group {
     display: grid;
-    grid-template-columns: 160px minmax(0, 1fr);
+    grid-template-columns: 120px minmax(0, 1fr);
     gap: 20px;
 }
 
-.set-album {
+.set-heading {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -766,7 +771,7 @@ input[type="range"] {
     min-width: 0;
 }
 
-.set-album .link {
+.set-heading .link {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -774,7 +779,7 @@ input[type="range"] {
     text-align: left;
 }
 
-.set-cover {
+.set-image {
     display: flex;
     width: 100%;
     aspect-ratio: 1;
