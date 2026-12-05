@@ -606,6 +606,19 @@ input[type="range"] {
     position: relative;
 }
 
+/* So that the background can be sized from the page's height. */
+.artist-page {
+    container-type: size;
+}
+
+/* On a wide window, the background would be taller than the page, pushing the stylised name and
+   the albums out of sight. It is cropped to leave room for a row of albums, of about 260 px, but
+   kept tall enough for the stylised name and buttons. */
+.hero .backdrop-image {
+    max-height: max(300px, calc(100cqh - 260px));
+    object-fit: cover;
+}
+
 .hero-name {
     position: absolute;
     left: 0;

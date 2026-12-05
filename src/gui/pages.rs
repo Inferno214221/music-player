@@ -83,7 +83,7 @@ pub(super) fn ArtistPage(dir: ArtistDir) -> Element {
     });
 
     rsx! {
-        div { class: "page",
+        div { class: "page artist-page",
             {loaded(&details.read(), |ArtistDetails { artist, albums }| rsx! {
                 // Its background, stylised name and buttons open the artist's menu.
                 div {
