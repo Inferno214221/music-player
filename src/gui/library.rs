@@ -1,17 +1,31 @@
-use std::sync::{Arc, Mutex};
+use std::{io, sync::{Arc, Mutex}};
 
 use derive_more::{Display, Error, From};
 use diesel::QueryResult;
 use dioxus::prelude::*;
 
-use crate::{history::History, library::Library, state::Settings, storage};
+use crate::{history::History, library::Library, playlist::PlaylistError, state::Settings, storage};
 
 #[derive(Debug, Display, Error, From)]
 pub(super) enum QueryError {
     #[display("can't read the library: {_0}")]
     Storage(storage::Error),
+    #[display("{_0}")]
+    Playlist(PlaylistError),
     #[display("a query of the library stopped unexpectedly")]
     Stopped,
+}
+
+impl From<diesel::result::Error> for QueryError {
+    fn from(error: diesel::result::Error) -> Self {
+        QueryError::Storage(error.into())
+    }
+}
+
+impl From<io::Error> for QueryError {
+    fn from(error: io::Error) -> Self {
+        QueryError::Storage(error.into())
+    }
 }
 
 /// The library, its history and the interface's settings, shared with the interface. They are only
@@ -35,7 +49,7 @@ impl SharedLibrary {
     }
 
     /// Runs a query on a blocking thread, waiting for any other query to finish first.
-    pub(super) async fn query<T: Send + 'static, E: Into<storage::Error> + Send + 'static>(
+    pub(super) async fn query<T: Send + 'static, E: Into<QueryError> + Send + 'static>(
         &self,
         query: impl FnOnce(&mut Library) -> Result<T, E> + Send + 'static,
     ) -> Result<T, QueryError> {
@@ -58,12 +72,12 @@ impl SharedLibrary {
         Self::run(move || lock(&settings).set(&name, &value)).await
     }
 
-    async fn run<T: Send + 'static, E: Into<storage::Error> + Send + 'static>(
+    async fn run<T: Send + 'static, E: Into<QueryError> + Send + 'static>(
         query: impl FnOnce() -> Result<T, E> + Send + 'static,
     ) -> Result<T, QueryError> {
         let result = tokio::task::spawn_blocking(query).await;
         let rows = result.map_err(|_| QueryError::Stopped)?;
-        rows.map_err(|error| QueryError::Storage(error.into()))
+        rows.map_err(Into::into)
     }
 }
 
@@ -79,7 +93,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 pub(super) fn use_query<T, E, Q>(mut make: impl FnMut() -> Q + 'static) -> Resource<Result<T, QueryError>>
 where
     T: Send + 'static,
-    E: Into<storage::Error> + Send + 'static,
+    E: Into<QueryError> + Send + 'static,
     Q: FnOnce(&mut Library) -> Result<T, E> + Send + 'static,
 {
     let library = use_context::<SharedLibrary>();
