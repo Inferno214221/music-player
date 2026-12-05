@@ -447,7 +447,7 @@ Not reused:
    8. Fixing the alignment of the album artists' and albums' names on a List's page, by giving durations a fixed width. (done 2026-12-05)
 7. **SQL queries**. Done in steps, checking in after each:
    1. Running queries: the read-only connection with the history attached and the authorizer, rows converted to items by their type, and a Query `Enqueue` item that is held and saved with the queue. Tests.
-   2. Queries in the Playlists tab, with the filter's Queries option, and a page for each, showing its results or its error, with Enqueue, Shuffle and the right-click menu.
+   2. Queries in the Playlists tab, with the filter's Queries option, and a page for each, showing its results or its error, with Enqueue, Shuffle and the right-click menu. (done 2026-12-05)
    3. Creating, renaming and deleting queries, and their images.
    4. The editor on a query's page, and opening the file in the default editor.
 8. **Further modifiers**: track and duration limits, and nesting in the GUI.
