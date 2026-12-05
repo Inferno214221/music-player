@@ -205,7 +205,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - The window is a **sidebar** on the left, the same on every page, and a **content area** on the right, which changes as the user navigates.
 - The sidebar is resized by dragging its edge, from 360 px up to half the window. Its width is saved in `state.sqlite` when a drag ends. The cover fills its width.
 - The sidebar holds the now-playing panel, with the queue below it filling the rest of its height.
-- **Notices** from the player are a small popup at the bottom right of the window, shown until dismissed.
+- **Notices** from the player are a small popup at the bottom right of the window, shown until dismissed. They are coloured by level: information, such as tracks being added to a playlist, warnings, such as a track being skipped, and errors.
 
 ### Now-playing panel
 
@@ -259,7 +259,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Rename and Delete buttons are on a playlist's page. Rename opens a popup with the name filled in, and Delete asks for confirmation.
 - A name that is already taken is refused in the popup.
 - Selecting the image on a playlist's page picks a new one with the system's file picker, and a button removes it.
-- A playlist's page is laid out like an album page, with its image, name and type, Play and Shuffle, and a Back button.
+- A playlist's page is laid out like an album page, with its image, name and type, Enqueue and Shuffle, and a Back button.
 - A List's tracks are shown in order, with columns for a small cover, the title, album artist and album, as in the History tab. A track's own artist follows its title if it differs from the album artist.
 - A Set's tracks are grouped by album artist, beside their image and name, and then by album, beside its cover and title, in columns like the queue's. The images are at least 120 px square, and grow with the window up to 180 px.
 - Missing entries are hidden, and how many is shown at the top, as in the History tab. Queueing a playlist with missing entries notifies the user, as restoring the queue does.
@@ -267,7 +267,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 
 ### Adding to playlists
 
-- Right-clicking an item or track opens a menu with Play, Shuffle and "Add to playlist". Play and Shuffle add it to the end of the queue, as the pages' buttons do. Shuffle isn't offered for a single track.
+- Right-clicking an item or track opens a menu with Enqueue, Shuffle and "Add to playlist". Enqueue and Shuffle add it to the end of the queue, as the pages' buttons do. Shuffle isn't offered for a single track. Escape or pressing outside it closes it.
 - The menu is on tracks (on album, List and Set pages, in the History tab and in the queue), albums (in the Albums grid, on artist pages and as Set headings), artists (in the Artists grid and as Set headings), queue entries, alternate tracklists and playlists.
 - Albums and artists add the tracks that queueing them would. A queue entry adds the tracks it holds, in their order. A List has them appended, including repeats, and a Set merges them in.
 - Tracks that aren't in the library, such as a playlist's missing entries, aren't added.
@@ -285,7 +285,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Opens when an artist is selected, such as from the Artists grid.
 - Follows `./music/new.html`: a large background image across the top, fading at the bottom into a fixed theme colour, not one from the image. No biographies.
 - The stylised name sits over the image at the bottom left, falling back to the artist's name as text.
-- Play and Shuffle buttons sit over the image at the bottom right. They add the artist, or the artist shuffled, to the end of the queue, without changing what is playing.
+- Enqueue and Shuffle buttons sit over the image at the bottom right. They add the artist, or the artist shuffled, to the end of the queue, without changing what is playing.
 - The artist's albums are a grid below, on the solid colour, with their years, sorted as chosen. Selecting one opens its album page.
 - A Back button at the top left returns to the previous view. It follows the full navigation history, which opening a tab clears.
 
@@ -293,9 +293,9 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 
 - Opens when an album is selected, from the Albums grid or an artist page.
 - The background is the album artist's image, fading into the same theme colour as the artist page. It fades sooner than on the artist page, so that the tracks over it are easy to read.
-- The album's cover is shown large, over the background. Beside it are the title, the album artist, which opens their page, and the date. Play and Shuffle buttons, which work as on the artist page, are at the bottom right, in the same place as the artist page's.
+- The album's cover is shown large, over the background. Beside it are the title, the album artist, which opens their page, and the date. Enqueue and Shuffle buttons, which work as on the artist page, are at the bottom right, in the same place as the artist page's.
 - A list of the tracks in the album's default tracklist, each with its track number, so tracks that it leaves out are hidden. Without a default, every track is listed. Selecting a track adds it alone to the end of the queue.
-- Alternate tracklists are listed on the page, and each is a sub-page, where Play and Shuffle queue that tracklist.
+- Alternate tracklists are listed on the page, and each is a sub-page, where Enqueue and Shuffle queue that tracklist.
 - A Back button at the top left, as on the artist page.
 
 ### Window resizing
