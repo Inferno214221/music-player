@@ -34,6 +34,7 @@ use crate::{
     media_controls::MediaControls,
     player::{Command, Commands, Player, PlayerState},
     playlist::PlaylistFile,
+    query::QueryFile,
     state::Settings,
     storage,
 };
@@ -70,6 +71,8 @@ struct Session {
     root: Arc<Path>,
     /// The directory of the library's playlists, which also has their images.
     playlists: Arc<Path>,
+    /// The directory of the library's queries, which also has their images.
+    queries: Arc<Path>,
 }
 
 /// Opens the window, which runs until it is closed. The player is shut down as the app exits.
@@ -86,6 +89,7 @@ pub fn launch(player: Player, mut library: Library) -> Result<(), storage::Error
     let layout = SavedLayout::load(&mut settings);
     let root = library.root().into();
     let playlists = PlaylistFile::dir(library.data_dir()).into();
+    let queries = QueryFile::dir(library.data_dir()).into();
     let player = Arc::new(player);
     let on_exit = Arc::clone(&player);
     let window = WindowBuilder::new()
@@ -108,7 +112,7 @@ pub fn launch(player: Player, mut library: Library) -> Result<(), storage::Error
         });
     LaunchBuilder::desktop()
         .with_cfg(config)
-        .with_context(Session { player, root, playlists })
+        .with_context(Session { player, root, playlists, queries })
         .with_context(SharedLibrary::new(library, history, settings))
         .with_context(sorts)
         .with_context(layout)
@@ -168,6 +172,7 @@ fn App() -> Element {
     let session = use_context::<Session>();
     Artwork::use_handler(Source::Library, Arc::clone(&session.root));
     Artwork::use_handler(Source::Playlists, Arc::clone(&session.playlists));
+    Artwork::use_handler(Source::Queries, Arc::clone(&session.queries));
     use_devtools_shortcut();
     let remote = use_context_provider(|| Remote(CopyValue::new(session.player.commands().clone())));
     let state = use_watch(|| session.player.state());

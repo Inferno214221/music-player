@@ -1,4 +1,4 @@
-//! Serves images from the library, and playlists' images, to the webview.
+//! Serves images from the library, and playlists' and queries' images, to the webview.
 
 use std::{
     fs,
@@ -24,6 +24,8 @@ pub(super) enum Source {
     Library,
     /// The library's playlists, in its data directory.
     Playlists,
+    /// The library's queries, in its data directory.
+    Queries,
 }
 
 impl Source {
@@ -32,6 +34,7 @@ impl Source {
         match self {
             Source::Library => "artwork",
             Source::Playlists => "playlist-image",
+            Source::Queries => "query-image",
         }
     }
 }
