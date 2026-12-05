@@ -219,8 +219,9 @@ input[type="range"] {
     font-size: 0.9em;
 }
 
-.entry.played .entry-detail {
-    color: var(--inf-white3);
+.entry.played .entry-detail,
+.queue-track.played .time {
+    color: var(--inf-white1);
 }
 
 /* Over the item's top right, so that they don't make single tracks taller. */
