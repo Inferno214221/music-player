@@ -1,6 +1,6 @@
 use std::fs;
 
-use super::{AnyPlaylist, List, Listed, NameError, Playlist, PlaylistFile, PlaylistKind, PlaylistName, Set, UnknownType};
+use super::{AnyPlaylist, List, Listed, NameError, Playlist, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Set, UnknownType};
 use crate::{fixture::Fixture, library::Library, model::TrackPath, queue::{Enqueue, Entry, Warning}};
 
 /// Artists Alpha (`A/X/1` and `A/X/2`) and Beta (`B/Y/1`), in that library order.
@@ -198,6 +198,97 @@ fn every_playlist_is_listed_by_name() {
         .map(|(kind, file, name)| (kind, file.to_owned(), name.to_owned()))
         .collect();
     assert_eq!(listed, expected);
+}
+
+/// The stems of the files in the playlists' directory, sorted.
+fn files_in(library: &Library) -> Vec<String> {
+    let mut files: Vec<String> = fs::read_dir(PlaylistFile::dir(library.data_dir())).unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    files.sort();
+    files
+}
+
+fn is_taken(result: Result<PlaylistFile, PlaylistError>, by: &str) -> bool {
+    matches!(result, Err(PlaylistError::Taken { existing }) if existing.as_str() == by)
+}
+
+#[test]
+fn playlists_are_created_empty_unless_the_name_is_taken() {
+    let (_fixture, mut library) = library();
+    let set = Playlist::<Set>::create(name("Road: Trip"), &mut library).unwrap();
+    assert_eq!(read(&set, &mut library), (PlaylistKind::Set, "Road: Trip".to_owned(), vec![]));
+
+    // The same file name, ignoring case.
+    assert!(is_taken(Playlist::<List>::create(name("road? trip"), &mut library), "Road: Trip"));
+    assert_eq!(files_in(&library), ["Road_ Trip.m3u"]);
+}
+
+#[test]
+fn renaming_moves_the_file_and_image() {
+    let (_fixture, mut library) = library();
+    let entries = paths(&["B/Y/1.flac", "Z/missing.flac", "A/X/1.flac"]);
+    let file = Playlist::<Set>::new(name("Old"), entries).write(&mut library).unwrap();
+    let image = write_by_hand(&library, "picture", "").path(library.data_dir()).with_extension("png");
+    fs::write(&image, "png").unwrap();
+    file.set_image(library.data_dir(), &image).unwrap();
+
+    let renamed = file.rename(name("New: Name"), &mut library).unwrap();
+    assert_eq!(renamed.as_str(), "New_ Name");
+    assert_eq!(
+        read(&renamed, &mut library),
+        (PlaylistKind::Set, "New: Name".to_owned(), vec![
+            "A/X/1.flac".to_owned(), "B/Y/1.flac".to_owned(), "Z/missing.flac".to_owned(),
+        ]),
+    );
+    assert_eq!(files_in(&library), ["New_ Name.m3u", "New_ Name.png", "picture.m3u", "picture.png"]);
+    assert_eq!(fs::read_to_string(renamed.image(library.data_dir()).unwrap()).unwrap(), "png");
+}
+
+#[test]
+fn renaming_can_change_only_the_case_or_keep_the_name() {
+    let (_fixture, mut library) = library();
+    let file = Playlist::<List>::create(name("mix"), &mut library).unwrap();
+    let same = file.rename(name("mix"), &mut library).unwrap();
+    assert_eq!(same, file);
+    let upper = file.rename(name("Mix"), &mut library).unwrap();
+    assert_eq!(read(&upper, &mut library).1, "Mix");
+    assert_eq!(files_in(&library), ["Mix.m3u"]);
+}
+
+#[test]
+fn renaming_onto_another_playlist_is_refused() {
+    let (_fixture, mut library) = library();
+    Playlist::<List>::create(name("Taken"), &mut library).unwrap();
+    let file = Playlist::<List>::create(name("Mine"), &mut library).unwrap();
+    assert!(is_taken(file.rename(name("TAKEN"), &mut library), "Taken"));
+    assert_eq!(files_in(&library), ["Mine.m3u", "Taken.m3u"]);
+}
+
+#[test]
+fn images_are_replaced_and_removed_with_their_playlists() {
+    let (_fixture, mut library) = library();
+    let file = Playlist::<List>::create(name("Mix"), &mut library).unwrap();
+    let data_dir = library.data_dir();
+    assert_eq!(file.image(data_dir), None);
+
+    let source = data_dir.join("source.JPEG");
+    fs::write(&source, "jpeg").unwrap();
+    let svg = data_dir.join("source.svg");
+    fs::write(&svg, "svg").unwrap();
+    let text = data_dir.join("source.txt");
+    fs::write(&text, "text").unwrap();
+
+    assert_eq!(file.set_image(data_dir, &source).unwrap(), PlaylistFile::dir(data_dir).join("Mix.jpg"));
+    assert_eq!(file.set_image(data_dir, &svg).unwrap(), PlaylistFile::dir(data_dir).join("Mix.svg"));
+    assert!(matches!(file.set_image(data_dir, &text), Err(PlaylistError::UnsupportedImage(_))));
+    assert_eq!(files_in(&library), ["Mix.m3u", "Mix.svg"]);
+
+    file.remove_image(data_dir).unwrap();
+    assert_eq!(files_in(&library), ["Mix.m3u"]);
+    file.set_image(data_dir, &source).unwrap();
+    file.delete(data_dir).unwrap();
+    assert_eq!(files_in(&library), Vec::<String>::new());
 }
 
 #[test]

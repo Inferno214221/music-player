@@ -103,6 +103,39 @@ pub enum NameError {
     Control,
 }
 
+/// Why a playlist couldn't be created or changed.
+#[derive(Debug, Display, Error)]
+pub enum PlaylistError {
+    /// Another playlist's file name matches, ignoring case.
+    #[display("that name is taken by the playlist {existing}")]
+    Taken {
+        #[error(not(source))]
+        existing: PlaylistName,
+    },
+    #[display("{} can't be used, because only JPEG, PNG, WebP and SVG images can", _0.display())]
+    UnsupportedImage(#[error(not(source))] PathBuf),
+    #[display("{_0}")]
+    Storage(Error),
+}
+
+impl From<Error> for PlaylistError {
+    fn from(error: Error) -> Self {
+        PlaylistError::Storage(error)
+    }
+}
+
+impl From<io::Error> for PlaylistError {
+    fn from(error: io::Error) -> Self {
+        PlaylistError::Storage(error.into())
+    }
+}
+
+impl From<diesel::result::Error> for PlaylistError {
+    fn from(error: diesel::result::Error) -> Self {
+        PlaylistError::Storage(error.into())
+    }
+}
+
 impl PlaylistName {
     /// Trims the name, and refuses it if it can't be stored on one line.
     pub fn new(name: &str) -> Result<Self, NameError> {
@@ -200,28 +233,120 @@ impl PlaylistFile {
         }
     }
 
-    /// Every playlist, by name, ignoring the case of ASCII letters, then by file name. Other files
-    /// are ignored.
+    /// Every playlist, by name, ignoring the case of ASCII letters, then by file name.
     pub fn all(data_dir: &Path) -> io::Result<Vec<Listed>> {
-        let entries = match fs::read_dir(Self::dir(data_dir)) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(error) => return Err(error),
-        };
-        let mut listed = Vec::new();
-        for entry in entries {
-            let path = entry?.path();
-            if path.extension().is_some_and(|extension| extension == "m3u")
-                && let Some(file) = path.file_stem().and_then(|stem| stem.to_str()).and_then(Self::from_stem)
-            {
-                listed.push(file.list(data_dir));
-            }
-        }
+        let mut listed: Vec<Listed> = Self::files(data_dir)?.into_iter()
+            .map(|file| file.list(data_dir))
+            .collect();
         listed.sort_by_cached_key(|Listed { file, name, .. }| {
             (name.as_str().to_ascii_lowercase(), file.as_str().to_owned())
         });
         Ok(listed)
     }
+
+    /// Every playlist's file, in no particular order. Other files are ignored.
+    fn files(data_dir: &Path) -> io::Result<Vec<Self>> {
+        let entries = match fs::read_dir(Self::dir(data_dir)) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error),
+        };
+        let mut files = Vec::new();
+        for entry in entries {
+            let path = entry?.path();
+            if path.extension().is_some_and(|extension| extension == "m3u")
+                && let Some(file) = path.file_stem().and_then(|stem| stem.to_str()).and_then(Self::from_stem)
+            {
+                files.push(file);
+            }
+        }
+        Ok(files)
+    }
+
+    /// Refuses this file name if another playlist's matches it ignoring case, other than `except`,
+    /// which is being renamed.
+    fn check_free(&self, data_dir: &Path, except: Option<&Self>) -> Result<(), PlaylistError> {
+        let lower = self.0.to_lowercase();
+        let taken = Self::files(data_dir)?.into_iter()
+            .find(|file| Some(file) != except && file.0.to_lowercase() == lower);
+        match taken {
+            Some(file) => Err(PlaylistError::Taken { existing: file.list(data_dir).name }),
+            None => Ok(()),
+        }
+    }
+
+    /// Gives the playlist a new name, which also names its file and image. The file is rewritten.
+    pub fn rename(&self, name: PlaylistName, library: &mut Library) -> Result<Self, PlaylistError> {
+        let data_dir = library.data_dir();
+        let renamed = Self::for_name(&name);
+        renamed.check_free(data_dir, Some(self))?;
+        let (playlist, _) = self.read(library)?;
+
+        // Moved first, so that a change of case alone works on any file system.
+        if renamed != *self {
+            let data_dir = library.data_dir();
+            if let Some(image) = self.image(data_dir) {
+                fs::rename(&image, renamed.image_path(data_dir, extension(&image)))?;
+            }
+            fs::rename(self.path(data_dir), renamed.path(data_dir))?;
+        }
+        match playlist {
+            AnyPlaylist::List(mut list) => list.rename_and_write(name, library),
+            AnyPlaylist::Set(mut set) => set.rename_and_write(name, library),
+        }
+    }
+
+    /// Removes the playlist's file and image, permanently.
+    pub fn delete(&self, data_dir: &Path) -> io::Result<()> {
+        if let Some(image) = self.image(data_dir) {
+            fs::remove_file(image)?;
+        }
+        fs::remove_file(self.path(data_dir))
+    }
+
+    /// The extensions of images that a playlist can have, as they are named once copied.
+    const IMAGE_EXTENSIONS: [&str; 4] = ["jpg", "png", "webp", "svg"];
+
+    /// The playlist's image, if it has one.
+    pub fn image(&self, data_dir: &Path) -> Option<PathBuf> {
+        Self::IMAGE_EXTENSIONS.into_iter()
+            .map(|extension| self.image_path(data_dir, extension))
+            .find(|path| path.is_file())
+    }
+
+    fn image_path(&self, data_dir: &Path, extension: &str) -> PathBuf {
+        Self::dir(data_dir).join(format!("{self}.{extension}"))
+    }
+
+    /// Copies an image next to the playlist's file, replacing any that it had.
+    pub fn set_image(&self, data_dir: &Path, source: &Path) -> Result<PathBuf, PlaylistError> {
+        let extension = match extension(source).to_ascii_lowercase().as_str() {
+            "jpg" | "jpeg" => "jpg",
+            "png" => "png",
+            "webp" => "webp",
+            "svg" => "svg",
+            _ => return Err(PlaylistError::UnsupportedImage(source.to_path_buf())),
+        };
+        let path = self.image_path(data_dir, extension);
+        // Copied beside it first, so that a failed copy leaves the old image.
+        let temporary = Self::dir(data_dir).join(format!(".{self}.{extension}.new"));
+        fs::copy(source, &temporary)?;
+        self.remove_image(data_dir)?;
+        fs::rename(&temporary, &path)?;
+        Ok(path)
+    }
+
+    pub fn remove_image(&self, data_dir: &Path) -> io::Result<()> {
+        match self.image(data_dir) {
+            Some(image) => fs::remove_file(image),
+            None => Ok(()),
+        }
+    }
+}
+
+/// A file's extension, or nothing if it doesn't have one that is UTF-8.
+fn extension(path: &Path) -> &str {
+    path.extension().and_then(|extension| extension.to_str()).unwrap_or_default()
 }
 
 /// The contents of a List or Set. Entries that aren't in the library are kept, so that they aren't
@@ -236,6 +361,22 @@ pub struct Playlist<K: Kind> {
 impl<K: Kind> Playlist<K> {
     pub fn new(name: PlaylistName, entries: Vec<TrackPath>) -> Self {
         Playlist { name, entries, kind: PhantomData }
+    }
+
+    /// Creates an empty playlist, unless its name is taken.
+    pub fn create(name: PlaylistName, library: &mut Library) -> Result<PlaylistFile, PlaylistError> {
+        PlaylistFile::for_name(&name).check_free(library.data_dir(), None)?;
+        Ok(Self::new(name, Vec::new()).write(library)?)
+    }
+
+    /// Writes the playlist with a new name, to the file named after it.
+    fn rename_and_write(
+        &mut self,
+        name: PlaylistName,
+        library: &mut Library,
+    ) -> Result<PlaylistFile, PlaylistError> {
+        self.name = name;
+        Ok(self.write(library)?)
     }
 
     fn from_m3u(file: &PlaylistFile, m3u: &M3u, library: &mut Database) -> QueryResult<Self> {
