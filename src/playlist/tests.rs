@@ -1,6 +1,6 @@
 use std::fs;
 
-use super::{List, ListFile, NameError, Playlist, PlaylistFile, PlaylistName, Set, SetFile};
+use super::{AnyPlaylistFile, List, ListFile, Listed, NameError, Playlist, PlaylistFile, PlaylistName, Set, SetFile};
 use crate::{fixture::Fixture, library::Library, model::TrackPath, queue::{Enqueue, Entry}};
 
 /// Artists Alpha (`A/X/1` and `A/X/2`) and Beta (`B/Y/1`), in that library order.
@@ -113,6 +113,31 @@ fn playlists_yield_their_tracks_and_report_missing_ones() {
         resolve(set, &mut library),
         (vec!["A/X/1.flac".to_owned(), "B/Y/1.flac".to_owned()], "Z/missing.flac".to_owned()),
     );
+}
+
+#[test]
+fn every_playlist_is_listed_by_name() {
+    let (_fixture, mut library) = library();
+    assert_eq!(AnyPlaylistFile::all(library.data_dir()).unwrap(), []);
+
+    Playlist::<List>::new(name("b"), Vec::new()).write(&mut library).unwrap();
+    Playlist::<Set>::new(name("A: Set"), Vec::new()).write(&mut library).unwrap();
+    Playlist::<List>::new(name("A: Set"), Vec::new()).write(&mut library).unwrap();
+    let data_dir = library.data_dir();
+    // Not playlists.
+    fs::write(data_dir.join("lists/notes.txt"), "").unwrap();
+    fs::write(data_dir.join("lists/.b.m3u.new"), "").unwrap();
+    // Named after its file.
+    fs::write(data_dir.join("sets/C.m3u"), "A/X/1.flac\n").unwrap();
+
+    let listed: Vec<_> = AnyPlaylistFile::all(data_dir).unwrap().into_iter()
+        .map(|Listed { file, name }| (file.is_set(), file.to_string(), name.to_string()))
+        .collect();
+    let expected = [(false, "A_ Set", "A: Set"), (true, "A_ Set", "A: Set"), (false, "b", "b"), (true, "C", "C")];
+    let expected: Vec<_> = expected.into_iter()
+        .map(|(set, file, name)| (set, file.to_owned(), name.to_owned()))
+        .collect();
+    assert_eq!(listed, expected);
 }
 
 #[test]

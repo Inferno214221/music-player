@@ -3,7 +3,7 @@ use std::sync::Arc;
 use diesel::QueryResult;
 
 use super::{Play, PlayReader};
-use crate::{library::{Database, Library}, model::{AlbumDir, ArtistDir, Track, TrackPath, TracklistPath}, playlist::{Kind, ListFile, Playlist, PlaylistFile, PlaylistName, SetFile}, storage::Error};
+use crate::{library::{Database, Library}, model::{AlbumDir, ArtistDir, Track, TrackPath, TracklistPath}, playlist::{AnyPlaylistFile, Kind, ListFile, Playlist, PlaylistFile, PlaylistName, SetFile}, storage::Error};
 
 /// Anything that yields tracks to play.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +51,14 @@ impl Enqueue {
         self.modified(Modifier::Shuffled)
     }
 
+    /// A List or Set, whichever the file is.
+    pub fn playlist(file: AnyPlaylistFile, name: PlaylistName) -> Self {
+        match file {
+            AnyPlaylistFile::List(file) => Enqueue::List { file, name },
+            AnyPlaylistFile::Set(file) => Enqueue::Set { file, name },
+        }
+    }
+
     /// Reads the tracks from the library. Each call shuffles again, so the result must be held.
     pub fn resolve(&self, library: &mut Library) -> Result<Resolved, Error> {
         let tracks = match self {
@@ -87,15 +95,6 @@ impl Enqueue {
         file: &PlaylistFile<K>,
         library: &mut Library,
     ) -> Result<Resolved, Error> {
-        let entries = Playlist::read(file, library)?.into_entries();
-        let mut reader = PlayReader::new(library);
-        let mut resolved = Resolved::default();
-        for path in entries {
-            match reader.find(&path)? {
-                Some(track) => resolved.tracks.push(track),
-                None => resolved.missing.push(path),
-            }
-        }
-        Ok(resolved)
+        Ok(Playlist::read(file, library)?.resolve(library)?)
     }
 }
