@@ -94,6 +94,15 @@ ORDER BY
         fs::read_to_string(self.path(data_dir))
     }
 
+    /// Replaces the query's SQL. It is written beside the file then moved over it, so that a failed
+    /// write can't lose the old SQL.
+    pub fn write(&self, data_dir: &Path, sql: &str) -> io::Result<()> {
+        // Stems never start with `.`, so this can't be another query.
+        let temporary = Self::dir(data_dir).join(format!(".{self}.sql.new"));
+        fs::write(&temporary, sql)?;
+        fs::rename(&temporary, self.path(data_dir))
+    }
+
     /// The query, other than `except`, whose file name matches `stem` ignoring case.
     pub(crate) fn matching(data_dir: &Path, stem: &str, except: Option<&Self>) -> io::Result<Option<ArcStr>> {
         let lower = stem.to_lowercase();

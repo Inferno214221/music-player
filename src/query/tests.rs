@@ -210,6 +210,16 @@ fn renaming_moves_the_file_and_image_and_deleting_removes_them() {
 }
 
 #[test]
+fn saving_replaces_the_sql() {
+    let (_fixture, mut library) = library();
+    let file = QueryFile::create(&name("Edited"), library.data_dir()).unwrap();
+    file.write(library.data_dir(), "SELECT artist_dir FROM artist ORDER BY name").unwrap();
+    assert_eq!(file.read(library.data_dir()).unwrap(), "SELECT artist_dir FROM artist ORDER BY name");
+    assert_eq!(file.run(&mut library).unwrap(), Rows::Artists(vec!["A".into(), "B".into()]));
+    assert_eq!(files_in(&library), ["Edited.sql"]);
+}
+
+#[test]
 fn file_names_are_checked() {
     assert!(QueryFile::from_stem("Recent plays").is_some());
     for stem in ["", "a.b", "a/b", "a:b"] {
