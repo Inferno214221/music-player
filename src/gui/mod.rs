@@ -38,8 +38,25 @@ use self::{artwork::{Artwork, Source}, content::Content, enqueue::Enqueuer, layo
 
 const STYLE: &str = include_str!("style.css");
 
-/// Added to the page's head, before anything else runs.
-const HEAD: &str = concat!("<script>", include_str!("drag.js"), "</script>");
+/// Added to the page's head, before anything else runs. The webview's own menu is never shown, as
+/// the app's menu replaces it.
+const HEAD: &str = concat!(
+    "<script>",
+    include_str!("drag.js"),
+    "document.addEventListener('contextmenu', event => event.preventDefault());",
+    "</script>",
+);
+
+/// Tells the app whenever Ctrl+Shift+I is pressed, and keeps running so that it can.
+const DEVTOOLS_SHORTCUT: &str = r#"
+    document.addEventListener('keydown', event => {
+        if (event.ctrlKey && event.shiftKey && event.code === 'KeyI') {
+            event.preventDefault();
+            dioxus.send(null);
+        }
+    });
+    await new Promise(() => {});
+"#;
 
 /// What the interface is started with.
 #[derive(Clone)]
@@ -75,6 +92,9 @@ pub fn launch(player: Player, mut library: Library) -> Result<(), storage::Error
         .with_window(window)
         .with_menu(None)
         .with_custom_head(HEAD.to_owned())
+        // Disabling the menu through Dioxus would also disable the developer tools, and does by
+        // default in release builds. HEAD disables the menu instead.
+        .with_disable_context_menu(false)
         // The app exits without dropping anything, so the core must be stopped here to save its
         // position.
         .with_custom_event_handler(move |event, _| {
@@ -112,6 +132,19 @@ struct Live {
     position: ReadSignal<Duration>,
 }
 
+/// Opens the webview's developer tools whenever Ctrl+Shift+I is pressed, for as long as the
+/// component exists.
+fn use_devtools_shortcut() {
+    use_hook(|| {
+        spawn(async {
+            let mut shortcut = document::eval(DEVTOOLS_SHORTCUT);
+            while shortcut.recv::<()>().await.is_ok() {
+                window().webview.open_devtools();
+            }
+        });
+    });
+}
+
 /// A signal that follows a watch channel, for as long as the component exists.
 fn use_watch<T: Clone + 'static>(receiver: impl FnOnce() -> watch::Receiver<T>) -> ReadSignal<T> {
     use_hook(|| {
@@ -131,6 +164,7 @@ fn App() -> Element {
     let session = use_context::<Session>();
     Artwork::use_handler(Source::Library, Arc::clone(&session.root));
     Artwork::use_handler(Source::Playlists, Arc::clone(&session.playlists));
+    use_devtools_shortcut();
     let remote = use_context_provider(|| Remote(CopyValue::new(session.player.commands().clone())));
     let state = use_watch(|| session.player.state());
     let position = use_watch(|| session.player.position());
