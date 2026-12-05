@@ -276,12 +276,12 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 
 - Queries are listed in the Playlists tab with Lists and Sets, labelled "Query", and the filter gains a Queries option. They share most of what a playlist has: a tile, a page with Enqueue and Shuffle, a right-click menu, and renaming and deleting.
 - Unlike a playlist, a query's results can't be added to, removed from or reordered. It isn't offered in "Add to playlist", and can't be opened in the sidebar.
-- A query's name is its file's name, without `.sql`, with the same replaced characters as a playlist's **(proposed)**. Its name can't be the same as a playlist's, ignoring case **(proposed)**.
-- A query may have an image, like a playlist's, kept next to its file **(proposed)**.
-- New offers Query as a third kind. A new query starts with a short example, such as every track in library order **(proposed)**.
-- A query's page runs it when opened, and shows its results, laid out by their type: tracks as a List's are, and albums and artists as grids **(proposed)**. Errors, such as invalid SQL or a missing identifier, are shown in place of the results.
-- The page has a basic editor for the SQL: a monospaced text area, with Save and Revert buttons **(proposed)**. Saving runs the query again.
-- An "Open in editor" button opens the file in the system's default application for it. The page reads the file again when the window regains focus, or with a Reload button **(proposed)**.
+- A query's name is its file's name, without `.sql`, with the same replaced characters as a playlist's. Its name can't be the same as a playlist's, ignoring case.
+- A query may have an image, like a playlist's, kept next to its file.
+- New offers Query as a third kind. A new query starts with a short example, such as every track in library order.
+- A query's page runs it when opened, and shows its results, laid out by their type: tracks as a List's are, and albums and artists as grids. Errors, such as invalid SQL or a missing identifier, are shown in place of the results.
+- The page has a basic editor for the SQL: a monospaced text area, with Save and Revert buttons. Saving runs the query again.
+- An "Open in editor" button opens the file in the system's default application for it. The page reads the file again when the window regains focus, or with a Reload button.
 
 ### Adding to playlists
 
