@@ -241,8 +241,8 @@ fn open_from_row(navigator: Navigator, view: View) -> impl FnMut(MouseEvent) {
     }
 }
 
-/// A List's tracks, in order, with their album artists and albums in columns, as in the History
-/// tab. A track's own artist follows its title if it differs from the album artist. Each is added
+/// A List's tracks, in order, with their covers, album artists and albums in columns, as in the
+/// History tab. A track's own artist follows its title if it differs from the album artist. Each is added
 /// to the queue alone when selected.
 fn list_tracks(tracks: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -> Element {
     rsx! {
@@ -257,6 +257,10 @@ fn list_tracks(tracks: &[Arc<Play>], navigator: Navigator, enqueuer: Enqueuer) -
                             move |_| enqueuer.push(item.clone())
                         },
                         span { class: "number", "{index + 1}" }
+                        ArtworkImage {
+                            path: track.album().cover().map(|cover| cover.to_path_buf()),
+                            class: "list-cover",
+                        }
                         span { class: "track-title",
                             "{track.title()}"
                             if *track.artist_text() != *track.artist().name() {
