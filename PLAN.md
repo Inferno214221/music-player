@@ -64,6 +64,7 @@ Missing dates and numbers come first, and any remaining ties are by path. Orderi
 - Any image can be missing, wherever it is used, and gets a placeholder for now.
 - Images are served to the webview by a Dioxus asset handler. It runs on the UI thread, so files are read with `spawn_blocking`.
 - Paths leaving the library are refused by looking at the path alone, because canonicalising would break symlinked albums.
+- Playlists' images are served by the same handler, from the library's `playlists` directory, which is outside the library.
 
 ## Storage
 
@@ -172,12 +173,14 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - **List**: an ordered list of tracks. Other `Enqueue` items are decomposed when added.
 - Missing entries in playlists and sets are never queued, because their metadata isn't available. Files are never rewritten automatically to remove them.
 - **Set**: a deduplicated list of tracks in library order. Stored as `.m3u`, sorted and deduplicated on load. Other `Enqueue` items are decomposed when added. Missing entries are written at the end, sorted by path.
-- Lists and Sets are in the same directory, so they can't share a name.
+- Lists and Sets are in the same directory, so they can't share a name. Names whose file names match ignoring case are refused too, so that the files also work on other operating systems.
+- A playlist can't be changed between a List and a Set. Instead, a new one can be made, and the original added to it.
 - A playlist's file name is its name, with each of `*:<>?|"/.` replaced by `_`. The name itself is stored in the file, as `#PLAYLIST:`, and falls back to the file name if missing.
 - A Set's file says that it is one, with the custom directive `#PLAYLISTTYPE:Set`, whose value ignores case. Any other file is a List, and Lists don't need the directive, though `List` is accepted. Any other value is read as a List, with a warning when the playlist is queued or its page is opened.
 - A queued playlist is read as whichever kind its file is then.
 - Lists and Sets are separate `Enqueue` items, as Queries will be.
-- A playlist may have an image, picked in the interface and copied next to its file, with the same name. Renaming or deleting the playlist does the same to its image.
+- A playlist may have an image, picked in the interface and copied next to its file, with the same name. It may be a JPEG, PNG, WebP or SVG. Renaming or deleting the playlist does the same to its image.
+- Deleting a playlist removes its file and image permanently.
 - **Query**: a saved, read-only `.sql` file, queued as one `Enqueue` item. It can read the library and history.
   - All rows are the same type, decided by the smallest identifying column present: Track, then Album, then Artist.
   - Identifying columns are `track_path`, `album_dir` and `artist_dir`, with the same names as foreign keys.
@@ -252,6 +255,10 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Lists and Sets together, each labelled with its type, with a filter to show only Lists or only Sets. Ordered by name **(proposed)**.
 - The filter isn't saved. It shows every playlist whenever the tab is opened.
 - Lists and Sets can be created, renamed and deleted. Each opens its own page.
+- A New button beside the filter opens a popup for the name and whether it is a List or a Set. The new playlist is empty, and its page opens.
+- Rename and Delete buttons are on a playlist's page. Rename opens a popup with the name filled in, and Delete asks for confirmation.
+- A name that is already taken is refused in the popup.
+- Selecting the image on a playlist's page picks a new one with the system's file picker, and a button removes it.
 - A playlist's page is laid out like an album page, with its image, name and type, Play and Shuffle, and a Back button.
 - A List's tracks are shown in order, with columns for a small cover, the title, album artist and album, as in the History tab. A track's own artist follows its title if it differs from the album artist.
 - A Set's tracks are grouped by album artist, beside their image and name, and then by album, beside its cover and title, in columns like the queue's. The images are at least 120 px square, and grow with the window up to 180 px.
