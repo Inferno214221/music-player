@@ -327,8 +327,7 @@ fn TrackList(tracks: Vec<Track>, album_artist: ArcStr, #[props(default)] grouped
     let enqueuer = use_context::<Enqueuer>();
     let item_menu = use_context::<ItemMenu>();
     let add_title = enqueuer.add_title();
-    // Disc numbers are only shown if there is more than one disc.
-    let discs = tracks.iter().any(|track| track.disc_number().is_some_and(|disc| disc > 1));
+    let discs = several_discs(&tracks);
 
     rsx! {
         ol { class: if grouped { "tracks set-tracks" } else { "tracks" },
@@ -355,6 +354,14 @@ fn TrackList(tracks: Vec<Track>, album_artist: ArcStr, #[props(default)] grouped
             }
         }
     }
+}
+
+/// Whether the tracks shown together are from more than one disc, so that their disc numbers are
+/// worth showing. A tracklist of only the second disc doesn't show them.
+pub(super) fn several_discs<'a>(tracks: impl IntoIterator<Item = &'a Track>) -> bool {
+    let mut discs = tracks.into_iter().map(Track::disc_number);
+    let Some(first) = discs.next() else { return false };
+    discs.any(|disc| disc != first)
 }
 
 /// A track's number, with its disc if `discs`, as in `2-03`.

@@ -13,7 +13,7 @@ use super::{
     library::{SharedLibrary, loaded, use_query},
     navigation::{Navigator, View},
     notices::NoticeList,
-    pages::{BackButton, EnqueueButtons, track_number},
+    pages::{BackButton, EnqueueButtons, several_discs, track_number},
     popup::{Popup, PopupButtons, PopupError},
     sidebar_playlist::SidebarPlaylist,
 };
@@ -877,8 +877,7 @@ fn album_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
     let first = &group[0].1;
     let (album, artist) = (first.album(), first.artist());
     let removal = Removal::Album(album.dir().clone());
-    // Disc numbers are only shown if there is more than one disc.
-    let discs = group.iter().any(|(_, track)| track.disc_number().is_some_and(|disc| disc > 1));
+    let discs = several_discs(group.iter().map(|(_, track)| track.track()));
 
     rsx! {
         div { key: "{album.dir()}", class: "set-group",
