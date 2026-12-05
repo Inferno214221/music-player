@@ -388,7 +388,7 @@ Not reused:
 5. **Playlists and sets**: Lists and Sets, created and edited in the interface. Done in steps, checking in after each:
    1. Reading and writing Lists and Sets, with their path types and `Enqueue` items that hold their tracks once read, and saving them with the queue. Tests. (done 2026-12-05)
    2. The Playlists tab, with its filter, and a page for each playlist, with Play and Shuffle. Missing entries are hidden and counted. (done 2026-12-05)
-   3. Creating, renaming and deleting playlists, and their images.
+   3. Creating, renaming and deleting playlists, and their images. (done 2026-12-05)
    4. The right-click menu and the popup for adding to a playlist, on each page and in the queue, and saving the whole queue.
    5. Reordering and removing entries on a playlist's page.
    6. Opening a playlist in place of the queue.
