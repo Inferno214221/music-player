@@ -4,7 +4,7 @@ use derive_more::{Display, Error, From};
 use diesel::{connection::SimpleConnection, prelude::*};
 use diesel_migrations::{EmbeddedMigrations, MigrationHarness};
 
-use crate::model::PathToStrError;
+use crate::{model::PathToStrError, query::QueryError};
 
 /// An error from a database, or from the files beside it.
 #[derive(Debug, Display, Error, From)]
@@ -23,6 +23,8 @@ pub enum Error {
     Unknown { what: &'static str, value: String },
     #[display("the library's directory has no name")]
     NoName,
+    #[display("{_0}")]
+    Query(QueryError),
 }
 
 /// Connects to the database at `path`, creating it if required.

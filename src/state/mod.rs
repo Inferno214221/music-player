@@ -6,7 +6,7 @@ use std::{path::{Path, PathBuf}, time};
 use diesel::prelude::*;
 use diesel_migrations::{EmbeddedMigrations, embed_migrations};
 
-use crate::{audio::Volume, library::Database, model::{ArcStr, Duration, TrackPath}, playlist::{PlaylistFile, PlaylistName}, queue::{Enqueue, Entry, Modifier, PlayReader, Queue, Slot}, storage::{self, Error}};
+use crate::{audio::Volume, library::Database, model::{ArcStr, Duration, TrackPath}, playlist::{PlaylistFile, PlaylistName}, query::QueryFile, queue::{Enqueue, Entry, Modifier, PlayReader, Queue, Slot}, storage::{self, Error}};
 
 pub use settings::Settings;
 
@@ -55,6 +55,7 @@ impl EntryRow {
             Enqueue::Artist(dir) => ("artist", dir.as_str(), None),
             Enqueue::List { file, name } => ("list", file.as_str(), Some(name)),
             Enqueue::Set { file, name } => ("set", file.as_str(), Some(name)),
+            Enqueue::Query(file) => ("query", file.as_str(), None),
             Enqueue::Modified(..) => unreachable!("modifiers were unwrapped"),
         };
         EntryRow {
@@ -75,6 +76,10 @@ impl EntryRow {
             "artist" => Ok(Enqueue::Artist(path.into())),
             "list" => self.playlist().map(|(file, name)| Enqueue::List { file, name }),
             "set" => self.playlist().map(|(file, name)| Enqueue::Set { file, name }),
+            "query" => QueryFile::from_stem(path).map(Enqueue::Query).ok_or_else(|| Error::Unknown {
+                what: "query file",
+                value: path.to_owned(),
+            }),
             other => Err(Error::Unknown { what: "kind of item", value: other.to_owned() }),
         }
     }
@@ -301,7 +306,7 @@ mod tests {
     use std::{fs, time::Duration};
 
     use super::{Progress, Saved, State};
-    use crate::{audio::Volume, fixture::Fixture, library::Library, playlist::{List, Playlist, PlaylistFile, PlaylistName, Set}, queue::{Enqueue, Entry, Queue, Slot}};
+    use crate::{audio::Volume, fixture::Fixture, library::Library, playlist::{List, Playlist, PlaylistFile, PlaylistName, Set}, query::QueryFile, queue::{Enqueue, Entry, Queue, Slot}};
 
     const PROGRESS: Progress = Progress { position: Duration::from_millis(1234), recorded: true };
 
@@ -411,6 +416,23 @@ mod tests {
         let saved = reload(&mut library);
         assert_eq!(describe(&saved.queue), describe(&queue));
         assert!(saved.missing.is_empty());
+    }
+
+    #[test]
+    fn restores_queries_without_running_them_again() {
+        let (_fixture, mut library) = library();
+        let file = QueryFile::from_stem("Y backwards").unwrap();
+        fs::create_dir_all(QueryFile::dir(library.data_dir())).unwrap();
+        let sql = "SELECT track_path FROM track WHERE album_dir = 'A/Y' ORDER BY track_path DESC";
+        fs::write(file.path(library.data_dir()), sql).unwrap();
+        let mut queue = Queue::default();
+        queue.push(Entry::resolve(Enqueue::Query(file), &mut library).unwrap().0.unwrap());
+        State::open(library.data_dir()).unwrap().save(&queue, PROGRESS, volume()).unwrap();
+
+        fs::remove_dir_all(QueryFile::dir(library.data_dir())).unwrap();
+        let saved = reload(&mut library);
+        assert_eq!(describe(&saved.queue), describe(&queue));
+        assert_eq!(describe(&saved.queue)[0].1, ["A/Y/3.flac", "A/Y/2.flac", "A/Y/1.flac"]);
     }
 
     #[test]

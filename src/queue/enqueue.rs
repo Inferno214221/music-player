@@ -3,7 +3,7 @@ use std::sync::Arc;
 use derive_more::Display;
 
 use super::{Play, PlayReader};
-use crate::{library::Library, model::{AlbumDir, ArtistDir, TrackPath, TracklistPath}, playlist::{PlaylistFile, PlaylistKind, PlaylistName, UnknownType}, storage::Error};
+use crate::{library::Library, model::{AlbumDir, ArtistDir, TrackPath, TracklistPath}, playlist::{PlaylistFile, PlaylistKind, PlaylistName, UnknownType}, query::QueryFile, storage::Error};
 
 /// Anything that yields tracks to play.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,6 +17,8 @@ pub enum Enqueue {
     /// With the playlist's name when it was queued, as only its file identifies it.
     List { file: PlaylistFile, name: PlaylistName },
     Set { file: PlaylistFile, name: PlaylistName },
+    /// The tracks of the query's rows, whose name is its file's.
+    Query(QueryFile),
     Modified(Modifier, Box<Enqueue>),
 }
 
@@ -47,6 +49,11 @@ pub enum Warning {
     /// An entry of a playlist that was left out.
     #[display("{_0} wasn't queued, because it isn't in the library")]
     Missing(TrackPath),
+    /// A query's row that was left out.
+    #[display("{_0} wasn't queued, because it isn't in the library")]
+    MissingAlbum(AlbumDir),
+    #[display("{_0} wasn't queued, because it isn't in the library")]
+    MissingArtist(ArtistDir),
     #[display("{_0}")]
     UnknownType(UnknownType),
 }
@@ -92,6 +99,7 @@ impl Enqueue {
             },
             Enqueue::List { file, .. } => return Self::playlist_tracks(file, library),
             Enqueue::Set { file, .. } => return Self::playlist_tracks(file, library),
+            Enqueue::Query(file) => return file.run(library)?.resolve(library),
             Enqueue::Modified(modifier, item) => {
                 let mut resolved = item.resolve(library)?;
                 modifier.apply(&mut resolved.tracks);

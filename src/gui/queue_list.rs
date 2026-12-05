@@ -375,6 +375,7 @@ fn describe(item: &Enqueue, first: &Play) -> (String, String) {
         Enqueue::Artist(_) => (first.artist().name().to_string(), "Every album".to_owned()),
         Enqueue::List { name, .. } => (name.to_string(), "List".to_owned()),
         Enqueue::Set { name, .. } => (name.to_string(), "Set".to_owned()),
+        Enqueue::Query(file) => (file.to_string(), "Query".to_owned()),
         Enqueue::Modified(Modifier::Shuffled, inner) => {
             let (title, detail) = describe(inner, first);
             (format!("🔀 {title}"), detail)

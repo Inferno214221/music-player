@@ -13,7 +13,7 @@ use std::{fs, path::{Path, PathBuf}};
 
 use derive_more::{Deref, DerefMut};
 
-use crate::{history::History, storage::Error};
+use crate::{history::History, query::{QueryConnection, Rows}, storage::Error};
 
 pub use database::Database;
 pub(crate) use m3u::M3u;
@@ -31,6 +31,8 @@ pub struct Library {
     #[deref]
     #[deref_mut]
     database: Database,
+    /// Opened when a query is first run.
+    queries: Option<QueryConnection>,
 }
 
 impl Library {
@@ -40,8 +42,12 @@ impl Library {
         let root = root.into();
         let data_dir = data_dir.join(root.file_name().ok_or(Error::NoName)?);
         fs::create_dir_all(&data_dir)?;
-        let database = Database::open(&data_dir.join("library.sqlite"))?;
-        Ok(Library { root, data_dir, database })
+        let database = Database::open(&Self::database_path(&data_dir))?;
+        Ok(Library { root, data_dir, database, queries: None })
+    }
+
+    fn database_path(data_dir: &Path) -> PathBuf {
+        data_dir.join("library.sqlite")
     }
 
     /// The directory of this library's own files, which is never within its root.
@@ -66,5 +72,23 @@ impl Library {
     pub fn attach_history(&mut self) -> Result<(), Error> {
         let path = History::path(&self.data_dir);
         self.database.attach_history(&path)
+    }
+
+    /// Runs the first statement of a query, which can only read the library and history, through
+    /// a connection of its own.
+    pub fn run_query(&mut self, sql: &str) -> Result<Rows, Error> {
+        let queries = match &mut self.queries {
+            Some(queries) => queries,
+            None => {
+                // Created if it doesn't exist yet, so that it can be attached.
+                History::open(&self.data_dir)?;
+                let queries = QueryConnection::open(
+                    &Self::database_path(&self.data_dir),
+                    &History::path(&self.data_dir),
+                )?;
+                self.queries.insert(queries)
+            },
+        };
+        Ok(queries.run(sql)?)
     }
 }
