@@ -2,13 +2,13 @@
 
 use std::{fs, io, path::{Path, PathBuf}, sync::Arc, time::UNIX_EPOCH};
 
-use dioxus::prelude::*;
+use dioxus::{core::spawn_forever, prelude::*};
 
 use super::{
     artwork::{ArtworkImage, Source},
     enqueue::Enqueuer,
     format_time,
-    item_menu::ItemMenu,
+    item_menu::{ItemMenu, Remove},
     library::{SharedLibrary, loaded, use_query},
     navigation::{Navigator, View},
     notices::NoticeList,
@@ -17,8 +17,8 @@ use super::{
 };
 use crate::{
     library::Library,
-    playlist::{Listed, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, UnknownType},
-    queue::{Enqueue, Play, Resolved, Warning},
+    playlist::{EntryRef, Listed, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Removal, UnknownType},
+    queue::{Enqueue, Play},
     storage,
 };
 
@@ -102,6 +102,50 @@ impl PlaylistChanges {
 
     pub(super) fn changed(mut self) {
         self.0 += 1;
+    }
+}
+
+/// A change to a playlist's entries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum EntryChange {
+    /// A List's entry takes the place of another.
+    Move { from: EntryRef, to: EntryRef },
+    Remove(Removal),
+}
+
+/// Changes playlists' entries in the background, from their pages or the menu. Cheap to copy.
+#[derive(Clone, Copy)]
+pub(super) struct PlaylistEditor {
+    library: CopyValue<SharedLibrary>,
+    notices: NoticeList,
+    changes: PlaylistChanges,
+}
+
+impl PlaylistEditor {
+    pub(super) fn use_new() -> Self {
+        let library = use_context::<SharedLibrary>();
+        PlaylistEditor {
+            library: use_hook(move || CopyValue::new(library)),
+            notices: use_context(),
+            changes: use_context(),
+        }
+    }
+
+    /// Changes a playlist's entries. This continues even if what asked, such as the menu, closes.
+    /// Playlists are read again even if it fails, as the file may have changed since it was shown.
+    pub(super) fn change(self, file: PlaylistFile, change: EntryChange) {
+        let library = self.library.read().clone();
+        let PlaylistEditor { mut notices, changes, .. } = self;
+        spawn_forever(async move {
+            let result = library.query(move |library| match change {
+                EntryChange::Move { from, to } => file.move_entry(&from, &to, library),
+                EntryChange::Remove(removal) => file.remove(&removal, library).map(drop),
+            }).await;
+            if let Err(error) = result {
+                notices.error(format!("can't change the playlist: {error}"));
+            }
+            changes.changed();
+        });
     }
 }
 
@@ -332,7 +376,8 @@ struct PlaylistDetails {
     name: PlaylistName,
     kind: PlaylistKind,
     image: Option<Image>,
-    tracks: Vec<Arc<Play>>,
+    /// The tracks that are in the library, each with its entry.
+    tracks: Vec<(EntryRef, Arc<Play>)>,
     /// How many entries were left out, because they aren't in the library.
     missing: usize,
     unknown_type: Option<UnknownType>,
@@ -353,6 +398,12 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
         navigator: use_context(),
         enqueuer: use_context(),
         item_menu: use_context(),
+        editor: PlaylistEditor::use_new(),
+        file: use_hook({
+            let file = file.clone();
+            move || CopyValue::new(file)
+        }),
+        drag: use_signal(|| None),
     };
     let mut popup = use_signal(|| None::<PagePopup>);
     // Read again whenever a playlist changes, such as this one's image.
@@ -364,10 +415,13 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
             let file = file.clone();
             move |library: &mut Library| -> Result<_, storage::Error> {
                 let (playlist, unknown_type) = file.read(library)?;
-                let Resolved { tracks, warnings } = playlist.resolve(library)?;
-                let missing = warnings.iter()
-                    .filter(|warning| matches!(warning, Warning::Missing(_)))
-                    .count();
+                let found = playlist.entry_tracks(library)?;
+                let missing = found.iter().filter(|track| track.is_none()).count();
+                let tracks = playlist.entries().iter().zip(found).enumerate()
+                    .filter_map(|(index, (path, track))| {
+                        Some((EntryRef { index, path: path.clone() }, track?))
+                    })
+                    .collect();
                 Ok(PlaylistDetails {
                     name: playlist.name().clone(),
                     kind: playlist.kind(),
@@ -439,7 +493,14 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                             }
                         }
                         if *missing > 0 {
-                            div { class: "status", {missing_text(*missing)} }
+                            div { class: "status missing-entries",
+                                span { {missing_text(*missing)} }
+                                button {
+                                    class: "action",
+                                    onclick: move |_| rows.change(EntryChange::Remove(Removal::Missing)),
+                                    "Remove missing tracks"
+                                }
+                            }
                         } else if tracks.is_empty() {
                             div { class: "status", "This {kind_label} is empty." }
                         }
@@ -594,13 +655,26 @@ fn change_image(
     });
 }
 
-/// What a playlist's rows and headings need to open pages and menus, and to queue tracks. Cheap to
-/// copy.
+/// A List's row being dragged onto another, to take its place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct RowDrag {
+    from: EntryRef,
+    /// Which row it is, among those shown.
+    row: usize,
+    /// The row that it is over, which it would take the place of.
+    over: Option<usize>,
+}
+
+/// What a playlist's rows and headings need to open pages and menus, queue tracks, and change the
+/// playlist. Cheap to copy.
 #[derive(Clone, Copy)]
 struct Rows {
     navigator: Navigator,
     enqueuer: Enqueuer,
     item_menu: ItemMenu,
+    editor: PlaylistEditor,
+    file: CopyValue<PlaylistFile>,
+    drag: Signal<Option<RowDrag>>,
 }
 
 impl Rows {
@@ -618,29 +692,89 @@ impl Rows {
         move |_| self.enqueuer.push(item.clone())
     }
 
-    fn list(self, tracks: &[Arc<Play>]) -> Element {
+    fn change(self, change: EntryChange) {
+        self.editor.change(self.file.read().clone(), change);
+    }
+
+    /// An `oncontextmenu` handler for an item, which can remove it from the playlist.
+    fn menu(self, item: Enqueue, removal: Removal) -> impl FnMut(MouseEvent) + use<> {
+        let remove = Remove::FromPlaylist(self.file.read().clone(), removal);
+        self.item_menu.removable_opener(item, remove)
+    }
+
+    /// A button, shown while its row or heading is hovered, that removes entries.
+    fn remove_button(self, removal: Removal, title: &'static str) -> Element {
+        rsx! {
+            button {
+                class: "remove",
+                title,
+                onclick: move |event| {
+                    // Otherwise, the row would also be selected.
+                    event.stop_propagation();
+                    self.change(EntryChange::Remove(removal.clone()));
+                },
+                "×"
+            }
+        }
+    }
+
+    /// Where a row being dragged would go, if it is over this row.
+    fn drop_class(self, row: usize) -> &'static str {
+        match &*self.drag.read() {
+            Some(RowDrag { row: from, over: Some(over), .. }) if *over == row && *from < row => "drop-after",
+            Some(RowDrag { row: from, over: Some(over), .. }) if *over == row && *from > row => "drop-before",
+            _ => "",
+        }
+    }
+
+    fn list(self, tracks: &[(EntryRef, Arc<Play>)]) -> Element {
         list_tracks(tracks, self)
     }
 
-    fn set(self, tracks: &[Arc<Play>]) -> Element {
+    fn set(self, tracks: &[(EntryRef, Arc<Play>)]) -> Element {
         set_tracks(tracks, self)
     }
 }
 
 /// A List's tracks, in order, with their covers, album artists and albums in columns, as in the
 /// History tab. A track's own artist follows its title if it differs from the album artist. Each is
-/// added to the queue alone when selected.
-fn list_tracks(tracks: &[Arc<Play>], rows: Rows) -> Element {
+/// added to the queue alone when selected, and can be dragged onto another to take its place.
+fn list_tracks(tracks: &[(EntryRef, Arc<Play>)], mut rows: Rows) -> Element {
     rsx! {
         ol { class: "tracks",
-            for (index, track) in tracks.iter().enumerate() {
-                li { key: "{index}",
-                    button {
-                        class: "track list-track",
+            for (row, (entry, track)) in tracks.iter().enumerate() {
+                li { key: "{row}",
+                    div {
+                        class: "track list-track {rows.drop_class(row)}",
                         title: "Add to the queue",
+                        draggable: "true",
                         onclick: rows.enqueue(track),
-                        oncontextmenu: rows.item_menu.opener(Enqueue::Track(track.path().clone())),
-                        span { class: "number", "{index + 1}" }
+                        oncontextmenu: rows.menu(Enqueue::Track(track.path().clone()), Removal::Entry(entry.clone())),
+                        ondragstart: {
+                            let from = entry.clone();
+                            move |_| rows.drag.set(Some(RowDrag { from: from.clone(), row, over: None }))
+                        },
+                        ondragend: move |_| rows.drag.set(None),
+                        ondragover: move |event| {
+                            // Allows the drop.
+                            event.prevent_default();
+                            let current = rows.drag.peek().clone();
+                            if let Some(current) = current && current.over != Some(row) {
+                                rows.drag.set(Some(RowDrag { over: Some(row), ..current }));
+                            }
+                        },
+                        ondrop: {
+                            let to = entry.clone();
+                            move |event| {
+                                event.prevent_default();
+                                if let Some(RowDrag { from, row: from_row, .. }) = rows.drag.take()
+                                    && from_row != row
+                                {
+                                    rows.change(EntryChange::Move { from, to: to.clone() });
+                                }
+                            }
+                        },
+                        span { class: "number", "{row + 1}" }
                         ArtworkImage {
                             path: track.album().cover().map(|cover| cover.to_path_buf()),
                             class: "list-cover",
@@ -662,6 +796,7 @@ fn list_tracks(tracks: &[Arc<Play>], rows: Rows) -> Element {
                             "{track.album().title()}"
                         }
                         span { class: "time", {format_time(*track.duration())} }
+                        {rows.remove_button(Removal::Entry(entry.clone()), "Remove from the playlist")}
                     }
                 }
             }
@@ -670,11 +805,12 @@ fn list_tracks(tracks: &[Arc<Play>], rows: Rows) -> Element {
 }
 
 /// A Set's tracks, which are in library order, grouped by album artist and then by album, each
-/// beside its image and name. Each track is added to the queue alone when selected.
-fn set_tracks(tracks: &[Arc<Play>], rows: Rows) -> Element {
+/// beside its image and name. Each track is added to the queue alone when selected. Tracks, albums
+/// and artists can be removed.
+fn set_tracks(tracks: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
     rsx! {
         div { class: "set-groups",
-            for group in tracks.chunk_by(|a, b| a.artist_dir() == b.artist_dir()) {
+            for group in tracks.chunk_by(|(_, a), (_, b)| a.artist_dir() == b.artist_dir()) {
                 {artist_group(group, rows)}
             }
         }
@@ -682,14 +818,15 @@ fn set_tracks(tracks: &[Arc<Play>], rows: Rows) -> Element {
 }
 
 /// An album artist's tracks in a Set, grouped by album. Never empty.
-fn artist_group(group: &[Arc<Play>], rows: Rows) -> Element {
-    let artist = group[0].artist();
+fn artist_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
+    let artist = group[0].1.artist();
+    let removal = Removal::Artist(artist.dir().clone());
 
     rsx! {
         div { key: "{artist.dir()}", class: "set-group",
             div {
                 class: "set-heading",
-                oncontextmenu: rows.item_menu.opener(Enqueue::Artist(artist.dir().clone())),
+                oncontextmenu: rows.menu(Enqueue::Artist(artist.dir().clone()), removal.clone()),
                 ArtworkImage {
                     path: artist.mug().map(|mug| mug.to_path_buf()),
                     class: "set-image",
@@ -699,9 +836,10 @@ fn artist_group(group: &[Arc<Play>], rows: Rows) -> Element {
                     onclick: rows.open(View::Artist(artist.dir().clone())),
                     "{artist.name()}"
                 }
+                {rows.remove_button(removal.clone(), "Remove the artist's tracks from the playlist")}
             }
             div { class: "set-albums",
-                for album_tracks in group.chunk_by(|a, b| a.album_dir() == b.album_dir()) {
+                for album_tracks in group.chunk_by(|(_, a), (_, b)| a.album_dir() == b.album_dir()) {
                     {album_group(album_tracks, rows)}
                 }
             }
@@ -710,17 +848,18 @@ fn artist_group(group: &[Arc<Play>], rows: Rows) -> Element {
 }
 
 /// An album's tracks in a Set. Never empty.
-fn album_group(group: &[Arc<Play>], rows: Rows) -> Element {
-    let first = &group[0];
+fn album_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
+    let first = &group[0].1;
     let (album, artist) = (first.album(), first.artist());
+    let removal = Removal::Album(album.dir().clone());
     // Disc numbers are only shown if there is more than one disc.
-    let discs = group.iter().any(|track| track.disc_number().is_some_and(|disc| disc > 1));
+    let discs = group.iter().any(|(_, track)| track.disc_number().is_some_and(|disc| disc > 1));
 
     rsx! {
         div { key: "{album.dir()}", class: "set-group",
             div {
                 class: "set-heading",
-                oncontextmenu: rows.item_menu.opener(Enqueue::Album(album.dir().clone())),
+                oncontextmenu: rows.menu(Enqueue::Album(album.dir().clone()), removal.clone()),
                 ArtworkImage {
                     path: album.cover().map(|cover| cover.to_path_buf()),
                     class: "set-image",
@@ -730,15 +869,16 @@ fn album_group(group: &[Arc<Play>], rows: Rows) -> Element {
                     onclick: rows.open(View::Album(album.dir().clone())),
                     "{album.title()}"
                 }
+                {rows.remove_button(removal.clone(), "Remove the album's tracks from the playlist")}
             }
             ol { class: "tracks set-tracks",
-                for track in group {
+                for (entry, track) in group {
                     li { key: "{track.path()}",
-                        button {
-                            class: "track",
+                        div {
+                            class: "track set-track",
                             title: "Add to the queue",
                             onclick: rows.enqueue(track),
-                            oncontextmenu: rows.item_menu.opener(Enqueue::Track(track.path().clone())),
+                            oncontextmenu: rows.menu(Enqueue::Track(track.path().clone()), Removal::Entry(entry.clone())),
                             span { class: "number", {track_number(track, discs)} }
                             span { class: "track-title",
                                 "{track.title()}"
@@ -747,6 +887,7 @@ fn album_group(group: &[Arc<Play>], rows: Rows) -> Element {
                                 }
                             }
                             span { class: "time", {format_time(*track.duration())} }
+                            {rows.remove_button(Removal::Entry(entry.clone()), "Remove from the playlist")}
                         }
                     }
                 }

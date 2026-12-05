@@ -775,11 +775,66 @@ input[type="range"] {
     visibility: visible;
 }
 
-/* A List's tracks have their covers, album artists and albums beside them, as in the History tab. */
+/* A playlist's rows aren't buttons, so that they can be dragged and hold their own buttons. */
+.list-track,
+.set-track {
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+/* A List's tracks have their covers, album artists and albums beside them, as in the History tab.
+   The last column is the button that removes them. */
 .list-track {
-    grid-template-columns: 3em 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-columns: 3em 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto auto;
     align-items: center;
     padding: 4px 8px;
+}
+
+.set-track {
+    grid-template-columns: 3em 1fr auto auto;
+}
+
+/* Where a track being dragged would go, as in the queue. Shadows don't move the rows around. */
+.list-track.drop-before {
+    box-shadow: inset 0 2px 0 var(--inf-blue1);
+}
+
+.list-track.drop-after {
+    box-shadow: inset 0 -2px 0 var(--inf-blue1);
+}
+
+/* Removes a track, or a Set's artist or album, and is only shown while it is hovered. */
+.remove {
+    width: 1.6em;
+    padding: 0;
+    visibility: hidden;
+}
+
+.track:hover .remove,
+.set-heading:hover .remove {
+    visibility: visible;
+}
+
+.set-heading {
+    position: relative;
+}
+
+/* Over the corner of the heading's image, like the button that removes a playlist's image. */
+.set-heading .remove {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 26px;
+    height: 26px;
+    border-radius: 13px;
+    background-color: #0008;
+}
+
+.missing-entries {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
 }
 
 .list-track .link {

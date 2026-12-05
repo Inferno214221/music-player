@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use super::{Live, Remote, format_time, item_menu::{ItemMenu, Target}, layout::SavedLayout, library::SharedLibrary, notices::NoticeList};
+use super::{Live, Remote, format_time, item_menu::{ItemMenu, Remove, Target}, layout::SavedLayout, library::SharedLibrary, notices::NoticeList};
 use crate::{
     player::Command,
     queue::{Enqueue, EntryId, Modifier, Play},
@@ -173,7 +173,7 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                     // Read when opened, as the queue can change in between.
                     let state = live.read();
                     if let Some(entry) = state.queue.entries().iter().find(|entry| entry.id() == id) {
-                        item_menu.open(event, Target::entry(entry));
+                        item_menu.open_removable(event, Target::entry(entry), Some(Remove::FromQueue(id)));
                     }
                 },
                 div { class: "entry-text",

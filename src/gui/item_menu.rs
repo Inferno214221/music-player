@@ -4,17 +4,19 @@
 use dioxus::prelude::*;
 
 use super::{
+    Remote,
     enqueue::Enqueuer,
     library::{SharedLibrary, loaded, use_query},
     notices::NoticeList,
-    playlists::{DeletePopup, Image, NamePopup, PlaylistChanges, PlaylistImage, count, kind_label},
+    playlists::{DeletePopup, EntryChange, Image, NamePopup, PlaylistChanges, PlaylistEditor, PlaylistImage, count, kind_label},
     popup::{Popup, PopupError},
 };
 use crate::{
     library::Library,
     model::TrackPath,
-    playlist::{Added, Listed, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName},
-    queue::{Enqueue, Entry},
+    player::Command,
+    playlist::{Added, Listed, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Removal},
+    queue::{Enqueue, Entry, EntryId},
     storage,
 };
 
@@ -70,12 +72,21 @@ impl Target {
     }
 }
 
+/// What the menu's Remove entry removes, where the item is shown within something that it can be
+/// removed from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Remove {
+    FromQueue(EntryId),
+    FromPlaylist(PlaylistFile, Removal),
+}
+
 /// An open menu, at the pointer.
 #[derive(Debug, Clone, PartialEq)]
 struct OpenMenu {
     x: f64,
     y: f64,
     target: Target,
+    remove: Option<Remove>,
 }
 
 /// Opens the menu, and the popups that it leads to. Cheap to copy.
@@ -94,16 +105,27 @@ impl ItemMenu {
 
     /// Opens the menu for `target` where the pointer is, for an `oncontextmenu` event. The event
     /// goes no further, so that a row's menu isn't replaced by the menu of what contains it.
-    pub(super) fn open(mut self, event: MouseEvent, target: Target) {
+    pub(super) fn open(self, event: MouseEvent, target: Target) {
+        self.open_removable(event, target, None);
+    }
+
+    /// Opens the menu, with an entry that removes the item from what shows it.
+    pub(super) fn open_removable(mut self, event: MouseEvent, target: Target, remove: Option<Remove>) {
         event.prevent_default();
         event.stop_propagation();
         let point = event.client_coordinates();
-        self.menu.set(Some(OpenMenu { x: point.x, y: point.y, target }));
+        self.menu.set(Some(OpenMenu { x: point.x, y: point.y, target, remove }));
     }
 
     /// An `oncontextmenu` handler that opens the menu for an item.
     pub(super) fn opener(self, item: Enqueue) -> impl FnMut(MouseEvent) + 'static {
         move |event| self.open(event, Target::Item(item.clone()))
+    }
+
+    /// An `oncontextmenu` handler that opens the menu for an item, which can be removed from what
+    /// shows it.
+    pub(super) fn removable_opener(self, item: Enqueue, remove: Remove) -> impl FnMut(MouseEvent) + 'static {
+        move |event| self.open_removable(event, Target::Item(item.clone()), Some(remove.clone()))
     }
 
     /// Opens the popup for adding tracks to a playlist, such as to save the queue.
@@ -135,20 +157,22 @@ pub(super) fn ItemMenus() -> Element {
     }
 }
 
-/// Enqueue, Shuffle, "Add to playlist" and, for a playlist, Delete, at the pointer. Pressing anywhere outside it, or Escape,
-/// closes it.
+/// Enqueue, Shuffle, "Add to playlist", Remove where the item can be removed from what shows it,
+/// and Delete for a playlist, at the pointer. Pressing anywhere outside it, or Escape, closes it.
 #[component]
 fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let enqueuer = use_context::<Enqueuer>();
     let item_menu = use_context::<ItemMenu>();
-    let OpenMenu { x, y, target } = open;
+    let remote = use_context::<Remote>();
+    let editor = PlaylistEditor::use_new();
+    let OpenMenu { x, y, target, remove } = open;
     let enqueue = target.item().cloned();
     // Shuffling a single track would do nothing.
     let shuffle = enqueue.as_ref().filter(|item| !item.is_track()).map(|item| item.clone().shuffled());
     let playlist = target.playlist();
     // Kept within the window, as far as the menu's size. Its width is fixed in the styles, and
     // its height is about 31 px for each entry, plus its padding and border.
-    let entries = 1 + [enqueue.is_some(), shuffle.is_some(), playlist.is_some()]
+    let entries = 1 + [enqueue.is_some(), shuffle.is_some(), remove.is_some(), playlist.is_some()]
         .into_iter()
         .filter(|&shown| shown)
         .count();
@@ -208,6 +232,26 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                         }
                     },
                     "Add to playlist…"
+                }
+                if let Some(remove) = remove {
+                    button {
+                        onclick: {
+                            let remove = remove.clone();
+                            move |_| {
+                                match remove.clone() {
+                                    Remove::FromQueue(id) => remote.send(Command::Remove(id)),
+                                    Remove::FromPlaylist(file, removal) => {
+                                        editor.change(file, EntryChange::Remove(removal));
+                                    },
+                                }
+                                onclose.call(());
+                            }
+                        },
+                        match remove {
+                            Remove::FromQueue(_) => "Remove from queue",
+                            Remove::FromPlaylist(..) => "Remove from playlist",
+                        }
+                    }
                 }
                 if let Some(playlist) = playlist {
                     button {
