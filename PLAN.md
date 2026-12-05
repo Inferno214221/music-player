@@ -406,10 +406,10 @@ Not reused:
    3. Creating, renaming and deleting playlists, and their images. (done 2026-12-05)
    4. The right-click menu and the popup for adding to a playlist, on each page and in the queue, and saving the whole queue. (done 2026-12-05)
    5. Reordering and removing entries on a playlist's page. (done 2026-12-05)
-   6. Opening a playlist in place of the queue. Done in smaller steps:
-      1. The player core: putting the queue aside and bringing it back, replacing the queue without interrupting the current track, and saving the queue that was put aside. Tests.
-      2. The sidebar: showing an open playlist, with its header and Close, editing it there, and Edit in sidebar.
-      3. Elsewhere: Enqueue and Shuffle adding to the open playlist, and selections that usually queue adding to it.
+   6. Opening a playlist in place of the queue. Done in smaller steps: (done 2026-12-05)
+      1. The player core: putting the queue aside and bringing it back, replacing the queue without interrupting the current track, and saving the queue that was put aside. Tests. (done 2026-12-05)
+      2. The sidebar: showing an open playlist, with its header and Close, editing it there, and Edit in sidebar. (done 2026-12-05)
+      3. Elsewhere: Enqueue and Shuffle adding to the open playlist, and selections that usually queue adding to it. (done 2026-12-05)
 6. **SQL queries**
 7. **Further modifiers**: track and duration limits, and nesting in the GUI.
 8. **Suspend to background**: provide a tray icon and continue playback when main window is closed.
