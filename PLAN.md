@@ -427,7 +427,7 @@ Not reused:
       3. Elsewhere: Enqueue and Shuffle adding to the open playlist, and selections that usually queue adding to it. (done 2026-12-05)
 6. **Interface improvements**. Done in steps, checking in after each:
    1. The now-playing panel keeping its album and artist line, empty, when nothing is current. (done 2026-12-05)
-   2. The first track added becoming current when nothing is. Tests.
+   2. The first track added becoming current when nothing is. Tests. (done 2026-12-05)
    3. Numbers of tracks and durations wherever a list of tracks is shown.
    4. Tracklists as tabs on the album page, instead of sub-pages, without adding to the navigation history.
    5. An artist's songs page, opened from the stylised name on their page.
