@@ -275,4 +275,21 @@ impl AnyPlaylistFile {
             AnyPlaylistFile::Set(file) => file.read_name(data_dir),
         }
     }
+
+    /// Reads the playlist's name, and the tracks of its entries that are in the library.
+    pub fn resolve(&self, library: &mut Library) -> Result<(PlaylistName, Resolved), Error> {
+        fn resolve<K: Kind>(
+            file: &PlaylistFile<K>,
+            library: &mut Library,
+        ) -> Result<(PlaylistName, Resolved), Error> {
+            let playlist = Playlist::read(file, library)?;
+            let resolved = playlist.resolve(library)?;
+            Ok((playlist.name, resolved))
+        }
+
+        match self {
+            AnyPlaylistFile::List(file) => resolve(file, library),
+            AnyPlaylistFile::Set(file) => resolve(file, library),
+        }
+    }
 }

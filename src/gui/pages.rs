@@ -1,5 +1,6 @@
 //! Pages for a single artist or album.
 
+use diesel::QueryResult;
 use dioxus::prelude::*;
 
 use super::{
@@ -19,7 +20,7 @@ use crate::{
 
 /// Returns to the previous view.
 #[component]
-fn BackButton() -> Element {
+pub(super) fn BackButton() -> Element {
     let navigator = use_context::<Navigator>();
     rsx! {
         button { class: "back", title: "Back", onclick: move |_| navigator.back(), "←" }
@@ -28,7 +29,7 @@ fn BackButton() -> Element {
 
 /// Adds an item to the end of the queue, as it is or shuffled.
 #[component]
-fn PlayButtons(item: Enqueue) -> Element {
+pub(super) fn PlayButtons(item: Enqueue) -> Element {
     let enqueuer = use_context::<Enqueuer>();
     let shuffled = item.clone().shuffled();
     rsx! {
@@ -67,7 +68,7 @@ pub(super) fn ArtistPage(dir: ArtistDir) -> Element {
         let dir = dir.clone();
         move || {
             let (dir, sorting) = (dir.clone(), sorting());
-            move |library: &mut Library| {
+            move |library: &mut Library| -> QueryResult<_> {
                 let artist = library.artist(&dir)?;
                 Ok(ArtistDetails { artist, albums: library.sorted_albums_of(&dir, sorting)? })
             }
@@ -124,7 +125,7 @@ pub(super) fn AlbumPage(dir: AlbumDir, tracklist: Option<TracklistPath>) -> Elem
         let (dir, tracklist) = (dir.clone(), tracklist.clone());
         move || {
             let (dir, tracklist) = (dir.clone(), tracklist.clone());
-            move |library: &mut Library| {
+            move |library: &mut Library| -> QueryResult<_> {
                 let album = library.album(&dir)?;
                 let artist = library.artist(album.artist_dir())?;
                 // The default tracklist can leave tracks out, such as bonus or hidden tracks.
@@ -236,7 +237,7 @@ fn TrackList(tracks: Vec<Track>, album_artist: ArcStr) -> Element {
 }
 
 /// A track's number, with its disc if `discs`, as in `2-03`.
-fn track_number(track: &Track, discs: bool) -> String {
+pub(super) fn track_number(track: &Track, discs: bool) -> String {
     let number = track.track_number().map(|number| number.to_string()).unwrap_or_default();
     match track.disc_number().filter(|_| discs) {
         Some(disc) => format!("{disc}-{number:0>2}"),

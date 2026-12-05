@@ -76,10 +76,11 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 /// Reads from the library with the query that `make` returns. Signals read by `make` read it again
 /// whenever they change. Otherwise, it is only read again if the component is recreated.
-pub(super) fn use_query<T, Q>(mut make: impl FnMut() -> Q + 'static) -> Resource<Result<T, QueryError>>
+pub(super) fn use_query<T, E, Q>(mut make: impl FnMut() -> Q + 'static) -> Resource<Result<T, QueryError>>
 where
     T: Send + 'static,
-    Q: FnOnce(&mut Library) -> QueryResult<T> + Send + 'static,
+    E: Into<storage::Error> + Send + 'static,
+    Q: FnOnce(&mut Library) -> Result<T, E> + Send + 'static,
 {
     let library = use_context::<SharedLibrary>();
     use_resource(move || {
