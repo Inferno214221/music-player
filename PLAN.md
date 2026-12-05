@@ -432,7 +432,8 @@ Not reused:
    4. Tracklists as tabs on the album page, instead of sub-pages, without adding to the navigation history. (done 2026-12-05)
    5. An artist's songs page, opened from the stylised name on their page. (done 2026-12-05)
    6. Limiting how far the stylised name is pushed down on wide windows, so a row of albums is always visible. The background carries on behind the albums, and backgrounds end at the bottom of the page, so they never make it scroll. (done 2026-12-05)
-   7. Dragging artists, albums, tracks and playlists onto the queue, where they are added.
+   7. Dragging artists, albums, tracks and playlists onto the queue, where they are added. Dropped onto an entry, they go after it, and onto the queue's header, at the start. (done 2026-12-05)
+   8. Fixing the alignment of the album artists' and albums' names on a List's page.
 7. **SQL queries**
 8. **Further modifiers**: track and duration limits, and nesting in the GUI.
 9. **Suspend to background**: provide a tray icon and continue playback when main window is closed.
