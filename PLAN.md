@@ -140,7 +140,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - Removing the current entry moves on immediately, and clearing the queue stops playback.
 - Inserting, moving or decomposing entries doesn't change the current track.
 - After the last track, nothing is current. "Previous" returns to it, and an entry added to the end becomes current without playing by itself.
-- Whenever nothing is current, such as when the queue is empty, the first track of what is added next becomes current, wherever it is added, without playing by itself **(proposed)**.
+- Whenever nothing is current, such as when the queue is empty, the first track of what is added next becomes current, wherever it is added, without playing by itself.
 - An entry that is reached again starts from its first track, or its last when going back.
 - "Stop" pauses at the start of the track. Changing track while paused stays paused.
 
@@ -286,9 +286,9 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 ### Dragging to the queue
 
 - Every artist, album, track and playlist in a list or grid can be dragged: in the Artists, Albums and Playlists tabs, on artist, album and playlist pages, including a Set's headings, in the History tab and on an artist's songs page.
-- Dropping one on the queue adds it where it was dropped, as Enqueue would add it to the end. Dropped onto an entry, it goes before that entry, as reordering does, and dropped below the last entry, it goes at the end **(proposed)**.
-- While dragging over the queue, it shows where the item will go, as reordering does **(proposed)**.
-- While a playlist is open in place of the queue, dropping adds to the playlist, as "Add to" does. A Set merges the tracks in, wherever they were dropped **(proposed)**.
+- Dropping one on the queue adds it where it was dropped, as Enqueue would add it to the end. Dropped onto an entry, it goes before that entry, as reordering does, and dropped below the last entry, it goes at the end.
+- While dragging over the queue, it shows where the item will go, as reordering does.
+- While a playlist is open in place of the queue, dropping adds to the playlist, as "Add to" does. A Set merges the tracks in, wherever they were dropped.
 
 ### Editing in place of the queue
 
@@ -308,7 +308,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Follows `./music/new.html`: a large background image across the top, fading at the bottom into a fixed theme colour, not one from the image. No biographies.
 - The stylised name sits over the image at the bottom left, falling back to the artist's name as text.
 - On a wide window, such as 2560 × 1080, the background would push the stylised name off the screen. How far it is pushed down is limited, so that the stylised name and a row of albums can always be seen without scrolling.
-- Selecting the stylised name opens the artist's songs page: every track the artist would queue, grouped by album, beside its cover and title, as on a Set's page. Albums are sorted by the same choice as the artist page's, with Enqueue, Shuffle and a Back button as on the artist page **(proposed)**.
+- Selecting the stylised name opens the artist's songs page: every track the artist would queue, grouped by album, beside its cover and title, as on a Set's page. Albums are sorted by the same choice as the artist page's, with Enqueue, Shuffle and a Back button as on the artist page.
 - Enqueue and Shuffle buttons sit over the image at the bottom right. They add the artist, or the artist shuffled, to the end of the queue, without changing what is playing.
 - The artist's albums are a grid below, on the solid colour, with their years, sorted as chosen. Selecting one opens its album page.
 - A Back button at the top left returns to the previous view. It follows the full navigation history, which opening a tab clears.
@@ -321,7 +321,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - A list of the tracks in the album's default tracklist, each with its track number, so tracks that it leaves out are hidden. Without a default, every track is listed. Selecting a track adds it alone to the end of the queue.
 - An album with alternate tracklists has a row of tabs below the album's details, above the tracks: Default first, selected whenever the page opens, then one for each alternate. The tabs replace the "Other tracklists:" list and the tracklists' sub-pages.
 - Selecting a tab shows that tracklist's tracks, and Enqueue and Shuffle then queue it. Changing tab isn't added to the navigation history, so Back leaves the album.
-- An album without alternates has no tabs **(proposed)**.
+- An album without alternates has no tabs.
 - A Back button at the top left, as on the artist page.
 
 ### Window resizing
@@ -426,7 +426,7 @@ Not reused:
       2. The sidebar: showing an open playlist, with its header and Close, editing it there, and Edit in sidebar. (done 2026-12-05)
       3. Elsewhere: Enqueue and Shuffle adding to the open playlist, and selections that usually queue adding to it. (done 2026-12-05)
 6. **Interface improvements**. Done in steps, checking in after each:
-   1. The now-playing panel keeping its album and artist line, empty, when nothing is current.
+   1. The now-playing panel keeping its album and artist line, empty, when nothing is current. (done 2026-12-05)
    2. The first track added becoming current when nothing is. Tests.
    3. Numbers of tracks and durations wherever a list of tracks is shown.
    4. Tracklists as tabs on the album page, instead of sub-pages, without adding to the navigation history.
