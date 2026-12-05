@@ -1,4 +1,4 @@
-//! The Playlists tab, with Lists and Sets together, and a page for each playlist.
+//! The Playlists tab, with Lists, Sets and queries together, and a page for each playlist.
 
 use std::{fs, io, path::{Path, PathBuf}, sync::Arc, time::UNIX_EPOCH};
 
@@ -21,46 +21,108 @@ use super::{
 use crate::{
     library::Library,
     playlist::{EntryRef, Listed, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Removal, UnknownType},
+    query::QueryFile,
     queue::{Enqueue, Play},
     storage,
 };
 
-/// Which kinds of playlist the tab shows.
+/// Which kinds of playlist, or queries, the tab shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(super) enum PlaylistFilter {
     #[default]
     All,
     Lists,
     Sets,
+    Queries,
 }
 
 impl PlaylistFilter {
     /// Every filter, in the order shown.
-    const ALL: [PlaylistFilter; 3] = [PlaylistFilter::All, PlaylistFilter::Lists, PlaylistFilter::Sets];
+    const ALL: [PlaylistFilter; 4] =
+        [PlaylistFilter::All, PlaylistFilter::Lists, PlaylistFilter::Sets, PlaylistFilter::Queries];
 
     fn label(self) -> &'static str {
         match self {
             PlaylistFilter::All => "All",
             PlaylistFilter::Lists => "Lists",
             PlaylistFilter::Sets => "Sets",
+            PlaylistFilter::Queries => "Queries",
         }
     }
 
-    fn shows(self, kind: PlaylistKind) -> bool {
-        match self {
-            PlaylistFilter::All => true,
-            PlaylistFilter::Lists => kind == PlaylistKind::List,
-            PlaylistFilter::Sets => kind == PlaylistKind::Set,
+    fn shows(self, tile: &Tile) -> bool {
+        match (self, tile) {
+            (PlaylistFilter::All, _) => true,
+            (PlaylistFilter::Lists, Tile::Playlist(_, listed)) => listed.kind == PlaylistKind::List,
+            (PlaylistFilter::Sets, Tile::Playlist(_, listed)) => listed.kind == PlaylistKind::Set,
+            (PlaylistFilter::Queries, Tile::Query(_)) => true,
+            _ => false,
         }
     }
 
-    /// Shown when there aren't any playlists that the filter shows.
+    /// Shown when there isn't anything that the filter shows.
     fn empty(self) -> &'static str {
         match self {
-            PlaylistFilter::All => "There are no playlists yet.",
+            PlaylistFilter::All => "There are no playlists or queries yet.",
             PlaylistFilter::Lists => "There are no Lists yet.",
             PlaylistFilter::Sets => "There are no Sets yet.",
+            PlaylistFilter::Queries => "There are no queries yet.",
         }
+    }
+}
+
+/// A playlist, with its image, or a query, in the tab's grid.
+#[derive(Debug, Clone, PartialEq)]
+enum Tile {
+    Playlist(Option<Image>, Listed),
+    Query(QueryFile),
+}
+
+impl Tile {
+    fn name(&self) -> &str {
+        match self {
+            Tile::Playlist(_, listed) => listed.name.as_str(),
+            Tile::Query(file) => file.as_str(),
+        }
+    }
+
+    /// Distinguishes tiles that have the same name.
+    fn file(&self) -> &str {
+        match self {
+            Tile::Playlist(_, listed) => listed.file.as_str(),
+            Tile::Query(file) => file.as_str(),
+        }
+    }
+
+    fn label(&self) -> &'static str {
+        match self {
+            Tile::Playlist(_, listed) => kind_label(listed.kind),
+            Tile::Query(_) => "Query",
+        }
+    }
+
+    fn view(&self) -> View {
+        match self {
+            Tile::Playlist(_, listed) => View::Playlist(listed.file.clone()),
+            Tile::Query(file) => View::Query(file.clone()),
+        }
+    }
+
+    fn item(&self) -> Enqueue {
+        match self {
+            Tile::Playlist(_, Listed { file, name, kind }) => Enqueue::playlist(*kind, file.clone(), name.clone()),
+            Tile::Query(file) => Enqueue::Query(file.clone()),
+        }
+    }
+
+    /// Every playlist and query, by name, ignoring the case of ASCII letters, then by file name.
+    fn all(data_dir: &Path) -> io::Result<Vec<Self>> {
+        let playlists = PlaylistFile::all(data_dir)?.into_iter()
+            .map(|listed| Tile::Playlist(Image::read(&listed.file, data_dir), listed));
+        let queries = QueryFile::all(data_dir)?.into_iter().map(Tile::Query);
+        let mut tiles: Vec<Tile> = playlists.chain(queries).collect();
+        tiles.sort_by_cached_key(|tile| (tile.name().to_ascii_lowercase(), tile.file().to_owned()));
+        Ok(tiles)
     }
 }
 
@@ -235,15 +297,9 @@ pub(super) fn PlaylistGrid() -> Element {
     let library_drag = use_context::<LibraryDrag>();
     let PlaylistsTab { filter, mut creating } = use_context();
     let changes = use_context::<PlaylistChanges>();
-    let playlists = use_query(move || {
+    let tiles = use_query(move || {
         changes.track();
-        |library: &mut Library| -> io::Result<_> {
-            let data_dir = library.data_dir();
-            let listed = PlaylistFile::all(data_dir)?.into_iter()
-                .map(|listed| (Image::read(&listed.file, data_dir), listed))
-                .collect::<Vec<_>>();
-            Ok(listed)
-        }
+        |library: &mut Library| Tile::all(library.data_dir())
     });
 
     rsx! {
@@ -251,31 +307,36 @@ pub(super) fn PlaylistGrid() -> Element {
             if creating() {
                 NewPlaylistPopup { onclose: move |_| creating.set(false) }
             }
-            {loaded(&playlists.read(), |playlists: &Vec<(Option<Image>, Listed)>| {
+            {loaded(&tiles.read(), |tiles: &Vec<Tile>| {
                 let filter = filter();
-                let shown: Vec<_> = playlists.iter()
-                    .filter(|(_, listed)| filter.shows(listed.kind))
-                    .collect();
+                let shown: Vec<&Tile> = tiles.iter().filter(|tile| filter.shows(tile)).collect();
                 rsx! {
                     if shown.is_empty() {
                         div { class: "status", {filter.empty()} }
                     }
                     div { class: "grid",
-                        for (image, Listed { file, name, kind }) in shown {
+                        for tile in shown {
                             button {
-                                key: "{file}",
+                                // Playlists and queries are in different directories.
+                                key: "{tile.label()}/{tile.file()}",
                                 class: "tile",
                                 onclick: {
-                                    let view = View::Playlist(file.clone());
+                                    let view = tile.view();
                                     move |_| navigator.open(view.clone())
                                 },
-                                oncontextmenu: item_menu.opener(Enqueue::playlist(*kind, file.clone(), name.clone())),
+                                oncontextmenu: item_menu.opener(tile.item()),
                                 draggable: "true",
-                                ondragstart: library_drag.starter(Enqueue::playlist(*kind, file.clone(), name.clone())),
+                                ondragstart: library_drag.starter(tile.item()),
                                 ondragend: library_drag.ender(),
-                                PlaylistImage { image: image.clone(), class: "tile-image" }
-                                div { class: "tile-title", "{name}" }
-                                div { class: "tile-detail", {kind_label(*kind)} }
+                                match tile {
+                                    Tile::Playlist(image, _) => rsx! {
+                                        PlaylistImage { image: image.clone(), class: "tile-image" }
+                                    },
+                                    // Queries' images come later.
+                                    Tile::Query(_) => rsx! { PlaylistImage { image: None, class: "tile-image" } },
+                                }
+                                div { class: "tile-title", "{tile.name()}" }
+                                div { class: "tile-detail", {tile.label()} }
                             }
                         }
                     }

@@ -15,6 +15,7 @@ mod now_playing;
 mod pages;
 mod playlists;
 mod popup;
+mod queries;
 mod queue_list;
 mod sidebar_playlist;
 mod sorting;

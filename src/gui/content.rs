@@ -9,6 +9,7 @@ use super::{
     notices::NoticeList,
     pages::{AlbumPage, ArtistPage, ArtistSongsPage},
     playlists::{PlaylistFilterControls, PlaylistGrid, PlaylistPage, PlaylistsTab},
+    queries::QueryPage,
     sorting::{AlbumSortControls, ArtistAlbumSortControls, ArtistSortControls},
 };
 
@@ -62,6 +63,9 @@ pub(super) fn Content() -> Element {
                 View::Album(dir) => rsx! { AlbumPage { key: "{dir}", dir } },
                 View::Playlist(file) => rsx! {
                     PlaylistPage { key: "{file}", file }
+                },
+                View::Query(file) => rsx! {
+                    QueryPage { key: "{file}", file }
                 },
             }
         }
