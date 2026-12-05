@@ -51,11 +51,11 @@ impl PlaylistFilter {
     }
 
     fn shows(self, tile: &Tile) -> bool {
-        match (self, tile) {
+        match (self, &tile.of) {
             (PlaylistFilter::All, _) => true,
-            (PlaylistFilter::Lists, Tile::Playlist(_, listed)) => listed.kind == PlaylistKind::List,
-            (PlaylistFilter::Sets, Tile::Playlist(_, listed)) => listed.kind == PlaylistKind::Set,
-            (PlaylistFilter::Queries, Tile::Query(_)) => true,
+            (PlaylistFilter::Lists, Tiled::Playlist(listed)) => listed.kind == PlaylistKind::List,
+            (PlaylistFilter::Sets, Tiled::Playlist(listed)) => listed.kind == PlaylistKind::Set,
+            (PlaylistFilter::Queries, Tiled::Query(_)) => true,
             _ => false,
         }
     }
@@ -71,56 +71,68 @@ impl PlaylistFilter {
     }
 }
 
-/// A playlist, with its image, or a query, in the tab's grid.
+/// A playlist or query in the tab's grid, with its image.
 #[derive(Debug, Clone, PartialEq)]
-enum Tile {
-    Playlist(Option<Image>, Listed),
+struct Tile {
+    image: Option<Image>,
+    of: Tiled,
+}
+
+/// What a tile is.
+#[derive(Debug, Clone, PartialEq)]
+enum Tiled {
+    Playlist(Listed),
     Query(QueryFile),
 }
 
 impl Tile {
     fn name(&self) -> &str {
-        match self {
-            Tile::Playlist(_, listed) => listed.name.as_str(),
-            Tile::Query(file) => file.as_str(),
+        match &self.of {
+            Tiled::Playlist(listed) => listed.name.as_str(),
+            Tiled::Query(file) => file.as_str(),
         }
     }
 
     /// Distinguishes tiles that have the same name.
     fn file(&self) -> &str {
-        match self {
-            Tile::Playlist(_, listed) => listed.file.as_str(),
-            Tile::Query(file) => file.as_str(),
+        match &self.of {
+            Tiled::Playlist(listed) => listed.file.as_str(),
+            Tiled::Query(file) => file.as_str(),
         }
     }
 
     fn label(&self) -> &'static str {
-        match self {
-            Tile::Playlist(_, listed) => kind_label(listed.kind),
-            Tile::Query(_) => "Query",
+        match &self.of {
+            Tiled::Playlist(listed) => kind_label(listed.kind),
+            Tiled::Query(_) => "Query",
         }
     }
 
-    fn view(&self) -> View {
-        match self {
-            Tile::Playlist(_, listed) => View::Playlist(listed.file.clone()),
-            Tile::Query(file) => View::Query(file.clone()),
+    fn saved(&self) -> SavedFile {
+        match &self.of {
+            Tiled::Playlist(listed) => SavedFile::Playlist(listed.file.clone()),
+            Tiled::Query(file) => SavedFile::Query(file.clone()),
         }
     }
 
     fn item(&self) -> Enqueue {
-        match self {
-            Tile::Playlist(_, Listed { file, name, kind }) => Enqueue::playlist(*kind, file.clone(), name.clone()),
-            Tile::Query(file) => Enqueue::Query(file.clone()),
+        match &self.of {
+            Tiled::Playlist(Listed { file, name, kind }) => Enqueue::playlist(*kind, file.clone(), name.clone()),
+            Tiled::Query(file) => Enqueue::Query(file.clone()),
         }
     }
 
     /// Every playlist and query, by name, ignoring the case of ASCII letters, then by file name.
     fn all(data_dir: &Path) -> io::Result<Vec<Self>> {
-        let playlists = PlaylistFile::all(data_dir)?.into_iter()
-            .map(|listed| Tile::Playlist(Image::read(&listed.file, data_dir), listed));
-        let queries = QueryFile::all(data_dir)?.into_iter().map(Tile::Query);
-        let mut tiles: Vec<Tile> = playlists.chain(queries).collect();
+        let playlists = PlaylistFile::all(data_dir)?.into_iter().map(Tiled::Playlist);
+        let queries = QueryFile::all(data_dir)?.into_iter().map(Tiled::Query);
+        let mut tiles: Vec<Tile> = playlists.chain(queries)
+            .map(|of| {
+                let mut tile = Tile { image: None, of };
+                tile.image = Image::read(&tile.saved(), data_dir);
+                tile
+            })
+            .collect();
         tiles.sort_by_cached_key(|tile| (tile.name().to_ascii_lowercase(), tile.file().to_owned()));
         Ok(tiles)
     }
@@ -218,29 +230,124 @@ impl PlaylistEditor {
 /// whenever it is replaced.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Image {
+    source: Source,
     name: PathBuf,
     version: u64,
 }
 
 impl Image {
-    /// Reads which image a playlist has, and when it was last changed.
-    pub(super) fn read(file: &PlaylistFile, data_dir: &Path) -> Option<Self> {
+    /// Reads which image a playlist or query has, and when it was last changed.
+    pub(super) fn read(file: &SavedFile, data_dir: &Path) -> Option<Self> {
         let path = file.image(data_dir)?;
         let modified = fs::metadata(&path).ok()?.modified().ok()?;
         let version = modified.duration_since(UNIX_EPOCH).ok()?.as_nanos();
-        Some(Image { name: path.file_name()?.into(), version: version as u64 })
+        Some(Image { source: file.source(), name: path.file_name()?.into(), version: version as u64 })
     }
 }
 
-/// A playlist's image, or a placeholder.
+/// A playlist's or query's image, or a placeholder.
 #[component]
 pub(super) fn PlaylistImage(image: Option<Image>, class: &'static str) -> Element {
     rsx! {
         ArtworkImage {
             path: image.as_ref().map(|image| image.name.clone()),
             version: image.as_ref().map(|image| image.version),
-            source: Source::Playlists,
+            source: image.as_ref().map_or(Source::Playlists, |image| image.source),
             class,
+        }
+    }
+}
+
+/// A playlist's or query's file. Both are renamed, deleted and given images in the same ways.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum SavedFile {
+    Playlist(PlaylistFile),
+    Query(QueryFile),
+}
+
+impl SavedFile {
+    /// What it is, as in "Rename playlist".
+    pub(super) fn noun(&self) -> &'static str {
+        match self {
+            SavedFile::Playlist(_) => "playlist",
+            SavedFile::Query(_) => "query",
+        }
+    }
+
+    /// Its page.
+    pub(super) fn view(&self) -> View {
+        match self {
+            SavedFile::Playlist(file) => View::Playlist(file.clone()),
+            SavedFile::Query(file) => View::Query(file.clone()),
+        }
+    }
+
+    /// Where its image is served from.
+    fn source(&self) -> Source {
+        match self {
+            SavedFile::Playlist(_) => Source::Playlists,
+            SavedFile::Query(_) => Source::Queries,
+        }
+    }
+
+    fn image(&self, data_dir: &Path) -> Option<PathBuf> {
+        match self {
+            SavedFile::Playlist(file) => file.image(data_dir),
+            SavedFile::Query(file) => file.image(data_dir),
+        }
+    }
+
+    fn set_image(&self, data_dir: &Path, source: &Path) -> Result<PathBuf, PlaylistError> {
+        match self {
+            SavedFile::Playlist(file) => file.set_image(data_dir, source),
+            SavedFile::Query(file) => file.set_image(data_dir, source),
+        }
+    }
+
+    fn remove_image(&self, data_dir: &Path) -> io::Result<()> {
+        match self {
+            SavedFile::Playlist(file) => file.remove_image(data_dir),
+            SavedFile::Query(file) => file.remove_image(data_dir),
+        }
+    }
+
+    /// Gives it a new name, which also names its file, returning the new file.
+    fn rename(&self, name: PlaylistName, library: &mut Library) -> Result<Self, PlaylistError> {
+        match self {
+            SavedFile::Playlist(file) => file.rename(name, library).map(SavedFile::Playlist),
+            SavedFile::Query(file) => file.rename(&name, library.data_dir()).map(SavedFile::Query),
+        }
+    }
+
+    /// Removes its file and image permanently.
+    fn delete(&self, data_dir: &Path) -> io::Result<()> {
+        match self {
+            SavedFile::Playlist(file) => file.delete(data_dir),
+            SavedFile::Query(file) => file.delete(data_dir),
+        }
+    }
+}
+
+/// What can be created from a name: a List, a Set or a query.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum NewKind {
+    Playlist(PlaylistKind),
+    Query,
+}
+
+impl NewKind {
+    /// The kinds of playlist.
+    pub(super) const PLAYLISTS: [NewKind; 2] =
+        [NewKind::Playlist(PlaylistKind::List), NewKind::Playlist(PlaylistKind::Set)];
+
+    /// Everything that the Playlists tab can create.
+    const ALL: [NewKind; 3] =
+        [NewKind::Playlist(PlaylistKind::List), NewKind::Playlist(PlaylistKind::Set), NewKind::Query];
+
+    fn label(self) -> &'static str {
+        match self {
+            NewKind::Playlist(kind) => kind_label(kind),
+            NewKind::Query => "Query",
         }
     }
 }
@@ -321,20 +428,14 @@ pub(super) fn PlaylistGrid() -> Element {
                                 key: "{tile.label()}/{tile.file()}",
                                 class: "tile",
                                 onclick: {
-                                    let view = tile.view();
+                                    let view = tile.saved().view();
                                     move |_| navigator.open(view.clone())
                                 },
                                 oncontextmenu: item_menu.opener(tile.item()),
                                 draggable: "true",
                                 ondragstart: library_drag.starter(tile.item()),
                                 ondragend: library_drag.ender(),
-                                match tile {
-                                    Tile::Playlist(image, _) => rsx! {
-                                        PlaylistImage { image: image.clone(), class: "tile-image" }
-                                    },
-                                    // Queries' images come later.
-                                    Tile::Query(_) => rsx! { PlaylistImage { image: None, class: "tile-image" } },
-                                }
+                                PlaylistImage { image: tile.image.clone(), class: "tile-image" }
                                 div { class: "tile-title", "{tile.name()}" }
                                 div { class: "tile-detail", {tile.label()} }
                             }
@@ -346,20 +447,21 @@ pub(super) fn PlaylistGrid() -> Element {
     }
 }
 
-/// Asks for a playlist's name and, if `choose_kind`, whether it is a List or a Set. The popup stays
-/// open until its owner closes it, so that `error` can say why the name wasn't accepted.
+/// Asks for a name and, if there are any `kinds`, which of them to create. Without any, the kind
+/// that it submits is meaningless. The popup stays open until its owner closes it, so that `error`
+/// can say why the name wasn't accepted.
 #[component]
 pub(super) fn NamePopup(
-    title: &'static str,
+    title: String,
     confirm: &'static str,
     initial: String,
-    choose_kind: bool,
+    #[props(default)] kinds: &'static [NewKind],
     error: Signal<Option<String>>,
-    onsubmit: EventHandler<(PlaylistName, PlaylistKind)>,
+    onsubmit: EventHandler<(PlaylistName, NewKind)>,
     oncancel: EventHandler,
 ) -> Element {
     let mut name = use_signal(|| initial.clone());
-    let mut kind = use_signal(|| PlaylistKind::List);
+    let mut kind = use_signal(|| kinds.first().copied().unwrap_or(NewKind::Playlist(PlaylistKind::List)));
 
     rsx! {
         // The name's field takes focus instead of the popup.
@@ -383,17 +485,17 @@ pub(super) fn NamePopup(
                         error.set(None);
                     },
                 }
-                if choose_kind {
+                if !kinds.is_empty() {
                     div { class: "popup-choice",
-                        for each in [PlaylistKind::List, PlaylistKind::Set] {
-                            label { key: "{kind_label(each)}",
+                        for &each in kinds {
+                            label { key: "{each.label()}",
                                 input {
                                     r#type: "radio",
                                     name: "kind",
                                     checked: kind() == each,
                                     onchange: move |_| kind.set(each),
                                 }
-                                {kind_label(each)}
+                                {each.label()}
                             }
                         }
                     }
@@ -405,8 +507,8 @@ pub(super) fn NamePopup(
     }
 }
 
-/// Creates an empty playlist, then opens its page. `onclose` is called when it is cancelled or the
-/// playlist is created.
+/// Creates an empty playlist, or a query with an example, then opens its page. `onclose` is called
+/// when it is cancelled or created.
 #[component]
 fn NewPlaylistPopup(onclose: EventHandler) -> Element {
     let library = use_context::<SharedLibrary>();
@@ -416,21 +518,24 @@ fn NewPlaylistPopup(onclose: EventHandler) -> Element {
 
     rsx! {
         NamePopup {
-            title: "New playlist",
+            title: "New playlist or query",
             confirm: "Create",
             initial: String::new(),
-            choose_kind: true,
+            kinds: &NewKind::ALL,
             error,
             oncancel: onclose,
-            onsubmit: move |(name, kind): (PlaylistName, PlaylistKind)| {
+            onsubmit: move |(name, kind): (PlaylistName, NewKind)| {
                 let library = library.clone();
                 spawn(async move {
-                    let created = library.query(move |library| kind.create(name, library)).await;
+                    let created = library.query(move |library| match kind {
+                        NewKind::Playlist(kind) => kind.create(name, library).map(SavedFile::Playlist),
+                        NewKind::Query => QueryFile::create(&name, library.data_dir()).map(SavedFile::Query),
+                    }).await;
                     match created {
                         Ok(file) => {
                             changes.changed();
                             onclose.call(());
-                            navigator.open(View::Playlist(file));
+                            navigator.open(file.view());
                         },
                         Err(refused) => error.set(Some(refused.to_string())),
                     }
@@ -496,7 +601,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                 Ok(PlaylistDetails {
                     name: playlist.name().clone(),
                     kind: playlist.kind(),
-                    image: Image::read(&file, library.data_dir()),
+                    image: Image::read(&SavedFile::Playlist(file.clone()), library.data_dir()),
                     tracks,
                     missing,
                     unknown_type,
@@ -516,14 +621,18 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                     match popup() {
                         Some(PagePopup::Rename) => rsx! {
                             RenamePopup {
-                                file: file.clone(),
-                                name: name.clone(),
+                                file: SavedFile::Playlist(file.clone()),
+                                name: name.to_string(),
                                 onclose: move |_| popup.set(None),
                                 onrenamed: move |_| changes.changed(),
                             }
                         },
                         Some(PagePopup::Delete) => rsx! {
-                            DeletePopup { file: file.clone(), name: name.clone(), onclose: move |_| popup.set(None) }
+                            DeletePopup {
+                                file: SavedFile::Playlist(file.clone()),
+                                name: name.to_string(),
+                                onclose: move |_| popup.set(None),
+                            }
                         },
                         None => rsx! {},
                     }
@@ -535,7 +644,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                         BackButton {}
                         div { class: "album-header",
                             ImagePicker {
-                                file: file.clone(),
+                                file: SavedFile::Playlist(file.clone()),
                                 image: image.clone(),
                                 onchange: move |_| changes.changed(),
                             }
@@ -598,12 +707,12 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
     }
 }
 
-/// Renames a playlist. That moves its file, so the page is replaced by the new file's.
-/// `onrenamed` is called first, to read the playlist again in case its file is the same.
+/// Renames a playlist or query. That moves its file, so the page is replaced by the new file's.
+/// `onrenamed` is called first, to read it again in case its file is the same.
 #[component]
-fn RenamePopup(
-    file: PlaylistFile,
-    name: PlaylistName,
+pub(super) fn RenamePopup(
+    file: SavedFile,
+    name: String,
     onclose: EventHandler,
     onrenamed: EventHandler,
 ) -> Element {
@@ -614,10 +723,9 @@ fn RenamePopup(
 
     rsx! {
         NamePopup {
-            title: "Rename playlist",
+            title: format!("Rename {}", file.noun()),
             confirm: "Rename",
-            initial: name.to_string(),
-            choose_kind: false,
+            initial: name,
             error,
             oncancel: onclose,
             onsubmit: move |(name, _)| {
@@ -626,10 +734,12 @@ fn RenamePopup(
                     match library.query(move |library| file.rename(name, library)).await {
                         Ok(renamed) => {
                             // Before it is read again, so that it reads the new file.
-                            sidebar_playlist.renamed(&old, renamed.clone());
+                            if let (SavedFile::Playlist(old), SavedFile::Playlist(renamed)) = (&old, &renamed) {
+                                sidebar_playlist.renamed(old, renamed.clone());
+                            }
                             onrenamed.call(());
                             onclose.call(());
-                            navigator.replace(View::Playlist(renamed));
+                            navigator.replace(renamed.view());
                         },
                         Err(refused) => error.set(Some(refused.to_string())),
                     }
@@ -639,25 +749,30 @@ fn RenamePopup(
     }
 }
 
-/// Deletes a playlist and its image permanently, once confirmed. If its page is open, it goes back.
+/// Deletes a playlist or query and its image permanently, once confirmed. If its page is open, it
+/// goes back.
 #[component]
-pub(super) fn DeletePopup(file: PlaylistFile, name: PlaylistName, onclose: EventHandler) -> Element {
+pub(super) fn DeletePopup(file: SavedFile, name: String, onclose: EventHandler) -> Element {
     let library = use_context::<SharedLibrary>();
     let navigator = use_context::<Navigator>();
     let changes = use_context::<PlaylistChanges>();
     let sidebar_playlist = use_context::<SidebarPlaylist>();
     let mut error = use_signal(|| None::<String>);
+    let title = format!("Delete {}", file.noun());
 
     rsx! {
-        Popup { title: "Delete playlist", oncancel: onclose,
+        Popup { title, oncancel: onclose,
             form {
                 class: "popup-form",
                 onsubmit: move |event| {
                     event.prevent_default();
                     let (library, file) = (library.clone(), file.clone());
                     spawn(async move {
-                        let page = View::Playlist(file.clone());
-                        let is_open = sidebar_playlist.opened().is_some_and(|opened| opened.file == file);
+                        let page = file.view();
+                        let is_open = match &file {
+                            SavedFile::Playlist(file) => sidebar_playlist.opened().is_some_and(|opened| opened.file == *file),
+                            SavedFile::Query(_) => false,
+                        };
                         match library.query(move |library| file.delete(library.data_dir())).await {
                             Ok(()) => {
                                 // The queue comes back, rather than failing to read it again.
@@ -683,10 +798,10 @@ pub(super) fn DeletePopup(file: PlaylistFile, name: PlaylistName, onclose: Event
     }
 }
 
-/// A playlist's image, which picks a new one with the system's file picker when selected, and a
-/// button to remove it. `onchange` is called once it has changed.
+/// A playlist's or query's image, which picks a new one with the system's file picker when
+/// selected, and a button to remove it. `onchange` is called once it has changed.
 #[component]
-fn ImagePicker(file: PlaylistFile, image: Option<Image>, onchange: EventHandler) -> Element {
+pub(super) fn ImagePicker(file: SavedFile, image: Option<Image>, onchange: EventHandler) -> Element {
     let library = use_context::<SharedLibrary>();
     let notices = use_context::<NoticeList>();
     let has_image = image.is_some();
@@ -732,7 +847,8 @@ fn ImagePicker(file: PlaylistFile, image: Option<Image>, onchange: EventHandler)
     }
 }
 
-/// Changes a playlist's image in the background, then calls `onchange`, or says why it couldn't.
+/// Changes a playlist's or query's image in the background, then calls `onchange`, or says why it
+/// couldn't.
 fn change_image(
     library: SharedLibrary,
     mut notices: NoticeList,
@@ -742,7 +858,7 @@ fn change_image(
     spawn(async move {
         match library.query(change).await {
             Ok(()) => onchange.call(()),
-            Err(error) => notices.error(format!("can't change the playlist's image: {error}")),
+            Err(error) => notices.error(format!("can't change the image: {error}")),
         }
     });
 }

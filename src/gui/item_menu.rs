@@ -8,7 +8,7 @@ use super::{
     enqueue::Enqueuer,
     library::{SharedLibrary, loaded, use_query},
     notices::NoticeList,
-    playlists::{DeletePopup, EntryChange, Image, NamePopup, PlaylistChanges, PlaylistEditor, PlaylistImage, count, kind_label},
+    playlists::{DeletePopup, EntryChange, Image, NamePopup, NewKind, PlaylistChanges, PlaylistEditor, PlaylistImage, SavedFile, count, kind_label},
     popup::{Popup, PopupError},
     sidebar_playlist::SidebarPlaylist,
 };
@@ -50,12 +50,13 @@ impl Target {
         }
     }
 
-    /// The playlist that this is, if it is one, which can be deleted.
-    fn playlist(&self) -> Option<(PlaylistFile, PlaylistName)> {
+    /// The playlist or query that this is, if it is one, with its name, which can be deleted.
+    fn saved(&self) -> Option<(SavedFile, String)> {
         match self {
             Target::Item(Enqueue::List { file, name } | Enqueue::Set { file, name }) => {
-                Some((file.clone(), name.clone()))
+                Some((SavedFile::Playlist(file.clone()), name.to_string()))
             },
+            Target::Item(Enqueue::Query(file)) => Some((SavedFile::Query(file.clone()), file.to_string())),
             _ => None,
         }
     }
@@ -95,8 +96,8 @@ struct OpenMenu {
 pub(super) struct ItemMenu {
     menu: Signal<Option<OpenMenu>>,
     adding: Signal<Option<Target>>,
-    /// A playlist to confirm deleting.
-    deleting: Signal<Option<(PlaylistFile, PlaylistName)>>,
+    /// A playlist or query to confirm deleting, with its name.
+    deleting: Signal<Option<(SavedFile, String)>>,
 }
 
 impl ItemMenu {
@@ -134,9 +135,9 @@ impl ItemMenu {
         self.adding.set(Some(target));
     }
 
-    /// Opens the popup that confirms deleting a playlist.
-    fn delete_playlist(mut self, playlist: (PlaylistFile, PlaylistName)) {
-        self.deleting.set(Some(playlist));
+    /// Opens the popup that confirms deleting a playlist or query.
+    fn delete(mut self, saved: (SavedFile, String)) {
+        self.deleting.set(Some(saved));
     }
 }
 
@@ -175,11 +176,15 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let shuffle = enqueue.as_ref()
         .filter(|item| !item.is_track() && shuffle_label.is_some())
         .map(|item| item.clone().shuffled());
-    let playlist = target.playlist();
+    let saved = target.saved();
+    // Only a playlist can be opened in the sidebar.
+    let playlist = match &saved {
+        Some((SavedFile::Playlist(file), _)) => Some(file.clone()),
+        _ => None,
+    };
     // Kept within the window, as far as the menu's size. Its width is fixed in the styles, and
     // its height is about 31 px for each entry, plus its padding and border.
-    // A playlist has two: Edit in sidebar and Delete.
-    let entries = 1 + [enqueue.is_some(), shuffle.is_some(), remove.is_some(), playlist.is_some(), playlist.is_some()]
+    let entries = 1 + [enqueue.is_some(), shuffle.is_some(), remove.is_some(), playlist.is_some(), saved.is_some()]
         .into_iter()
         .filter(|&shown| shown)
         .count();
@@ -260,20 +265,19 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                         }
                     }
                 }
-                if let Some(playlist) = playlist {
+                if let Some(file) = playlist {
                     button {
-                        onclick: {
-                            let file = playlist.0.clone();
-                            move |_| {
-                                sidebar_playlist.open(file.clone());
-                                onclose.call(());
-                            }
+                        onclick: move |_| {
+                            sidebar_playlist.open(file.clone());
+                            onclose.call(());
                         },
                         "Edit in sidebar"
                     }
+                }
+                if let Some(saved) = saved {
                     button {
                         onclick: move |_| {
-                            item_menu.delete_playlist(playlist.clone());
+                            item_menu.delete(saved.clone());
                             onclose.call(());
                         },
                         "Delete…"
@@ -295,7 +299,7 @@ fn AddPopup(target: Target, onclose: EventHandler) -> Element {
     let playlists = use_query(|| |library: &mut Library| -> std::io::Result<_> {
         let data_dir = library.data_dir();
         let listed = PlaylistFile::all(data_dir)?.into_iter()
-            .map(|listed| (Image::read(&listed.file, data_dir), listed))
+            .map(|listed| (Image::read(&SavedFile::Playlist(listed.file.clone()), data_dir), listed))
             .collect::<Vec<_>>();
         Ok(listed)
     });
@@ -331,14 +335,17 @@ fn AddPopup(target: Target, onclose: EventHandler) -> Element {
         let add = add.clone();
         return rsx! {
             NamePopup {
-                title: "New playlist",
+                title: "New playlist".to_owned(),
                 confirm: "Create and add",
                 initial: String::new(),
-                choose_kind: true,
+                kinds: &NewKind::PLAYLISTS,
                 error,
                 oncancel: onclose,
-                onsubmit: move |(name, kind): (PlaylistName, PlaylistKind)| {
-                    add(Destination::New(name, kind));
+                onsubmit: move |(name, kind): (PlaylistName, NewKind)| {
+                    // Only playlists are offered.
+                    if let NewKind::Playlist(kind) = kind {
+                        add(Destination::New(name, kind));
+                    }
                 },
             }
         };

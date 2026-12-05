@@ -16,7 +16,7 @@ use super::{
     library_drag::LibraryDrag,
     navigation::{Navigator, View},
     pages::{BackButton, EnqueueButtons},
-    playlists::{PlaylistChanges, PlaylistImage},
+    playlists::{DeletePopup, Image, ImagePicker, PlaylistChanges, RenamePopup, SavedFile},
 };
 use crate::{
     library::Library,
@@ -86,20 +86,31 @@ fn missing_text(missing: usize) -> String {
     }
 }
 
+/// A popup that a query's page can open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PagePopup {
+    Rename,
+    Delete,
+}
+
 /// A query, laid out like a playlist's page, with its results, or why it couldn't be run in their
-/// place. It runs whenever the page opens.
+/// place. It runs whenever the page opens. Its name and image can be changed, and it can be
+/// deleted.
 #[component]
 pub(super) fn QueryPage(file: QueryFile) -> Element {
     let item_menu = use_context::<ItemMenu>();
     let changes = use_context::<PlaylistChanges>();
-    let results = use_query({
+    let mut popup = use_signal(|| None::<PagePopup>);
+    let saved = SavedFile::Query(file.clone());
+    let page = use_query({
         let file = file.clone();
         move || {
             changes.track();
             let file = file.clone();
             // Its own errors are shown on the page, rather than in place of it.
             move |library: &mut Library| -> Result<_, storage::Error> {
-                Ok(Results::read(&file, library).map_err(|error| error.to_string()))
+                let image = Image::read(&SavedFile::Query(file.clone()), library.data_dir());
+                Ok((image, Results::read(&file, library).map_err(|error| error.to_string())))
             }
         }
     });
@@ -107,7 +118,21 @@ pub(super) fn QueryPage(file: QueryFile) -> Element {
 
     rsx! {
         div { class: "page",
-            {loaded(&results.read(), |results: &Result<Results, String>| rsx! {
+            {loaded(&page.read(), |(image, results): &(Option<Image>, Result<Results, String>)| rsx! {
+                match popup() {
+                    Some(PagePopup::Rename) => rsx! {
+                        RenamePopup {
+                            file: saved.clone(),
+                            name: file.to_string(),
+                            onclose: move |_| popup.set(None),
+                            onrenamed: move |_| changes.changed(),
+                        }
+                    },
+                    Some(PagePopup::Delete) => rsx! {
+                        DeletePopup { file: saved.clone(), name: file.to_string(), onclose: move |_| popup.set(None) }
+                    },
+                    None => rsx! {},
+                }
                 // Its background, image, name and buttons open the query's menu. Results open
                 // their own.
                 div {
@@ -115,7 +140,11 @@ pub(super) fn QueryPage(file: QueryFile) -> Element {
                     oncontextmenu: item_menu.opener(item.clone()),
                     BackButton {}
                     div { class: "album-header",
-                        PlaylistImage { image: None, class: "album-cover" }
+                        ImagePicker {
+                            file: saved.clone(),
+                            image: image.clone(),
+                            onchange: move |_| changes.changed(),
+                        }
                         div { class: "album-info",
                             h1 { "{file}" }
                             div { class: "detail", "Query" }
@@ -124,6 +153,18 @@ pub(super) fn QueryPage(file: QueryFile) -> Element {
                             }
                         }
                         div { class: "album-actions",
+                            div { class: "play-buttons",
+                                button {
+                                    class: "action",
+                                    onclick: move |_| popup.set(Some(PagePopup::Rename)),
+                                    "Rename"
+                                }
+                                button {
+                                    class: "action",
+                                    onclick: move |_| popup.set(Some(PagePopup::Delete)),
+                                    "Delete"
+                                }
+                            }
                             EnqueueButtons { item: item.clone() }
                         }
                     }
