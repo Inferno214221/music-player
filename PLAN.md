@@ -254,7 +254,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Lists and Sets can be created, renamed and deleted. Each opens its own page.
 - A playlist's page is laid out like an album page, with its image, name and type, Play and Shuffle, and a Back button.
 - A List's tracks are shown in order, with columns for the title, album artist and album, as in the History tab. A track's own artist follows its title if it differs from the album artist.
-- A Set's tracks are grouped by album artist, beside their image and name, and then by album, beside its cover and title, in columns like the queue's.
+- A Set's tracks are grouped by album artist, beside their image and name, and then by album, beside its cover and title, in columns like the queue's. The images are at least 120 px square, and grow with the window up to 180 px.
 - Missing entries are hidden, and how many is shown at the top, as in the History tab. Queueing a playlist with missing entries notifies the user, as restoring the queue does.
 - A List's entries can be reordered and removed, and a Set's removed. Missing entries are kept in the file where they were.
 
