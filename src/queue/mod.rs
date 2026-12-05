@@ -109,13 +109,15 @@ impl Queue {
         self.insert(self.entries.len(), entry);
     }
 
-    /// Inserts an entry before the one at `index`, without changing which is current. At the end
-    /// of the queue, an entry added after all others becomes current.
+    /// Inserts an entry before the one at `index`, without changing which is current. If nothing
+    /// is current, the new entry becomes current, wherever it is.
     pub fn insert(&mut self, index: usize, entry: Entry) {
         let index = index.min(self.entries.len());
-        let becomes_current = self.current == self.entries.len() && index == self.current;
+        let nothing_current = self.current_index().is_none();
         self.entries.insert(index, entry);
-        if index <= self.current && !becomes_current {
+        if nothing_current {
+            self.current = index;
+        } else if index <= self.current {
             self.current += 1;
         }
     }
@@ -166,16 +168,22 @@ impl Queue {
 
     /// Replaces every entry, returning whether the current track is still current. It is if the
     /// new entries have it, at the place nearest to where it was, counted in tracks. Otherwise, the
-    /// track that takes its place becomes current, or else the end.
+    /// track that takes its place becomes current, or else the end. If nothing was current, the
+    /// first track added becomes current.
     pub fn replace(&mut self, entries: Vec<Entry>) -> bool {
         let current = self.current_slot().map(|slot| {
             (self.position_of(slot), self.entries[slot.entry].current().path().clone())
         });
-        self.entries = entries;
         let Some((position, path)) = current else {
-            self.select_end();
+            let added = self.first_added(&entries);
+            self.entries = entries;
+            match added.and_then(|position| self.slots().nth(position)) {
+                Some(slot) => self.select(slot),
+                None => self.select_end(),
+            }
             return false;
         };
+        self.entries = entries;
 
         let slots: Vec<Slot> = self.slots().collect();
         let kept = slots.iter().enumerate()
@@ -194,6 +202,18 @@ impl Queue {
                 false
             },
         }
+    }
+
+    /// Where the first track added by replacing the entries with these would be, counted in tracks,
+    /// if any were added. It is where the tracks first differ, because an edit only adds or
+    /// removes, and adding makes the queue longer.
+    fn first_added(&self, entries: &[Entry]) -> Option<usize> {
+        let old = self.entries.iter().flat_map(Entry::tracks);
+        let new = entries.iter().flat_map(Entry::tracks);
+        if new.clone().count() <= old.clone().count() {
+            return None;
+        }
+        Some(old.zip(new).take_while(|(old, new)| old.path() == new.path()).count())
     }
 
     /// How many tracks come before a slot.

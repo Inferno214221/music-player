@@ -184,18 +184,38 @@ fn inserting_keeps_the_current_track() {
 }
 
 #[test]
-fn only_entries_added_after_the_end_become_current() {
-    let (mut queue, _) = queue();
-    for _ in 0..4 {
-        queue.advance();
+fn entries_added_while_nothing_is_current_become_current() {
+    for (index, expected) in [(0, 0), (1, 1), (2, 2)] {
+        let (mut queue, _) = queue();
+        queue.select_end();
+        queue.insert(index, extra());
+        assert_eq!(current(&queue), Some("A/X/2.flac"), "inserted at {index}");
+        assert_eq!(queue.current_index(), Some(expected));
+        // Once something is current, adding doesn't change it.
+        queue.push(extra());
+        assert_eq!(queue.current_index(), Some(expected));
     }
-    queue.insert(0, extra());
+}
+
+#[test]
+fn replacing_while_nothing_is_current_makes_the_first_track_added_current() {
+    let (mut queue, _) = queue();
+    queue.select_end();
+    // Removing makes nothing current.
+    assert!(!queue.replace(track_entries(&["A/X/1.flac", "A/X/3.flac"])));
     assert_eq!(current(&queue), None);
-    queue.push(extra());
-    assert_eq!(current(&queue), Some("A/X/2.flac"));
-    assert_eq!(queue.current_index(), Some(3));
-    queue.push(extra());
-    assert_eq!(queue.current_index(), Some(3));
+    // Neither does reordering, or adding nothing.
+    assert!(!queue.replace(track_entries(&["A/X/3.flac", "A/X/1.flac"])));
+    assert_eq!(current(&queue), None);
+
+    // A repeat inserted in the middle.
+    assert!(!queue.replace(track_entries(&["A/X/3.flac", "A/X/3.flac", "A/Y/1.flac", "A/X/1.flac"])));
+    assert_eq!(queue.current_slot(), Some(Slot { entry: 1, track: 0 }));
+
+    // Appended to an empty queue.
+    let mut queue = Queue::default();
+    assert!(!queue.replace(track_entries(&["A/Y/1.flac", "A/X/1.flac"])));
+    assert_eq!(current(&queue), Some("A/Y/1.flac"));
 }
 
 #[test]

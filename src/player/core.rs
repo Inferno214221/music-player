@@ -169,9 +169,14 @@ impl<O: Output> Core<O> {
                 }
             },
             Command::Enqueue(entry, index) => {
+                let nothing_current = self.queue.current_index().is_none();
                 match index {
                     Some(index) => self.queue.insert(index, entry),
                     None => self.queue.push(entry),
+                }
+                // The new entry became current, which starts a playthrough, while still paused.
+                if nothing_current {
+                    self.track_changed(Direction::Forward);
                 }
                 self.save();
             },

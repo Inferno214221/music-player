@@ -302,6 +302,33 @@ fn added_after_the_end_becomes_current_without_playing() {
 }
 
 #[test]
+fn inserted_while_nothing_is_current_becomes_current_without_playing() {
+    let mut player = Player::playing();
+    for _ in 0..5 {
+        player.finish();
+    }
+    player.enqueue("Y", Some(0));
+    assert_eq!(player.current().as_deref(), Some("Y1"));
+    assert_eq!(player.core.state().queue.current_index(), Some(0));
+    assert!(player.core.state().paused);
+    assert_eq!(player.output.playing(), None);
+    player.send(Command::Play);
+    player.assert_playing("Y1", Some("Y2"));
+}
+
+#[test]
+fn replacing_while_nothing_is_current_makes_the_first_track_added_current() {
+    let mut player = Player::new();
+    player.send(Command::SetAside(Vec::new()));
+    player.assert_ended();
+    let entries = player.track_entries(&["Y1", "X1"]);
+    player.send(Command::Replace(entries));
+    assert_eq!(player.current().as_deref(), Some("Y1"));
+    assert!(player.core.state().paused);
+    assert_eq!(player.output.playing(), None);
+}
+
+#[test]
 fn next_and_previous() {
     let mut player = Player::playing();
     player.send(Command::Previous);
