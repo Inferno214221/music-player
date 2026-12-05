@@ -6,7 +6,7 @@ use std::{path::{Path, PathBuf}, time};
 use diesel::prelude::*;
 use diesel_migrations::{EmbeddedMigrations, embed_migrations};
 
-use crate::{audio::Volume, library::Database, model::{ArcStr, Duration, TrackPath}, playlist::{Kind, PlaylistFile}, queue::{Enqueue, Entry, Modifier, PlayReader, Queue, Slot}, storage::{self, Error}};
+use crate::{audio::Volume, library::Database, model::{ArcStr, Duration, TrackPath}, playlist::{Kind, PlaylistFile, PlaylistName}, queue::{Enqueue, Entry, Modifier, PlayReader, Queue, Slot}, storage::{self, Error}};
 
 pub use settings::Settings;
 
@@ -38,6 +38,8 @@ struct EntryRow {
     kind: ArcStr,
     path: ArcStr,
     cursor: i32,
+    /// Only for playlists.
+    name: Option<ArcStr>,
 }
 
 impl EntryRow {
@@ -46,16 +48,22 @@ impl EntryRow {
         while let Enqueue::Modified(_, inner) = item {
             item = inner;
         }
-        let (kind, path) = match item {
-            Enqueue::Track(path) => ("track", path.as_str()),
-            Enqueue::Album(dir) => ("album", dir.as_str()),
-            Enqueue::Tracklist(path) => ("tracklist", path.as_str()),
-            Enqueue::Artist(dir) => ("artist", dir.as_str()),
-            Enqueue::List(file) => ("list", file.as_str()),
-            Enqueue::Set(file) => ("set", file.as_str()),
+        let (kind, path, name) = match item {
+            Enqueue::Track(path) => ("track", path.as_str(), None),
+            Enqueue::Album(dir) => ("album", dir.as_str(), None),
+            Enqueue::Tracklist(path) => ("tracklist", path.as_str(), None),
+            Enqueue::Artist(dir) => ("artist", dir.as_str(), None),
+            Enqueue::List { file, name } => ("list", file.as_str(), Some(name)),
+            Enqueue::Set { file, name } => ("set", file.as_str(), Some(name)),
             Enqueue::Modified(..) => unreachable!("modifiers were unwrapped"),
         };
-        EntryRow { entry, kind: kind.into(), path: path.into(), cursor: as_i32(saved.cursor()) }
+        EntryRow {
+            entry,
+            kind: kind.into(),
+            path: path.into(),
+            cursor: as_i32(saved.cursor()),
+            name: name.map(|name| name.as_str().into()),
+        }
     }
 
     fn item(&self) -> Result<Enqueue, Error> {
@@ -65,15 +73,22 @@ impl EntryRow {
             "album" => Ok(Enqueue::Album(path.into())),
             "tracklist" => Ok(Enqueue::Tracklist(path.into())),
             "artist" => Ok(Enqueue::Artist(path.into())),
-            "list" => Self::playlist_file(path).map(Enqueue::List),
-            "set" => Self::playlist_file(path).map(Enqueue::Set),
+            "list" => self.playlist().map(|(file, name)| Enqueue::List { file, name }),
+            "set" => self.playlist().map(|(file, name)| Enqueue::Set { file, name }),
             other => Err(Error::Unknown { what: "kind of item", value: other.to_owned() }),
         }
     }
 
-    fn playlist_file<K: Kind>(stem: &str) -> Result<PlaylistFile<K>, Error> {
-        PlaylistFile::from_stem(stem)
-            .ok_or_else(|| Error::Unknown { what: "playlist file", value: stem.to_owned() })
+    /// The file and name of a playlist. Without a usable name, it is named after its file.
+    fn playlist<K: Kind>(&self) -> Result<(PlaylistFile<K>, PlaylistName), Error> {
+        let file = PlaylistFile::from_stem(&self.path).ok_or_else(|| Error::Unknown {
+            what: "playlist file",
+            value: self.path.to_string(),
+        })?;
+        let name = self.name.as_deref()
+            .and_then(|name| PlaylistName::new(name).ok())
+            .unwrap_or_else(|| file.fallback_name());
+        Ok((file, name))
     }
 }
 
@@ -376,14 +391,18 @@ mod tests {
     fn restores_playlists_without_reading_them_again() {
         let (_fixture, mut library) = library();
         let name = |name| PlaylistName::new(name).unwrap();
-        let list = Playlist::<List>::new(name("L"), vec!["A/X/3.flac".into(), "A/X/1.flac".into()])
+        let list = Playlist::<List>::new(name("L: 1"), vec!["A/X/3.flac".into(), "A/X/1.flac".into()])
             .write(&mut library)
             .unwrap();
         let set = Playlist::<Set>::new(name("S"), vec!["A/Y/2.flac".into(), "A/X/2.flac".into()])
             .write(&mut library)
             .unwrap();
         let mut queue = Queue::default();
-        for item in [Enqueue::List(list), Enqueue::Set(set).shuffled()] {
+        let items = [
+            Enqueue::List { file: list, name: name("L: 1") },
+            Enqueue::Set { file: set, name: name("S") }.shuffled(),
+        ];
+        for item in items {
             queue.push(Entry::resolve(item, &mut library).unwrap().0.unwrap());
         }
         State::open(library.data_dir()).unwrap().save(&queue, PROGRESS, volume()).unwrap();

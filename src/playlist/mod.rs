@@ -114,6 +114,11 @@ impl<K: Kind> PlaylistFile<K> {
         &self.stem
     }
 
+    /// The name of a playlist that doesn't have a usable one of its own.
+    pub fn fallback_name(&self) -> PlaylistName {
+        PlaylistName(self.stem.clone())
+    }
+
     /// The directory of this kind's files, within the library's data directory.
     pub fn dir(data_dir: &Path) -> PathBuf {
         data_dir.join(K::DIR)
@@ -144,7 +149,7 @@ impl<K: Kind> Playlist<K> {
         let m3u = M3u::read(&file.path(library.data_dir()))?;
         let name = m3u.directive("PLAYLIST")
             .and_then(|name| PlaylistName::new(name).ok())
-            .unwrap_or_else(|| PlaylistName(file.stem.clone()));
+            .unwrap_or_else(|| file.fallback_name());
         let entries = K::arrange(m3u.entries().map(TrackPath::from).collect(), library)?;
         Ok(Self::new(name, entries))
     }

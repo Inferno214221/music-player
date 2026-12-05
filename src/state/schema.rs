@@ -16,6 +16,7 @@ diesel::table! {
         kind -> Text,
         path -> Text,
         cursor -> Integer,
+        name -> Nullable<Text>,
     }
 }
 

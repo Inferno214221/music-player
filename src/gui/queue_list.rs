@@ -227,9 +227,8 @@ fn describe(item: &Enqueue, first: &Play) -> (String, String) {
             (format!("{} ({name})", first.album().title()), first.artist().name().to_string())
         },
         Enqueue::Artist(_) => (first.artist().name().to_string(), "Every album".to_owned()),
-        // The file names stand in for the playlists' names until they are saved with the queue.
-        Enqueue::List(file) => (file.to_string(), "List".to_owned()),
-        Enqueue::Set(file) => (file.to_string(), "Set".to_owned()),
+        Enqueue::List { name, .. } => (name.to_string(), "List".to_owned()),
+        Enqueue::Set { name, .. } => (name.to_string(), "Set".to_owned()),
         Enqueue::Modified(Modifier::Shuffled, inner) => {
             let (title, detail) = describe(inner, first);
             (format!("🔀 {title}"), detail)

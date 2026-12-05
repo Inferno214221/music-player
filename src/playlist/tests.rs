@@ -104,15 +104,13 @@ fn playlists_yield_their_tracks_and_report_missing_ones() {
         (tracks, names(&missing).join(","))
     };
     assert_eq!(
-        resolve(Enqueue::List(list), &mut library),
+        resolve(Enqueue::List { file: list, name: name("List") }, &mut library),
         (vec!["B/Y/1.flac".to_owned(), "A/X/1.flac".to_owned()], "Z/missing.flac".to_owned()),
     );
+    let set = Enqueue::Set { file: set, name: name("Set") };
+    assert_eq!(resolve(set.clone().shuffled(), &mut library).1, "Z/missing.flac");
     assert_eq!(
-        resolve(Enqueue::Set(set.clone()).shuffled(), &mut library).1,
-        "Z/missing.flac",
-    );
-    assert_eq!(
-        resolve(Enqueue::Set(set), &mut library),
+        resolve(set, &mut library),
         (vec!["A/X/1.flac".to_owned(), "B/Y/1.flac".to_owned()], "Z/missing.flac".to_owned()),
     );
 }
@@ -120,6 +118,6 @@ fn playlists_yield_their_tracks_and_report_missing_ones() {
 #[test]
 fn a_missing_file_is_an_error() {
     let (_fixture, mut library) = library();
-    let item = Enqueue::List(ListFile::from_stem("Nothing").unwrap());
+    let item = Enqueue::List { file: ListFile::from_stem("Nothing").unwrap(), name: name("Nothing") };
     assert!(Entry::resolve(item, &mut library).is_err());
 }

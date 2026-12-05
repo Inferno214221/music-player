@@ -3,7 +3,7 @@ use std::sync::Arc;
 use diesel::QueryResult;
 
 use super::{Play, PlayReader};
-use crate::{library::{Database, Library}, model::{AlbumDir, ArtistDir, Track, TrackPath, TracklistPath}, playlist::{Kind, ListFile, Playlist, PlaylistFile, SetFile}, storage::Error};
+use crate::{library::{Database, Library}, model::{AlbumDir, ArtistDir, Track, TrackPath, TracklistPath}, playlist::{Kind, ListFile, Playlist, PlaylistFile, PlaylistName, SetFile}, storage::Error};
 
 /// Anything that yields tracks to play.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,8 +14,9 @@ pub enum Enqueue {
     Tracklist(TracklistPath),
     /// Each of the artist's albums.
     Artist(ArtistDir),
-    List(ListFile),
-    Set(SetFile),
+    /// With the playlist's name when it was queued, as only its file identifies it.
+    List { file: ListFile, name: PlaylistName },
+    Set { file: SetFile, name: PlaylistName },
     Modified(Modifier, Box<Enqueue>),
 }
 
@@ -63,8 +64,8 @@ impl Enqueue {
                 }
                 tracks
             },
-            Enqueue::List(file) => return Self::playlist_tracks(file, library),
-            Enqueue::Set(file) => return Self::playlist_tracks(file, library),
+            Enqueue::List { file, .. } => return Self::playlist_tracks(file, library),
+            Enqueue::Set { file, .. } => return Self::playlist_tracks(file, library),
             Enqueue::Modified(modifier, item) => {
                 let mut resolved = item.resolve(library)?;
                 modifier.apply(&mut resolved.tracks);
