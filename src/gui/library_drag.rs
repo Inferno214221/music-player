@@ -2,21 +2,24 @@
 
 use dioxus::prelude::*;
 
-use crate::queue::{Enqueue, EntryId};
+use crate::queue::{Enqueue, Entry, EntryId, Queue};
 
 /// Where a dragged item would be added to the queue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum DropTarget {
-    /// Before an entry, which it takes the place of.
-    Before(EntryId),
+    /// After the entry that it was dropped on.
+    After(EntryId),
     End,
 }
 
 impl DropTarget {
     /// The entry that the item would go before, if any.
-    pub(super) fn next(self) -> Option<EntryId> {
+    pub(super) fn next(self, queue: &Queue) -> Option<EntryId> {
         match self {
-            DropTarget::Before(id) => Some(id),
+            DropTarget::After(id) => {
+                let index = queue.index_of(id)?;
+                queue.entries().get(index + 1).map(Entry::id)
+            },
             DropTarget::End => None,
         }
     }

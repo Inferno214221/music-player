@@ -93,7 +93,7 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
             ondrop: move |event| {
                 event.prevent_default();
                 if let Some((item, target)) = library_drag.dropped() {
-                    enqueuer.insert(item, target.next());
+                    enqueuer.insert(item, target.next(&live.peek().queue));
                 }
             },
             div { class: "queue-header",
@@ -207,21 +207,21 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
     let drop_class = match drag() {
         Some(Drag { from, over: Some(over), .. }) if over == index && from < index => "drop-after",
         Some(Drag { from, over: Some(over), .. }) if over == index && from > index => "drop-before",
-        // An item from the content area goes before the entry.
-        _ if library_drag.target() == Some(DropTarget::Before(id)) => "drop-before",
+        // An item from the content area goes after the entry.
+        _ if library_drag.target() == Some(DropTarget::After(id)) => "drop-after",
         _ => "",
     };
 
     rsx! {
         // The whole entry accepts drops, but only its item can be dragged. An entry being dragged
-        // takes its place, and an item from the content area goes before it.
+        // takes its place, and an item from the content area goes after it.
         div {
             class: "entry {progress.class()} {drop_class}",
             ondragover: move |event| {
                 // Allows the drop, and stops the queue treating it as being at the end.
                 event.prevent_default();
                 event.stop_propagation();
-                library_drag.over(DropTarget::Before(id));
+                library_drag.over(DropTarget::After(id));
                 if let Some(current) = drag() && current.over != Some(index) {
                     drag.set(Some(Drag { over: Some(index), ..current }));
                 }
@@ -232,7 +232,7 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                     event.prevent_default();
                     event.stop_propagation();
                     if let Some((item, target)) = library_drag.dropped() {
-                        enqueuer.insert(item, target.next());
+                        enqueuer.insert(item, target.next(&live.peek().queue));
                         return;
                     }
                     let Some(Drag { id: dragged, from, .. }) = drag.take() else { return };
