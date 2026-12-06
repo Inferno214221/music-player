@@ -416,6 +416,18 @@ input[type="range"] {
     font-size: 1.1em;
 }
 
+/* A setting that is on or off, such as showing the embedded cover. */
+.setting-toggle {
+    display: flex;
+    padding: 4px;
+    color: var(--inf-white3);
+    font-size: 1.1em;
+}
+
+.setting-toggle.open {
+    background-color: var(--inf-grey4);
+}
+
 .time,
 .percent {
     color: var(--inf-white3);
