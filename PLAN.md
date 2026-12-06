@@ -458,7 +458,7 @@ Not reused:
    5. MPRIS's Raise showing and focusing the window. The tray's and MPRIS's requests share one channel, so MPRIS's work without the tray. (done 2026-12-06)
 9. **Further modifiers** (discarded 2026-12-06): track and duration limits, and nesting in the GUI.
 10. **Interface tweaks**: consistent icons, icon-only actions and consistent casing. Done in steps, checking in after each:
-    1. Icons from the system's theme: an asset handler serving symbolic icons, looked up through GTK's icon theme, and drawn as masks in the text colour. Without one in any theme, the current character is shown. Used first for the transport controls, the volume button and Shuffle, which also centres them in their buttons.
+    1. Icons from the system's theme: an asset handler serving symbolic icons, looked up through GTK's icon theme, and drawn as masks in the text colour. Without one in any theme, the current character is shown. Used first for the transport controls, the volume button and Shuffle, which also centres them in their buttons. (done 2026-12-06)
     2. The other icons: Back, the sort direction, the queue's toggle, Decompose, removing an entry, closing a notice and the artwork placeholder.
     3. Icon-only actions, with the name and any description as the tooltip, such as "Save: save the SQL, then run it": Enqueue and Shuffle, Edit in Sidebar, Rename and Delete, the query editor's buttons, and the queue's header. "Remove missing tracks" and the popups' buttons stay as text.
     4. Casing: title case for every action, and sentence case for every notice, by capitalising notices as they are shown.
