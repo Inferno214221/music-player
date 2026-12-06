@@ -5,5 +5,7 @@
 pub enum AppRequest {
     /// Shows the window if it's hidden, or hides it.
     ToggleWindow,
+    /// Shows the window if it's hidden, and focuses it.
+    RaiseWindow,
     Quit,
 }

@@ -74,7 +74,7 @@ pub(super) fn use_desktop_controls(mut notices: NoticeList) {
                         window().set_visible(false);
                         shown.send_replace(false);
                     },
-                    AppRequest::ToggleWindow => raise(&tracker, &shown),
+                    AppRequest::ToggleWindow | AppRequest::RaiseWindow => raise(&tracker, &shown),
                     AppRequest::Quit => quit(),
                 }
             }

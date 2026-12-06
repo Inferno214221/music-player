@@ -151,7 +151,7 @@ impl Remote {
 
 impl RootInterface for Remote {
     async fn raise(&self) -> fdo::Result<()> {
-        Self::unsupported()
+        self.request(AppRequest::RaiseWindow)
     }
 
     async fn quit(&self) -> fdo::Result<()> {
@@ -175,7 +175,7 @@ impl RootInterface for Remote {
     }
 
     async fn can_raise(&self) -> fdo::Result<bool> {
-        Ok(false)
+        Ok(true)
     }
 
     async fn has_track_list(&self) -> fdo::Result<bool> {
