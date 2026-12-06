@@ -57,11 +57,10 @@ pub(super) fn use_tray_icon(mut notices: NoticeList) {
                         let window = window();
                         let show = !window.is_visible();
                         if show {
-                            tracker.restore(&window.window);
-                        }
-                        window.set_visible(show);
-                        if show {
+                            tracker.show(&window.window);
                             window.set_focus();
+                        } else {
+                            window.set_visible(false);
                         }
                         shown.send_replace(show);
                     },

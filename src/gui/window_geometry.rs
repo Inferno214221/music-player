@@ -85,14 +85,21 @@ impl WindowGeometry {
         }
     }
 
-    /// Gives the window this geometry, before it is shown again. A position off every screen is left
-    /// to the window manager.
-    fn restore(self, window: &Window) {
+    /// Shows the hidden window with this geometry. A position off every screen is left to the window
+    /// manager.
+    ///
+    /// The window manager forgets a hidden window, so a maximised one would have nothing to return to
+    /// when it is un-maximised. It is shown un-maximised first, then maximised.
+    fn show(self, window: &Window) {
+        window.set_maximized(false);
         window.set_inner_size(self.size);
         if let Some(position) = self.position.filter(|&position| self.fits(window, position)) {
             window.set_outer_position(position);
         }
-        window.set_maximized(self.maximised);
+        window.set_visible(true);
+        if self.maximised {
+            window.set_maximized(true);
+        }
     }
 
     /// Whether the window would overlap a screen at `position`.
@@ -184,7 +191,9 @@ impl WindowTracker {
         use_wry_event_handler(move |event, _| {
             if let Event::WindowEvent { event: WindowEvent::Moved(_) | WindowEvent::Resized(_), .. } = event {
                 let window = window();
-                if let Ok(position) = window.outer_position() {
+                // A hidden window is reported as un-maximised, at its maximised size, so what's seen
+                // while it's hidden is ignored.
+                if window.is_visible() && let Ok(position) = window.outer_position() {
                     let size = window.inner_size().to_logical(window.scale_factor());
                     tracker.lock().observe(position, size, window.is_maximized());
                 }
@@ -192,9 +201,9 @@ impl WindowTracker {
         });
     }
 
-    /// Gives the window the geometry it was last seen with, before it is shown again.
-    pub(super) fn restore(&self, window: &Window) {
-        self.current().restore(window);
+    /// Shows the hidden window with the geometry it was last seen with.
+    pub(super) fn show(&self, window: &Window) {
+        self.current().show(window);
     }
 
     /// Saves the geometry in the background.
