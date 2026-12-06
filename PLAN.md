@@ -463,12 +463,13 @@ Not reused:
     3. Icon-only actions, with the name and any description as the tooltip, such as "Save: save the SQL, then run it": Enqueue and Shuffle, Edit in Sidebar, Rename and Delete, the query editor's buttons, and the queue's header. "Remove missing tracks" and the popups' buttons stay as text. Page actions are styled like the Back button. (done 2026-12-06)
     4. Casing: title case for every action, and sentence case for every notice, by capitalising notices as they are shown. Popup errors and errors on pages are capitalised too, and icon buttons' tooltips and popups' titles name their actions in title case. (done 2026-12-06)
     5. Letting the stylised name be up to 300 px tall and 700 px wide, after the transparent borders were trimmed from the collection's images, with the hero tall enough for it. (done 2026-12-06)
+    6. Moving pages' actions just to the right of the image, below the page's details, in one row with Enqueue and Shuffle first. On artist pages, they are just to the right of the stylised name. (done 2026-12-06)
+    7. Toggling between the cover in the album's directory and the one embedded in the track, which may differ. Moved here from [Future, low priority](#future-low-priority).
 
     Icons (approved 2026-12-06), by their freedesktop names, each with `-symbolic`: `media-skip-backward`, `media-playback-start`, `media-playback-pause`, `media-skip-forward`, `media-playback-stop`, `audio-volume-muted`, `-low`, `-medium` and `-high`, `media-playlist-shuffle`, `list-add` (Enqueue), `sidebar-show` (Edit in Sidebar), `document-edit` (Rename), `edit-delete`, `document-save`, `document-revert`, `text-editor` (Open in Editor), `view-refresh` (Reload), `window-close` (Close, closing a notice and removing a playlist's or query's image), `edit-clear-all` (Clear), `pan-up` and `pan-down` (the queue's toggle), `go-previous` (Back), `view-sort-ascending` and `-descending`, `view-list` (Decompose), `list-remove` (removing an entry) and `audio-x-generic` (the artwork placeholder). The queue's Save uses `document-save`, like the query editor's.
 
 ### Future, low priority
 
-- Toggle between the cover in the album's directory and the one embedded in the track, which may differ.
 - Reconsider the fixed output sample rate.
 - Full screen queue view.
 
