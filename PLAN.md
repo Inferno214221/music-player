@@ -119,7 +119,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 
 - **`Play`**: a single playable item (a track).
 - **`Enqueue`**: anything that yields `Play` items, including tracks, albums, artists, playlists, sets and queries.
-- **Modifiers** are `Enqueue` items wrapping another, such as `Shuffled(Artist("The Strokes"))`. They nest, and the order of nesting matters. Limits on track count and duration follow the same pattern.
+- **Modifiers** are `Enqueue` items wrapping another, such as `Shuffled(Artist("The Strokes"))`. They nest, and the order of nesting matters. Limits on track count and duration would have followed the same pattern, but were discarded with milestone 9.
 - `Shuffled` works on individual tracks. Its order is stored, so "previous" and a restart keep it.
 - In code, `Enqueue` and `Modifier` are enums. `Play` is a track with the details of its album and album artist, which are shared between tracks.
 - An album without a default tracklist yields all of its tracks. Items without tracks aren't queued.
@@ -456,6 +456,7 @@ Not reused:
    3. Play or Pause, Next and Previous in the menu, and the current track's title and artist as the tooltip. Showing the track in the menu was tried and dropped. (done 2026-12-06)
    4. The current album's cover as the icon, with the placeholder when nothing is current or the album has no cover. (done 2026-12-06)
    5. MPRIS's Raise showing and focusing the window. The tray's and MPRIS's requests share one channel, so MPRIS's work without the tray. (done 2026-12-06)
+9. **Further modifiers** (discarded 2026-12-06): track and duration limits, and nesting in the GUI.
 
 ### Future, low priority
 
