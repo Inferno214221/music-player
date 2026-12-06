@@ -6,15 +6,7 @@ use image::{ImageReader, ImageResult, Rgba, imageops::FilterType};
 use ksni::{Handle, Icon, MenuItem, ToolTip, TrayMethods, menu::StandardItem};
 use tokio::sync::{mpsc, watch};
 
-use crate::{model::{self, ArcStr}, player::{Command, Commands, Player, PlayerState}};
-
-/// What the tray icon asks the app to do. Playback is controlled without the app.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TrayRequest {
-    /// Shows the window if it's hidden, or hides it.
-    ToggleWindow,
-    Quit,
-}
+use crate::{app_request::AppRequest, model::{self, ArcStr}, player::{Command, Commands, Player, PlayerState}};
 
 /// The tray icon, which follows the player and whether the window is shown.
 pub struct TrayIcon {
@@ -94,7 +86,7 @@ impl CoverIcon {
 /// What the tray icon shows, which ksni reads.
 struct Item {
     commands: Commands,
-    requests: mpsc::UnboundedSender<TrayRequest>,
+    requests: mpsc::UnboundedSender<AppRequest>,
     playing: Playing,
     /// Without a cover, a placeholder is shown.
     cover: Option<CoverIcon>,
@@ -108,7 +100,7 @@ impl TrayIcon {
         player: &Player,
         root: Arc<Path>,
         window_shown: watch::Receiver<bool>,
-        requests: mpsc::UnboundedSender<TrayRequest>,
+        requests: mpsc::UnboundedSender<AppRequest>,
     ) -> Result<Self, ksni::Error> {
         let state = player.state();
         let (playing, cover) = {
@@ -168,7 +160,7 @@ impl TrayIcon {
 
 impl Item {
     /// The receiver is only dropped as the app exits, so a failure is ignored.
-    fn request(&self, request: TrayRequest) {
+    fn request(&self, request: AppRequest) {
         let _ = self.requests.send(request);
     }
 
@@ -218,7 +210,7 @@ impl ksni::Tray for Item {
 
     /// Usually a left click.
     fn activate(&mut self, _x: i32, _y: i32) {
-        self.request(TrayRequest::ToggleWindow);
+        self.request(AppRequest::ToggleWindow);
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
@@ -229,9 +221,9 @@ impl ksni::Tray for Item {
             Self::action("Next", |item| item.send(Command::Next)),
             Self::action("Previous", |item| item.send(Command::Previous)),
             MenuItem::Separator,
-            Self::action(toggle, |item| item.request(TrayRequest::ToggleWindow)),
+            Self::action(toggle, |item| item.request(AppRequest::ToggleWindow)),
             MenuItem::Separator,
-            Self::action("Quit", |item| item.request(TrayRequest::Quit)),
+            Self::action("Quit", |item| item.request(AppRequest::Quit)),
         ]
     }
 }

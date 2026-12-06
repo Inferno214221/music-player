@@ -2,6 +2,7 @@
 
 mod artwork;
 mod content;
+mod desktop;
 mod enqueue;
 mod grids;
 mod history_tab;
@@ -19,7 +20,6 @@ mod queries;
 mod queue_list;
 mod sidebar_playlist;
 mod sorting;
-mod tray;
 mod window_geometry;
 
 use std::{fmt, path::Path, sync::Arc, time::Duration};
@@ -28,12 +28,11 @@ use dioxus::{
     desktop::{Config, WindowBuilder, WindowCloseBehaviour, tao::event::Event, window},
     prelude::*,
 };
-use tokio::sync::{Notify, watch};
+use tokio::sync::watch;
 
 use crate::{
     history::History,
     library::Library,
-    media_controls::MediaControls,
     player::{Command, Commands, Player, PlayerState},
     playlist::PlaylistFile,
     query::QueryFile,
@@ -266,25 +265,7 @@ fn App() -> Element {
             }
         });
     });
-    use_hook(|| {
-        let session = session.clone();
-        spawn(async move {
-            let quit = Arc::new(Notify::new());
-            match MediaControls::connect(&session.player, &session.root, Arc::clone(&quit)).await {
-                Ok(controls) => {
-                    spawn(async move {
-                        if let Err(error) = controls.run().await {
-                            notices.error(format!("media controls: {error}"));
-                        }
-                    });
-                    quit.notified().await;
-                    self::quit();
-                },
-                Err(error) => notices.error(format!("can't connect media controls: {error}")),
-            }
-        });
-    });
-    tray::use_tray_icon(notices);
+    desktop::use_desktop_controls(notices);
 
     rsx! {
         style { {STYLE} }

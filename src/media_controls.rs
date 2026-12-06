@@ -3,9 +3,9 @@
 use std::{path::{self, Path}, sync::Arc, time::Duration};
 
 use mpris_server::{LoopStatus, Metadata, PlaybackRate, PlaybackStatus, PlayerInterface, Property, RootInterface, Server, Signal, Time, TrackId, zbus::{Result, fdo}};
-use tokio::sync::{Notify, watch};
+use tokio::sync::{mpsc, watch};
 
-use crate::{audio::Volume, player::{Command, Commands, Player, PlayerState}, util};
+use crate::{app_request::AppRequest, audio::Volume, player::{Command, Commands, Player, PlayerState}, util};
 
 /// Serves the controls of a player on D-Bus.
 pub struct MediaControls {
@@ -22,15 +22,19 @@ struct Remote {
     commands: Commands,
     state: watch::Receiver<PlayerState>,
     position: watch::Receiver<Duration>,
-    quit: Arc<Notify>,
+    requests: mpsc::UnboundedSender<AppRequest>,
 }
 
 impl MediaControls {
     const BUS_NAME_SUFFIX: &str = "music_player";
 
-    /// Connects to D-Bus, for a player of the library at `root`. `quit` is notified when a control
-    /// asks to quit.
-    pub async fn connect(player: &Player, root: &Path, quit: Arc<Notify>) -> Result<Self> {
+    /// Connects to D-Bus, for a player of the library at `root`. What the controls ask of the app,
+    /// other than playback, is sent to `requests`.
+    pub async fn connect(
+        player: &Player,
+        root: &Path,
+        requests: mpsc::UnboundedSender<AppRequest>,
+    ) -> Result<Self> {
         // Unlike canonicalising, this doesn't follow symlinks.
         let root: Arc<Path> = path::absolute(root)?.into();
         let (state, position) = (player.state(), player.position());
@@ -39,7 +43,7 @@ impl MediaControls {
             commands: player.commands().clone(),
             state: state.clone(),
             position: position.clone(),
-            quit,
+            requests,
         }).await?;
         Ok(MediaControls { root, server, state, position })
     }
@@ -132,6 +136,10 @@ impl Remote {
         self.commands.send(command).map_err(|error| fdo::Error::Failed(error.to_string()))
     }
 
+    fn request(&self, request: AppRequest) -> fdo::Result<()> {
+        self.requests.send(request).map_err(|_| fdo::Error::Failed("the app is exiting".to_owned()))
+    }
+
     fn unsupported<T>() -> fdo::Result<T> {
         Err(fdo::Error::NotSupported("not supported".to_owned()))
     }
@@ -147,8 +155,7 @@ impl RootInterface for Remote {
     }
 
     async fn quit(&self) -> fdo::Result<()> {
-        self.quit.notify_one();
-        Ok(())
+        self.request(AppRequest::Quit)
     }
 
     async fn can_quit(&self) -> fdo::Result<bool> {
