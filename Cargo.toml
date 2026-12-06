@@ -16,8 +16,8 @@ lofty = "0.25.5"
 mpris-server = { version = "0.11.0", default-features = false, features = ["tokio"] }
 percent-encoding = "2.3.2"
 rodio = { version = "0.23.0", default-features = false, features = ["flac", "mp3", "playback"] }
-# Dioxus provides the runtime. rt is only for spawn_blocking.
-tokio = { version = "1.54.1", features = ["rt", "sync"] }
+# Dioxus provides the runtime. rt is only for spawn_blocking, and macros for select.
+tokio = { version = "1.54.1", features = ["macros", "rt", "sync"] }
 
 [dev-dependencies]
 rodio = { version = "0.23.0", default-features = false, features = ["wav"] }

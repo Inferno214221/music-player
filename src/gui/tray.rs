@@ -10,7 +10,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::tray::{TrayIcon, TrayRequest};
 
-use super::{library::SharedLibrary, notices::NoticeList, quit, window_geometry::WindowTracker};
+use super::{Session, library::SharedLibrary, notices::NoticeList, quit, window_geometry::WindowTracker};
 
 /// Shows the tray icon, for as long as the component exists, and acts on what it asks. Closing the
 /// window only hides it once the icon is shown, so that it can always be brought back. The window's
@@ -19,6 +19,7 @@ pub(super) fn use_tray_icon(mut notices: NoticeList) {
     let shown = use_hook(|| Rc::new(watch::Sender::new(true)));
     let tracker = use_context::<WindowTracker>();
     let library = use_context::<SharedLibrary>();
+    let session = use_context::<Session>();
     use_hook({
         let (mut shown, tracker) = (shown.subscribe(), tracker.clone());
         move || {
@@ -42,7 +43,7 @@ pub(super) fn use_tray_icon(mut notices: NoticeList) {
     use_hook(move || {
         spawn(async move {
             let (requests, mut received) = mpsc::unbounded_channel();
-            let icon = match TrayIcon::spawn(shown.subscribe(), requests).await {
+            let icon = match TrayIcon::spawn(&session.player, shown.subscribe(), requests).await {
                 Ok(icon) => icon,
                 Err(error) => {
                     notices.error(format!("can't show the tray icon: {error}"));
