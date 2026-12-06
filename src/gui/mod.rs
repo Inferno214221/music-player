@@ -19,11 +19,12 @@ mod queries;
 mod queue_list;
 mod sidebar_playlist;
 mod sorting;
+mod tray;
 
 use std::{fmt, path::Path, sync::Arc, time::Duration};
 
 use dioxus::{
-    desktop::{Config, LogicalSize, WindowBuilder, tao::event::Event, window},
+    desktop::{Config, LogicalSize, WindowBuilder, WindowCloseBehaviour, tao::event::Event, window},
     prelude::*,
 };
 use tokio::sync::{Notify, watch};
@@ -47,6 +48,7 @@ const STYLE: &str = include_str!("style.css");
 /// the app's menu replaces it.
 const HEAD: &str = concat!(
     "<script>",
+    include_str!("hidden_frames.js"),
     include_str!("drag.js"),
     "document.addEventListener('contextmenu', event => event.preventDefault());",
     "</script>",
@@ -185,6 +187,13 @@ fn use_devtools_shortcut() {
     });
 }
 
+/// Exits the app, even once closing the window would only hide it.
+fn quit() {
+    let window = window();
+    window.set_close_behavior(WindowCloseBehaviour::WindowCloses);
+    window.close();
+}
+
 /// A signal that follows a watch channel, for as long as the component exists.
 fn use_watch<T: Clone + 'static>(receiver: impl FnOnce() -> watch::Receiver<T>) -> ReadSignal<T> {
     use_hook(|| {
@@ -262,12 +271,13 @@ fn App() -> Element {
                         }
                     });
                     quit.notified().await;
-                    window().close();
+                    self::quit();
                 },
                 Err(error) => notices.error(format!("can't connect media controls: {error}")),
             }
         });
     });
+    tray::use_tray_icon(notices);
 
     rsx! {
         style { {STYLE} }

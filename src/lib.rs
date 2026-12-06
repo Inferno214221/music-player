@@ -12,4 +12,5 @@ pub mod query;
 pub mod queue;
 pub mod state;
 pub mod storage;
+pub mod tray;
 pub mod util;
