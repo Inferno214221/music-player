@@ -456,7 +456,6 @@ Not reused:
    3. Play or Pause, Next and Previous in the menu, and the current track's title and artist as the tooltip. Showing the track in the menu was tried and dropped. (done 2026-12-06)
    4. The current album's cover as the icon, with the placeholder when nothing is current or the album has no cover. (done 2026-12-06)
    5. MPRIS's Raise showing and focusing the window. The tray's and MPRIS's requests share one channel, so MPRIS's work without the tray. (done 2026-12-06)
-9. **Further modifiers** (suspended 2026-12-06, and may not be needed): track and duration limits, and nesting in the GUI.
 
 ### Future, low priority
 
