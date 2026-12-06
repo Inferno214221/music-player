@@ -68,8 +68,25 @@ impl SharedLibrary {
 
     /// Saves a setting.
     pub(super) async fn save_setting(&self, name: String, value: String) -> Result<(), QueryError> {
+        self.with_settings(move |settings| settings.set(&name, &value)).await
+    }
+
+    /// Reads or saves settings on a blocking thread.
+    pub(super) async fn with_settings<T: Send + 'static>(
+        &self,
+        query: impl FnOnce(&mut Settings) -> QueryResult<T> + Send + 'static,
+    ) -> Result<T, QueryError> {
         let settings = Arc::clone(&self.settings);
-        Self::run(move || lock(&settings).set(&name, &value)).await
+        Self::run(move || query(&mut lock(&settings))).await
+    }
+
+    /// Reads or saves settings on this thread, waiting for any other query of them to finish. Only
+    /// for as the app exits, when nothing else would run.
+    pub(super) fn with_settings_now<T>(
+        &self,
+        query: impl FnOnce(&mut Settings) -> QueryResult<T>,
+    ) -> QueryResult<T> {
+        query(&mut lock(&self.settings))
     }
 
     async fn run<T: Send + 'static, E: Into<QueryError> + Send + 'static>(

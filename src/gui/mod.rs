@@ -20,11 +20,12 @@ mod queue_list;
 mod sidebar_playlist;
 mod sorting;
 mod tray;
+mod window_geometry;
 
 use std::{fmt, path::Path, sync::Arc, time::Duration};
 
 use dioxus::{
-    desktop::{Config, LogicalSize, WindowBuilder, WindowCloseBehaviour, tao::event::Event, window},
+    desktop::{Config, WindowBuilder, WindowCloseBehaviour, tao::event::Event, window},
     prelude::*,
 };
 use tokio::sync::{Notify, watch};
@@ -40,7 +41,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedLibrary, library_drag::LibraryDrag, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}};
+use self::{artwork::{Artwork, Source}, content::Content, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedLibrary, library_drag::LibraryDrag, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}, window_geometry::{WindowGeometry, WindowTracker}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -121,15 +122,18 @@ pub fn launch(player: Player, mut library: Library) -> Result<(), storage::Error
     // the right layout.
     let sorts = SavedSorts::load(&mut settings);
     let layout = SavedLayout::load(&mut settings);
+    let geometry = WindowGeometry::load(&mut settings);
     let root = library.root().into();
     let playlists = PlaylistFile::dir(library.data_dir()).into();
     let queries = QueryFile::dir(library.data_dir()).into();
+    let library = SharedLibrary::new(library, history, settings);
     let player = Arc::new(player);
-    let on_exit = Arc::clone(&player);
-    let window = WindowBuilder::new()
+    let tracker = WindowTracker::new(geometry);
+    let (on_exit, tracker_on_exit, library_on_exit) =
+        (Arc::clone(&player), tracker.clone(), library.clone());
+    let window = geometry.build(WindowBuilder::new()
         .with_title("Music Player")
-        .with_inner_size(LogicalSize::new(1200.0, 800.0))
-        .with_min_inner_size(WindowFit::MIN_SIZE);
+        .with_min_inner_size(WindowFit::MIN_SIZE));
     let config = Config::new()
         .with_window(window)
         .with_menu(None)
@@ -138,16 +142,18 @@ pub fn launch(player: Player, mut library: Library) -> Result<(), storage::Error
         // default in release builds. HEAD disables the menu instead.
         .with_disable_context_menu(false)
         // The app exits without dropping anything, so the core must be stopped here to save its
-        // position.
+        // position, and the window's geometry saved.
         .with_custom_event_handler(move |event, _| {
             if let Event::LoopDestroyed = event {
                 on_exit.shutdown();
+                tracker_on_exit.save_now(&library_on_exit);
             }
         });
     LaunchBuilder::desktop()
         .with_cfg(config)
         .with_context(Session { player, root, playlists, queries })
-        .with_context(SharedLibrary::new(library, history, settings))
+        .with_context(library)
+        .with_context(tracker)
         .with_context(sorts)
         .with_context(layout)
         .launch(App);
@@ -215,6 +221,7 @@ fn App() -> Element {
     Artwork::use_handler(Source::Playlists, Arc::clone(&session.playlists));
     Artwork::use_handler(Source::Queries, Arc::clone(&session.queries));
     use_devtools_shortcut();
+    use_context::<WindowTracker>().use_following();
     let focus = WindowFocus::use_new();
     use_context_provider(|| focus);
     let remote = use_context_provider(|| Remote(CopyValue::new(session.player.commands().clone())));
