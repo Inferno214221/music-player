@@ -1,9 +1,11 @@
 //! The current track's cover, which is either the one in its album's directory or the one embedded
 //! in the track. They may differ.
 
-use std::path::Path;
+use std::{fs, path::Path};
 
 use lofty::{file::TaggedFileExt, picture::{Picture, PictureType}};
+
+use crate::{model::{self, TrackPath}, player::PlayerState};
 
 /// Which cover is shown for the current track. Without it, the other is shown.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -38,6 +40,51 @@ impl CoverSource {
             CoverSource::Embedded => CoverSource::Directory,
         }
     }
+
+    /// The covers to try for the current track, in order.
+    pub fn candidates_for(self, state: &PlayerState) -> Vec<CoverFile> {
+        let track = state.current_track();
+        self.candidates(track.and_then(|track| track.album().cover()), track.map(|track| track.path()))
+    }
+
+    /// The covers to try for a track at `track`, whose album's directory has the cover at
+    /// `directory`, in order. While the directory's is chosen and there is one, it's the only one,
+    /// so that they don't change with each track of the album.
+    fn candidates(self, directory: Option<&model::PathBuf>, track: Option<&TrackPath>) -> Vec<CoverFile> {
+        let directory = directory.cloned().map(CoverFile::Directory);
+        let embedded = track.cloned().map(CoverFile::Embedded);
+        match self {
+            CoverSource::Directory => directory.or(embedded).into_iter().collect(),
+            CoverSource::Embedded => embedded.into_iter().chain(directory).collect(),
+        }
+    }
+}
+
+/// A cover that may be shown for the current track.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CoverFile {
+    /// The cover in the album's directory, relative to the library's root.
+    Directory(model::PathBuf),
+    /// The cover embedded in the track.
+    Embedded(TrackPath),
+}
+
+impl CoverFile {
+    /// The image, from the library at `root`. `None` if there isn't one or it can't be read.
+    pub fn read(&self, root: &Path) -> Option<Vec<u8>> {
+        match self {
+            CoverFile::Directory(path) => fs::read(root.join(&**path)).ok(),
+            CoverFile::Embedded(track) => EmbeddedCover::read(&root.join(track.as_path())).map(|cover| cover.data),
+        }
+    }
+
+    /// What it's called in messages.
+    pub fn describe(&self) -> String {
+        match self {
+            CoverFile::Directory(path) => path.display().to_string(),
+            CoverFile::Embedded(track) => format!("the cover embedded in {}", track.as_path().display()),
+        }
+    }
 }
 
 /// An image embedded in a track.
@@ -70,7 +117,28 @@ impl EmbeddedCover {
 
 #[cfg(test)]
 mod tests {
-    use super::CoverSource;
+    use std::path::PathBuf;
+
+    use super::{CoverFile, CoverSource};
+    use crate::model::TrackPath;
+
+    #[test]
+    fn the_chosen_cover_is_tried_first() {
+        let directory = PathBuf::from("A/X/cover.jpg").into();
+        let track = TrackPath::from("A/X/1.flac");
+        let (from_directory, embedded) = (CoverFile::Directory(directory), CoverFile::Embedded(track.clone()));
+        let CoverFile::Directory(path) = &from_directory else { unreachable!() };
+
+        // While the directory's is chosen, the track doesn't matter unless it has none.
+        assert_eq!(CoverSource::Directory.candidates(Some(path), Some(&track)), [from_directory.clone()]);
+        assert_eq!(CoverSource::Directory.candidates(None, Some(&track)), [embedded.clone()]);
+        assert_eq!(
+            CoverSource::Embedded.candidates(Some(path), Some(&track)),
+            [embedded.clone(), from_directory.clone()],
+        );
+        assert_eq!(CoverSource::Embedded.candidates(None, Some(&track)), [embedded]);
+        assert_eq!(CoverSource::Embedded.candidates(None, None), []);
+    }
 
     #[test]
     fn sources_round_trip_by_name() {

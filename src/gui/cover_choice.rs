@@ -21,9 +21,14 @@ impl CoverChoice {
         CoverChoice(watch::Sender::new(source))
     }
 
+    /// Follows the choice, such as for the tray icon.
+    pub(super) fn subscribe(&self) -> watch::Receiver<CoverSource> {
+        self.0.subscribe()
+    }
+
     /// The choice, kept up to date, for as long as the component exists.
     pub(super) fn use_current(&self) -> ReadSignal<CoverSource> {
-        use_watch(|| self.0.subscribe())
+        use_watch(|| self.subscribe())
     }
 
     /// Switches to the other cover, and saves the choice in the background.

@@ -11,7 +11,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::{app_request::AppRequest, media_controls::MediaControls, tray::TrayIcon};
 
-use super::{Session, library::SharedLibrary, notices::NoticeList, quit, window_geometry::WindowTracker};
+use super::{Session, cover_choice::CoverChoice, library::SharedLibrary, notices::NoticeList, quit, window_geometry::WindowTracker};
 
 /// Connects the media controls and shows the tray icon, for as long as the component exists, and
 /// acts on what they ask. Closing the window only hides it once the icon is shown, so that it can
@@ -22,6 +22,7 @@ pub(super) fn use_desktop_controls(mut notices: NoticeList) {
     let tracker = use_context::<WindowTracker>();
     let library = use_context::<SharedLibrary>();
     let session = use_context::<Session>();
+    let cover_choice = use_context::<CoverChoice>();
     use_hook({
         let (mut shown, tracker) = (shown.subscribe(), tracker.clone());
         move || {
@@ -56,9 +57,10 @@ pub(super) fn use_desktop_controls(mut notices: NoticeList) {
             }
         });
         spawn({
-            let shown = shown.subscribe();
+            let (shown, cover_source) = (shown.subscribe(), cover_choice.subscribe());
             async move {
-                match TrayIcon::spawn(&session.player, Arc::clone(&session.root), shown, requests).await {
+                let root = Arc::clone(&session.root);
+                match TrayIcon::spawn(&session.player, root, cover_source, shown, requests).await {
                     Ok(icon) => {
                         window().set_close_behavior(WindowCloseBehaviour::WindowHides);
                         icon.run().await;

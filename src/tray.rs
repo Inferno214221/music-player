@@ -2,18 +2,24 @@
 
 use std::{path::Path, sync::Arc};
 
-use image::{ImageReader, ImageResult, Rgba, imageops::FilterType};
+use image::{ImageResult, Rgba, imageops::FilterType};
 use ksni::{Handle, Icon, MenuItem, ToolTip, TrayMethods, menu::StandardItem};
 use tokio::sync::{mpsc, watch};
 
-use crate::{app_request::AppRequest, model::{self, ArcStr}, player::{Command, Commands, Player, PlayerState}};
+use crate::{
+    app_request::AppRequest,
+    cover::{CoverFile, CoverSource},
+    model::ArcStr,
+    player::{Command, Commands, Player, PlayerState},
+};
 
-/// The tray icon, which follows the player and whether the window is shown.
+/// The tray icon, which follows the player, the choice of cover and whether the window is shown.
 pub struct TrayIcon {
     handle: Handle<Item>,
     /// The library's root.
     root: Arc<Path>,
     state: watch::Receiver<PlayerState>,
+    cover_source: watch::Receiver<CoverSource>,
     window_shown: watch::Receiver<bool>,
 }
 
@@ -41,14 +47,9 @@ impl Playing {
             paused: state.paused,
         }
     }
-
-    /// The current album's cover, relative to the library's root.
-    fn cover(state: &PlayerState) -> Option<model::PathBuf> {
-        state.current_track().and_then(|track| track.album().cover().cloned())
-    }
 }
 
-/// The current album's cover, scaled for the tray icon.
+/// The current track's cover, scaled for the tray icon.
 #[derive(Debug, Clone)]
 struct CoverIcon(Icon);
 
@@ -56,24 +57,23 @@ impl CoverIcon {
     /// The length of each side, in pixels. The panel scales it to fit.
     const SIZE: u32 = 64;
 
-    /// Reads `cover` from the library at `root`, if there is one, on a blocking thread. A cover that
-    /// can't be read is left out, and printed.
-    async fn load(root: Arc<Path>, cover: Option<model::PathBuf>) -> Option<Self> {
-        let cover = cover?;
-        let path = root.join(&*cover);
-        match tokio::task::spawn_blocking(move || Self::read(&path)).await {
-            Ok(Ok(icon)) => Some(icon),
-            Ok(Err(error)) => {
-                eprintln!("can't show {} as the tray icon: {error}", cover.display());
-                None
-            },
-            Err(_) => None,
-        }
+    /// The first of `candidates` that can be read from the library at `root`, on a blocking thread.
+    /// A cover that can't be decoded is skipped, and printed.
+    async fn load(root: Arc<Path>, candidates: Vec<CoverFile>) -> Option<Self> {
+        let loaded = tokio::task::spawn_blocking(move || {
+            candidates.iter().find_map(|candidate| {
+                let bytes = candidate.read(&root)?;
+                Self::decode(&bytes)
+                    .inspect_err(|error| eprintln!("can't show {} as the tray icon: {error}", candidate.describe()))
+                    .ok()
+            })
+        });
+        loaded.await.ok().flatten()
     }
 
-    /// Reads the image at `path`, cropped to a square.
-    fn read(path: &Path) -> ImageResult<Self> {
-        let image = ImageReader::open(path)?.with_guessed_format()?.decode()?
+    /// Decodes an image, cropped to a square.
+    fn decode(bytes: &[u8]) -> ImageResult<Self> {
+        let image = image::load_from_memory(bytes)?
             .resize_to_fill(Self::SIZE, Self::SIZE, FilterType::Triangle)
             .into_rgba8();
         let (width, height) = image.dimensions();
@@ -94,57 +94,60 @@ struct Item {
 }
 
 impl TrayIcon {
-    /// Shows the tray icon, which controls `player` of the library at `root`, and sends what else
-    /// it's asked to do to `requests`.
+    /// Shows the tray icon, which controls `player` of the library at `root`, with the cover that
+    /// `cover_source` chooses, and sends what else it's asked to do to `requests`.
     pub async fn spawn(
         player: &Player,
         root: Arc<Path>,
+        cover_source: watch::Receiver<CoverSource>,
         window_shown: watch::Receiver<bool>,
         requests: mpsc::UnboundedSender<AppRequest>,
     ) -> Result<Self, ksni::Error> {
         let state = player.state();
-        let (playing, cover) = {
+        let (playing, candidates) = {
             let state = state.borrow();
-            (Playing::of(&state), Playing::cover(&state))
+            (Playing::of(&state), cover_source.borrow().candidates_for(&state))
         };
         let item = Item {
             commands: player.commands().clone(),
             requests,
             playing,
-            cover: CoverIcon::load(Arc::clone(&root), cover).await,
+            cover: CoverIcon::load(Arc::clone(&root), candidates).await,
             window_shown: *window_shown.borrow(),
         };
         let handle = item.spawn().await?;
-        Ok(TrayIcon { handle, root, state, window_shown })
+        Ok(TrayIcon { handle, root, state, cover_source, window_shown })
     }
 
-    /// Publishes changes until the player stops or whatever sends whether the window is shown does.
+    /// The covers to try for the current track, in order.
+    fn candidates(&self) -> Vec<CoverFile> {
+        self.cover_source.borrow().candidates_for(&self.state.borrow())
+    }
+
+    /// Publishes changes until the player stops, or whatever sends the choice of cover or whether
+    /// the window is shown does.
     pub async fn run(mut self) {
-        let (mut playing, mut cover) = {
-            let state = self.state.borrow_and_update();
-            (Playing::of(&state), Playing::cover(&state))
-        };
+        let mut playing = Playing::of(&self.state.borrow_and_update());
+        self.cover_source.borrow_and_update();
+        let mut candidates = self.candidates();
         loop {
             tokio::select! {
                 changed = self.state.changed() => {
                     if changed.is_err() {
                         return;
                     }
-                    let (now, now_cover) = {
-                        let state = self.state.borrow_and_update();
-                        (Playing::of(&state), Playing::cover(&state))
-                    };
+                    let now = Playing::of(&self.state.borrow_and_update());
                     // The state changes far more often than what the icon shows of it.
                     if now != playing {
                         playing = now.clone();
                         self.handle.update(|item| item.playing = now).await;
                     }
-                    // Read here rather than in a task of its own, so that covers are shown in order.
-                    if now_cover != cover {
-                        cover = now_cover.clone();
-                        let icon = CoverIcon::load(Arc::clone(&self.root), now_cover).await;
-                        self.handle.update(|item| item.cover = icon).await;
+                },
+                changed = self.cover_source.changed() => {
+                    if changed.is_err() {
+                        return;
                     }
+                    self.cover_source.borrow_and_update();
                 },
                 changed = self.window_shown.changed() => {
                     if changed.is_err() {
@@ -152,7 +155,15 @@ impl TrayIcon {
                     }
                     let shown = *self.window_shown.borrow_and_update();
                     self.handle.update(|item| item.window_shown = shown).await;
+                    continue;
                 },
+            }
+            // Read here rather than in a task of its own, so that covers are shown in order.
+            let now = self.candidates();
+            if now != candidates {
+                candidates = now.clone();
+                let icon = CoverIcon::load(Arc::clone(&self.root), now).await;
+                self.handle.update(|item| item.cover = icon).await;
             }
         }
     }
@@ -252,7 +263,7 @@ mod tests {
         // Saved as a PNG, despite the name, as some covers are.
         image.save_with_format(&path, image::ImageFormat::Png).unwrap();
 
-        let CoverIcon(icon) = CoverIcon::read(&path).unwrap();
+        let CoverIcon(icon) = CoverIcon::decode(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!((icon.width, icon.height), (64, 64));
         assert_eq!(icon.data.len(), 64 * 64 * 4);
         let centre = (32 * 64 + 32) * 4;
