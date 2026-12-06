@@ -450,8 +450,8 @@ Not reused:
    2. Queries in the Playlists tab, with the filter's Queries option, and a page for each, showing its results or its error, with Enqueue, Shuffle and the right-click menu. (done 2026-12-05)
    3. Creating, renaming and deleting queries, and their images. (done 2026-12-05)
    4. The editor on a query's page, and opening the file in the default editor, from the page and the right-click menu. (done 2026-12-06)
-8. **Further modifiers**: track and duration limits, and nesting in the GUI.
-9. **Suspend to background**: provide a tray icon and continue playback when main window is closed.
+8. **Suspend to background**: provide a tray icon and continue playback when main window is closed.
+9. **Further modifiers** (suspended 2026-12-06, and may not be needed): track and duration limits, and nesting in the GUI.
 
 ### Future, low priority
 
