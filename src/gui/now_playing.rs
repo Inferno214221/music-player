@@ -2,8 +2,17 @@ use std::time::Duration;
 
 use dioxus::prelude::*;
 
-use super::{Live, Remote, artwork::ArtworkImage, format_time, icons::{Icon, ThemeIcon}};
-use crate::{audio::Volume, player::Command};
+use super::{
+    Live,
+    Remote,
+    artwork::{ArtworkImage, Source},
+    cover_choice::CoverChoice,
+    format_time,
+    icons::{Icon, ThemeIcon},
+    library::SharedLibrary,
+    notices::NoticeList,
+};
+use crate::{audio::Volume, cover::CoverSource, player::Command};
 
 /// The current track and its controls, at the top of the sidebar. While the queue is expanded, it
 /// is a single row, without the stop and settings buttons, seek bar or settings.
@@ -26,20 +35,31 @@ pub(super) fn NowPlaying(queue_expanded: bool) -> Element {
     }
 }
 
-/// The cover of the current track's album.
+/// The current track's cover: the chosen one of its album directory's and its embedded one, or else
+/// the other, or else a placeholder.
 #[component]
 fn Cover() -> Element {
     let Live { state, .. } = use_context();
-    let path = state.read()
-        .current_track()
-        .and_then(|track| track.album().cover())
-        .map(|cover| cover.to_path_buf());
+    let source = use_context::<CoverChoice>().use_current();
+    let state = state.read();
+    let track = state.current_track();
+    let directory = track.and_then(|track| track.album().cover()).map(|cover| cover.to_path_buf());
+    let embedded = track.map(|track| track.path().as_path().to_path_buf());
+    let directory_image = |fallback| rsx! {
+        ArtworkImage { path: directory.clone(), class: "cover", fallback }
+    };
+    let embedded_image = |fallback| rsx! {
+        ArtworkImage { path: embedded.clone(), class: "cover", source: Source::Embedded, fallback }
+    };
 
     // As a direct flex item, WebKit makes the cover as tall as the whole panel is wide, ignoring
     // its padding. Within a block, it is square.
     rsx! {
         div { class: "cover-frame",
-            ArtworkImage { path, class: "cover" }
+            match source() {
+                CoverSource::Directory => directory_image(Some(embedded_image(None))),
+                CoverSource::Embedded => embedded_image(Some(directory_image(None))),
+            }
         }
     }
 }
@@ -161,13 +181,18 @@ fn SeekBar() -> Element {
     }
 }
 
-/// The volume slider, labelled by an icon that reflects the volume.
+/// The volume slider, labelled by an icon that reflects the volume, and the cover toggle.
 #[component]
 fn Settings() -> Element {
     let remote = use_context::<Remote>();
     let Live { state, .. } = use_context();
+    let cover_choice = use_context::<CoverChoice>();
+    let source = cover_choice.use_current();
+    let library = use_context::<SharedLibrary>();
+    let notices = use_context::<NoticeList>();
     let volume = state.read().volume;
     let percent = (volume.position() * 100.0).round();
+    let embedded = source() == CoverSource::Embedded;
 
     rsx! {
         div { class: "settings",
@@ -186,6 +211,13 @@ fn Settings() -> Element {
                 },
             }
             span { class: "percent", "{percent}%" }
+            // Highlighted while the embedded cover is chosen.
+            button {
+                class: if embedded { "setting-toggle open" } else { "setting-toggle" },
+                title: if embedded { "Show Album Cover" } else { "Show Embedded Cover" },
+                onclick: move |_| cover_choice.toggle(library.clone(), notices),
+                ThemeIcon { icon: Icon::Cover }
+            }
         }
     }
 }

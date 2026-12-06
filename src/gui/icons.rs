@@ -50,10 +50,12 @@ pub(super) enum Icon {
     Clear,
     /// Showing or hiding the settings.
     Settings,
+    /// Switching between the album directory's cover and the embedded one.
+    Cover,
 }
 
 impl Icon {
-    const ALL: [Icon; 29] = [
+    const ALL: [Icon; 30] = [
         Icon::SkipBackward,
         Icon::Play,
         Icon::Pause,
@@ -83,6 +85,7 @@ impl Icon {
         Icon::Reload,
         Icon::Clear,
         Icon::Settings,
+        Icon::Cover,
     ];
 
     /// The name of the icon handler, which is the first part of each icon's URL.
@@ -120,6 +123,7 @@ impl Icon {
             Icon::Reload => "view-refresh-symbolic",
             Icon::Clear => "edit-clear-all-symbolic",
             Icon::Settings => "open-menu-symbolic",
+            Icon::Cover => "image-x-generic-symbolic",
         }
     }
 
@@ -154,6 +158,7 @@ impl Icon {
             Icon::Reload => "⟳",
             Icon::Clear => "⌫",
             Icon::Settings => "☰",
+            Icon::Cover => "▣",
         }
     }
 

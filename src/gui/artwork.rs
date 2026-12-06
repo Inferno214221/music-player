@@ -17,6 +17,7 @@ use dioxus::{
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 
 use super::icons::{Icon, ThemeIcon};
+use crate::cover::EmbeddedCover;
 
 /// A directory that images are served from, each by its own asset handler.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -28,6 +29,8 @@ pub(super) enum Source {
     Playlists,
     /// The library's queries, in its data directory.
     Queries,
+    /// The covers embedded in the library's tracks, each by the track's path.
+    Embedded,
 }
 
 impl Source {
@@ -37,6 +40,26 @@ impl Source {
             Source::Library => "artwork",
             Source::Playlists => "playlist-image",
             Source::Queries => "query-image",
+            Source::Embedded => "embedded-cover",
+        }
+    }
+
+    /// Whether it serves the file at `path`: an image, or a track for embedded covers.
+    fn serves(self, path: &Path) -> bool {
+        match self {
+            Source::Embedded => {
+                path.extension().and_then(|extension| extension.to_str())
+                    .is_some_and(|extension| matches!(extension, "flac" | "mp3"))
+            },
+            _ => Artwork::mime(path).is_some(),
+        }
+    }
+
+    /// Reads the image for the file at `path`, with its MIME type if it's known.
+    fn read(self, path: &Path) -> Option<(Vec<u8>, Option<String>)> {
+        match self {
+            Source::Embedded => EmbeddedCover::read(path).map(|cover| (cover.data, cover.mime)),
+            _ => Some((fs::read(path).ok()?, Some(Artwork::mime(path)?.to_owned()))),
         }
     }
 }
@@ -82,30 +105,29 @@ impl Artwork {
         }
     }
 
-    /// The file that a URL refers to, provided that it is an image within the source's directory.
+    /// The file that a URL refers to, provided that it is within the source's directory and is one
+    /// that the source serves.
     ///
     /// This is decided from the path alone. Canonicalising would break libraries that contain
     /// symlinks, because their targets can be elsewhere.
-    fn resolve(&self, url_path: &str) -> Option<(PathBuf, &'static str)> {
+    fn resolve(&self, url_path: &str) -> Option<PathBuf> {
         let encoded = url_path.strip_prefix('/')?
             .strip_prefix(self.source.handler())?
             .strip_prefix('/')?;
         let decoded = percent_decode_str(encoded).decode_utf8().ok()?;
         let path = Path::new(decoded.as_ref());
         let is_inside = path.components().all(|part| matches!(part, Component::Normal(_)));
-        if !is_inside {
-            return None;
-        }
-        Some((self.root.join(path), Self::mime(path)?))
+        (is_inside && self.source.serves(path)).then(|| self.root.join(path))
     }
 
     fn respond(&self, url_path: &str, responder: RequestAsyncResponder) {
-        let resolved = self.resolve(url_path);
+        let (resolved, source) = (self.resolve(url_path), self.source);
         // Handlers run on the UI thread, so reading the file must not.
         tokio::task::spawn_blocking(move || {
-            let image = resolved.and_then(|(path, mime)| Some((fs::read(path).ok()?, mime)));
-            let response = match image {
-                Some((bytes, mime)) => Response::builder().header("Content-Type", mime).body(bytes),
+            let response = match resolved.and_then(|path| source.read(&path)) {
+                Some((bytes, Some(mime))) => Response::builder().header("Content-Type", mime).body(bytes),
+                // The webview works out the type itself.
+                Some((bytes, None)) => Response::builder().body(bytes),
                 None => Response::builder().status(StatusCode::NOT_FOUND).body(Vec::new()),
             };
             responder.respond(response.expect("the response is always valid"));
@@ -169,7 +191,7 @@ mod tests {
     fn urls_round_trip() {
         for path in ["A & B/x.jpg", "100%/a#b?c.png", "Sigur Rós/'(“x”)_ +.jpg", "a%2Fb/x.jpg"] {
             let path = Path::new(path);
-            let resolved = artwork().resolve(&Artwork::url(Source::Library, path)).map(|(path, _)| path);
+            let resolved = artwork().resolve(&Artwork::url(Source::Library, path));
             assert_eq!(resolved, Some(Path::new("/library").join(path)));
         }
     }
@@ -177,13 +199,20 @@ mod tests {
     #[test]
     fn each_source_serves_only_its_own_urls() {
         let url = Artwork::url(Source::Playlists, Path::new("Road_ Trip.svg"));
-        assert_eq!(
-            playlists().resolve(&url),
-            Some((Path::new("/data/playlists/Road_ Trip.svg").to_path_buf(), "image/svg+xml")),
-        );
+        assert_eq!(playlists().resolve(&url), Some(Path::new("/data/playlists/Road_ Trip.svg").to_path_buf()));
         assert_eq!(artwork().resolve(&url), None);
         assert_eq!(playlists().resolve(&Artwork::url(Source::Library, Path::new("x.jpg"))), None);
         assert_eq!(playlists().resolve("/playlist-image/../x.jpg"), None);
+    }
+
+    #[test]
+    fn embedded_covers_are_served_by_their_tracks() {
+        let embedded = Artwork { source: Source::Embedded, root: Path::new("/library").into() };
+        let track = Path::new("A/X/1 - Song.flac");
+        assert_eq!(embedded.resolve(&Artwork::url(Source::Embedded, track)), Some(Path::new("/library").join(track)));
+        assert_eq!(embedded.resolve(&Artwork::url(Source::Embedded, Path::new("A/X/cover.jpg"))), None);
+        assert_eq!(artwork().resolve(&Artwork::url(Source::Library, track)), None);
+        assert_eq!(embedded.resolve("/embedded-cover/../x.flac"), None);
     }
 
     #[test]

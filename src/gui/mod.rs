@@ -2,6 +2,7 @@
 
 mod artwork;
 mod content;
+mod cover_choice;
 mod desktop;
 mod enqueue;
 mod grids;
@@ -41,7 +42,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedLibrary, library_drag::LibraryDrag, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}, window_geometry::{WindowGeometry, WindowTracker}};
+use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedLibrary, library_drag::LibraryDrag, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}, window_geometry::{WindowGeometry, WindowTracker}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -123,6 +124,7 @@ pub fn launch(player: Player, mut library: Library) -> Result<(), storage::Error
     let sorts = SavedSorts::load(&mut settings);
     let layout = SavedLayout::load(&mut settings);
     let geometry = WindowGeometry::load(&mut settings);
+    let cover_choice = CoverChoice::load(&mut settings);
     let root = library.root().into();
     let playlists = PlaylistFile::dir(library.data_dir()).into();
     let queries = QueryFile::dir(library.data_dir()).into();
@@ -154,6 +156,7 @@ pub fn launch(player: Player, mut library: Library) -> Result<(), storage::Error
         .with_context(Session { player, root, playlists, queries })
         .with_context(library)
         .with_context(tracker)
+        .with_context(cover_choice)
         .with_context(sorts)
         .with_context(layout)
         .launch(App);
@@ -220,6 +223,7 @@ fn App() -> Element {
     Artwork::use_handler(Source::Library, Arc::clone(&session.root));
     Artwork::use_handler(Source::Playlists, Arc::clone(&session.playlists));
     Artwork::use_handler(Source::Queries, Arc::clone(&session.queries));
+    Artwork::use_handler(Source::Embedded, Arc::clone(&session.root));
     icons::Icon::use_handler();
     use_devtools_shortcut();
     use_context::<WindowTracker>().use_following();
