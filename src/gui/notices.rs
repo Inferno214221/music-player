@@ -56,11 +56,22 @@ impl Default for NoticeList {
     }
 }
 
+/// Text with its first letter in upper case. Messages are often built from errors, whose text starts
+/// in lower case, as is usual in Rust, but they are shown in sentence case.
+pub(super) fn sentence_case(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
 impl NoticeList {
+    /// Adds a notice, in sentence case.
     pub(super) fn push(&mut self, level: Level, text: String) {
         let id = *self.next_id.read();
         *self.next_id.write() += 1;
-        self.notices.write().push(Notice { id, level, text });
+        self.notices.write().push(Notice { id, level, text: sentence_case(&text) });
     }
 
     pub(super) fn info(&mut self, text: String) {
@@ -94,7 +105,7 @@ pub(super) fn Notices() -> Element {
     rsx! {
         div { class: "notices",
             if notices.len() > 1 {
-                button { class: "dismiss-all", onclick: move |_| list.clear(), "Dismiss all" }
+                button { class: "dismiss-all", onclick: move |_| list.clear(), "Dismiss All" }
             }
             for notice in notices.iter() {
                 div { key: "{notice.id}", class: "notice {notice.level.class()}",
@@ -110,5 +121,18 @@ pub(super) fn Notices() -> Element {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sentence_case;
+
+    #[test]
+    fn only_the_first_letter_is_capitalised() {
+        assert_eq!(sentence_case("can't save the query: no such file"), "Can't save the query: no such file");
+        assert_eq!(sentence_case("Already capitalised"), "Already capitalised");
+        assert_eq!(sentence_case("éclair"), "Éclair");
+        assert_eq!(sentence_case(""), "");
     }
 }

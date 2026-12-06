@@ -17,7 +17,7 @@ use super::{
     library::{SharedLibrary, loaded, use_query},
     library_drag::LibraryDrag,
     navigation::{Navigator, View},
-    notices::NoticeList,
+    notices::{NoticeList, sentence_case},
     pages::{BackButton, EnqueueButtons},
     playlists::{DeletePopup, Image, ImagePicker, PlaylistChanges, RenamePopup, SavedFile},
 };
@@ -200,7 +200,7 @@ pub(super) fn QueryPage(file: QueryFile) -> Element {
                         QueryEditor { file: file.clone(), saved: sql.clone(), onreload: move |_| reloads += 1 }
                     }
                     match results {
-                        Err(error) => rsx! { div { class: "status", {error.as_str()} } },
+                        Err(error) => rsx! { div { class: "status", {sentence_case(error)} } },
                         Ok(results) => rsx! {
                             if results.missing > 0 {
                                 div { class: "status", {missing_text(results.missing)} }

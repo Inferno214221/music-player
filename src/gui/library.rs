@@ -4,6 +4,7 @@ use derive_more::{Display, Error, From};
 use diesel::QueryResult;
 use dioxus::prelude::*;
 
+use super::notices::sentence_case;
 use crate::{history::History, library::Library, playlist::PlaylistError, state::Settings, storage};
 
 #[derive(Debug, Display, Error, From)]
@@ -127,7 +128,7 @@ pub(super) fn loaded<T>(
 ) -> Element {
     match rows {
         None => rsx! { div { class: "status", "Loading..." } },
-        Some(Err(error)) => rsx! { div { class: "status", "{error}" } },
+        Some(Err(error)) => rsx! { div { class: "status", {sentence_case(&error.to_string())} } },
         Some(Ok(rows)) => show(rows),
     }
 }

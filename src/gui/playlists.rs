@@ -267,11 +267,11 @@ pub(super) enum SavedFile {
 }
 
 impl SavedFile {
-    /// What it is, as in "Rename playlist".
+    /// What it is, as in "Rename Playlist", in title case.
     pub(super) fn noun(&self) -> &'static str {
         match self {
-            SavedFile::Playlist(_) => "playlist",
-            SavedFile::Query(_) => "query",
+            SavedFile::Playlist(_) => "Playlist",
+            SavedFile::Query(_) => "Query",
         }
     }
 
@@ -392,7 +392,7 @@ pub(super) fn PlaylistFilterControls() -> Element {
                     {each.label()}
                 }
             }
-            button { class: "tab new", title: "Create a playlist", onclick: move |_| creating.set(true), "New" }
+            button { class: "tab new", title: "Create a playlist or query", onclick: move |_| creating.set(true), "New" }
         }
     }
 }
@@ -519,7 +519,7 @@ fn NewPlaylistPopup(onclose: EventHandler) -> Element {
 
     rsx! {
         NamePopup {
-            title: "New playlist or query",
+            title: "New Playlist or Query",
             confirm: "Create",
             initial: String::new(),
             kinds: &NewKind::ALL,
@@ -689,7 +689,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                                 button {
                                     class: "action",
                                     onclick: move |_| rows.change(EntryChange::Remove(Removal::Missing)),
-                                    "Remove missing tracks"
+                                    "Remove Missing Tracks"
                                 }
                             }
                         } else if tracks.is_empty() {
@@ -807,7 +807,7 @@ pub(super) fn ImagePicker(file: SavedFile, image: Option<Image>, onchange: Event
 
     rsx! {
         div { class: "image-picker",
-            label { title: "Choose an image",
+            label { title: "Choose Image",
                 input {
                     r#type: "file",
                     accept: ".jpg,.jpeg,.png,.webp,.svg",
@@ -829,7 +829,7 @@ pub(super) fn ImagePicker(file: SavedFile, image: Option<Image>, onchange: Event
             if has_image {
                 button {
                     class: "remove-image",
-                    title: "Remove the image",
+                    title: "Remove Image",
                     onclick: {
                         let (library, file) = (library.clone(), file.clone());
                         move |_| {
@@ -1016,7 +1016,7 @@ fn list_tracks(tracks: &[(EntryRef, Arc<Play>)], mut rows: Rows) -> Element {
                             "{track.album().title()}"
                         }
                         span { class: "time", {format_time(*track.duration())} }
-                        {rows.remove_button(Removal::Entry(entry.clone()), "Remove from the playlist")}
+                        {rows.remove_button(Removal::Entry(entry.clone()), "Remove from Playlist")}
                     }
                 }
             }
@@ -1115,7 +1115,7 @@ fn album_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
                                 }
                             }
                             span { class: "time", {format_time(*track.duration())} }
-                            {rows.remove_button(Removal::Entry(entry.clone()), "Remove from the playlist")}
+                            {rows.remove_button(Removal::Entry(entry.clone()), "Remove from Playlist")}
                         }
                     }
                 }

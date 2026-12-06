@@ -178,7 +178,7 @@ fn QueueToggle(expanded: Signal<bool>) -> Element {
     rsx! {
         button {
             class: "toggle",
-            title: if expanded() { "Collapse queue" } else { "Expand queue" },
+            title: if expanded() { "Collapse Queue" } else { "Expand Queue" },
             onclick: move |_| {
                 expanded.toggle();
                 SavedLayout::save_queue_expanded(library.clone(), notices, expanded());
@@ -311,7 +311,7 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                     // A playlist's entries are already as small as they can be.
                     if entry.tracks().len() > 1 && opened.is_none() {
                         button {
-                            title: "Replace with an entry for each track",
+                            title: "Decompose: replace with an entry for each track",
                             onclick: move |_| remote.send(Command::Decompose(id)),
                             ThemeIcon { icon: Icon::Decompose }
                         }
@@ -319,8 +319,8 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                     if let Some(remove) = remove.clone() {
                         button {
                             title: match &remove {
-                                Remove::FromQueue(_) => "Remove from the queue",
-                                Remove::FromPlaylist(..) => "Remove from the playlist",
+                                Remove::FromQueue(_) => "Remove from Queue",
+                                Remove::FromPlaylist(..) => "Remove from Playlist",
                             },
                             onclick: move |event| {
                                 // Otherwise, a single track would also be selected.

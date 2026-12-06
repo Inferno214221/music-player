@@ -108,7 +108,7 @@ pub(super) fn ArtistPage(dir: ArtistDir) -> Element {
                     div { class: "hero-foot",
                         button {
                             class: "hero-name",
-                            title: "Every song",
+                            title: "Every Song",
                             onclick: {
                                 let view = View::ArtistSongs(dir.clone());
                                 move |_| navigator.open(view.clone())

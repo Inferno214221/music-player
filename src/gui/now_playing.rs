@@ -114,7 +114,7 @@ fn VolumeToggle(shown: Signal<bool>) -> Element {
     rsx! {
         button {
             class: if shown() { "open" },
-            title: if shown() { "Hide volume" } else { "Show volume" },
+            title: if shown() { "Hide Volume" } else { "Show Volume" },
             onclick: move |_| shown.toggle(),
             ThemeIcon { icon }
         }

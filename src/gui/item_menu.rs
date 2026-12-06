@@ -160,7 +160,7 @@ pub(super) fn ItemMenus() -> Element {
     }
 }
 
-/// Enqueue, Shuffle, "Add to playlist", Remove where the item can be removed from what shows it,
+/// Enqueue, Shuffle, "Add to Playlist", Remove where the item can be removed from what shows it,
 /// "Edit in Sidebar" for a playlist, "Open in Editor" for a query, and Delete for either, at the
 /// pointer. Pressing anywhere outside it, or Escape, closes it.
 #[component]

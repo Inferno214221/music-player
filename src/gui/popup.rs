@@ -2,6 +2,8 @@
 
 use dioxus::prelude::*;
 
+use super::notices::sentence_case;
+
 /// A popup with a title, over the rest of the window, which is dimmed. Selecting outside it, or
 /// pressing Escape within it, cancels it.
 ///
@@ -60,7 +62,7 @@ pub(super) fn Popup(
 pub(super) fn PopupError(error: Option<String>) -> Element {
     rsx! {
         if let Some(error) = error {
-            div { class: "popup-error", {error} }
+            div { class: "popup-error", {sentence_case(&error)} }
         }
     }
 }
