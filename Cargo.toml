@@ -11,6 +11,7 @@ diesel = { version = "2.4.0", features = ["sqlite"] }
 diesel_migrations = { version = "2.4.0", features = ["sqlite"] }
 dioxus = { version = "0.7.10", default-features = false, features = ["desktop", "document", "hooks", "html", "launch", "macro", "signals"] }
 fastrand = "2.5.0"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 ksni = "0.3.8"
 lofty = "0.25.5"
 mpris-server = { version = "0.11.0", default-features = false, features = ["tokio"] }

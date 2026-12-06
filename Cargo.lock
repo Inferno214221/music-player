@@ -2973,6 +2973,7 @@ dependencies = [
  "diesel_migrations",
  "dioxus",
  "fastrand",
+ "image",
  "ksni",
  "lofty",
  "mpris-server",

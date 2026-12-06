@@ -1,6 +1,6 @@
 //! The tray icon, which lets the window be hidden while the player carries on.
 
-use std::rc::Rc;
+use std::{rc::Rc, sync::Arc};
 
 use dioxus::{
     desktop::{WindowCloseBehaviour, tao::event::{Event, WindowEvent}, use_wry_event_handler, window},
@@ -43,7 +43,7 @@ pub(super) fn use_tray_icon(mut notices: NoticeList) {
     use_hook(move || {
         spawn(async move {
             let (requests, mut received) = mpsc::unbounded_channel();
-            let icon = match TrayIcon::spawn(&session.player, shown.subscribe(), requests).await {
+            let icon = match TrayIcon::spawn(&session.player, Arc::clone(&session.root), shown.subscribe(), requests).await {
                 Ok(icon) => icon,
                 Err(error) => {
                     notices.error(format!("can't show the tray icon: {error}"));
