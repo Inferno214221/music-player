@@ -7,7 +7,7 @@ use super::{
     Remote,
     enqueue::Enqueuer,
     format_time,
-    icons::{Icon, ThemeIcon},
+    icons::{Icon, IconAction, ThemeIcon},
     item_menu::{ItemMenu, Remove, Target},
     layout::SavedLayout,
     library::SharedLibrary,
@@ -116,16 +116,19 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
                 }
                 div { class: "queue-actions",
                     if opened.is_some() {
-                        button {
-                            class: "clear",
-                            title: "Bring the queue back",
+                        IconAction {
+                            icon: Icon::Close,
+                            name: "Close",
+                            description: "bring the queue back",
+                            class: "queue-action",
                             onclick: move |_| sidebar_playlist.close(),
-                            "Close"
                         }
                     } else if !entries.is_empty() {
-                        button {
-                            class: "save",
-                            title: "Save every track, including played ones, to a playlist",
+                        IconAction {
+                            icon: Icon::Save,
+                            name: "Save",
+                            description: "save every track, including played ones, to a playlist",
+                            class: "queue-action",
                             onclick: move |_| {
                                 // Read when selected, as the queue can change in between.
                                 let tracks = live.read().queue.entries().iter()
@@ -134,13 +137,13 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
                                     .collect();
                                 item_menu.add_to_playlist(Target::Tracks(tracks));
                             },
-                            "Save"
                         }
-                        button {
-                            class: "clear",
-                            title: "Remove every entry",
+                        IconAction {
+                            icon: Icon::Clear,
+                            name: "Clear",
+                            description: "remove every entry",
+                            class: "queue-action",
                             onclick: move |_| remote.send(Command::Clear),
-                            "Clear"
                         }
                     }
                     QueueToggle { expanded }

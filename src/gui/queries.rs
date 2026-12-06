@@ -12,6 +12,7 @@ use super::{
     enqueue::Enqueuer,
     format_time,
     grids::{AlbumTile, ArtistTile},
+    icons::{Icon, IconAction},
     item_menu::ItemMenu,
     library::{SharedLibrary, loaded, use_query},
     library_drag::LibraryDrag,
@@ -183,15 +184,15 @@ pub(super) fn QueryPage(file: QueryFile) -> Element {
                         }
                         div { class: "album-actions",
                             div { class: "play-buttons",
-                                button {
-                                    class: "action",
+                                IconAction {
+                                    icon: Icon::Rename,
+                                    name: "Rename",
                                     onclick: move |_| popup.set(Some(PagePopup::Rename)),
-                                    "Rename"
                                 }
-                                button {
-                                    class: "action",
+                                IconAction {
+                                    icon: Icon::Delete,
+                                    name: "Delete",
                                     onclick: move |_| popup.set(Some(PagePopup::Delete)),
-                                    "Delete"
                                 }
                             }
                             EnqueueButtons { item: item.clone() }
@@ -237,10 +238,11 @@ fn QueryEditor(file: QueryFile, saved: String, onreload: EventHandler) -> Elemen
                 oninput: move |event| draft.set(Some(event.value())),
             }
             div { class: "query-editor-buttons",
-                button {
-                    class: "action",
+                IconAction {
+                    icon: Icon::Save,
+                    name: "Save",
+                    description: "save the SQL, then run it",
                     disabled: !changed,
-                    title: "Save the SQL, then run it",
                     onclick: {
                         let (library, file) = (library.clone(), file.clone());
                         move |_| {
@@ -257,29 +259,28 @@ fn QueryEditor(file: QueryFile, saved: String, onreload: EventHandler) -> Elemen
                             });
                         }
                     },
-                    "Save"
                 }
-                button {
-                    class: "action",
+                IconAction {
+                    icon: Icon::Revert,
+                    name: "Revert",
+                    description: "undo the changes since it was saved",
                     disabled: !changed,
-                    title: "Undo the changes since it was saved",
                     onclick: move |_| draft.set(None),
-                    "Revert"
                 }
-                button {
-                    class: "action",
-                    title: "Open the file in the default application for it",
+                IconAction {
+                    icon: Icon::OpenInEditor,
+                    name: "Open in Editor",
+                    description: "open the file in the default application for it",
                     onclick: {
                         let (library, file) = (library.clone(), file.clone());
                         move |_| open_in_editor(library.clone(), notices, file.clone())
                     },
-                    "Open in Editor"
                 }
-                button {
-                    class: "action",
-                    title: "Read and run it again, in case it was changed elsewhere",
+                IconAction {
+                    icon: Icon::Reload,
+                    name: "Reload",
+                    description: "read and run it again, in case it was changed elsewhere",
                     onclick: move |_| onreload.call(()),
-                    "Reload"
                 }
             }
         }

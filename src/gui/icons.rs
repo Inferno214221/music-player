@@ -39,10 +39,19 @@ pub(super) enum Icon {
     Close,
     /// In place of missing artwork.
     Music,
+    Enqueue,
+    EditInSidebar,
+    Rename,
+    Delete,
+    Save,
+    Revert,
+    OpenInEditor,
+    Reload,
+    Clear,
 }
 
 impl Icon {
-    const ALL: [Icon; 19] = [
+    const ALL: [Icon; 28] = [
         Icon::SkipBackward,
         Icon::Play,
         Icon::Pause,
@@ -62,6 +71,15 @@ impl Icon {
         Icon::Remove,
         Icon::Close,
         Icon::Music,
+        Icon::Enqueue,
+        Icon::EditInSidebar,
+        Icon::Rename,
+        Icon::Delete,
+        Icon::Save,
+        Icon::Revert,
+        Icon::OpenInEditor,
+        Icon::Reload,
+        Icon::Clear,
     ];
 
     /// The name of the icon handler, which is the first part of each icon's URL.
@@ -89,10 +107,19 @@ impl Icon {
             Icon::Remove => "list-remove-symbolic",
             Icon::Close => "window-close-symbolic",
             Icon::Music => "audio-x-generic-symbolic",
+            Icon::Enqueue => "list-add-symbolic",
+            Icon::EditInSidebar => "sidebar-show-symbolic",
+            Icon::Rename => "document-edit-symbolic",
+            Icon::Delete => "edit-delete-symbolic",
+            Icon::Save => "document-save-symbolic",
+            Icon::Revert => "document-revert-symbolic",
+            Icon::OpenInEditor => "text-editor-symbolic",
+            Icon::Reload => "view-refresh-symbolic",
+            Icon::Clear => "edit-clear-all-symbolic",
         }
     }
 
-    /// What is shown instead, when no icon theme has it.
+    /// What is shown instead, when no icon theme has it. An [`IconAction`] shows its name instead.
     const fn fallback(self) -> &'static str {
         match self {
             Icon::SkipBackward => "⏮",
@@ -113,7 +140,21 @@ impl Icon {
             Icon::Decompose => "⇉",
             Icon::Remove | Icon::Close => "×",
             Icon::Music => "♪",
+            Icon::Enqueue => "+",
+            Icon::EditInSidebar => "◧",
+            Icon::Rename => "✎",
+            Icon::Delete => "−",
+            Icon::Save => "↓",
+            Icon::Revert => "↶",
+            Icon::OpenInEditor => "↗",
+            Icon::Reload => "⟳",
+            Icon::Clear => "⌫",
         }
+    }
+
+    /// Whether an icon theme has it. GTK keeps what it looked up, so this is cheap.
+    fn is_available(self) -> bool {
+        self.file().is_some()
     }
 
     fn from_name(name: &str) -> Option<Self> {
@@ -159,12 +200,43 @@ impl Icon {
 /// An icon, drawn in the text colour at the size of the text, or its fallback without one.
 #[component]
 pub(super) fn ThemeIcon(icon: Icon) -> Element {
-    // Looked up again here, so that a missing icon shows its fallback rather than nothing. GTK
-    // keeps what it looked up, so this is cheap.
-    if icon.file().is_some() {
+    // Looked up here as well as when it's served, so that a missing icon shows its fallback rather
+    // than nothing.
+    if icon.is_available() {
         rsx! { span { class: "icon", style: "--icon: url({icon.url()})" } }
     } else {
         rsx! { span { class: "icon-fallback", {icon.fallback()} } }
+    }
+}
+
+/// An action shown as its icon, with its name and any description as its tooltip, such as "Save:
+/// save the SQL, then run it". Without the icon, its name is shown instead.
+#[component]
+pub(super) fn IconAction(
+    icon: Icon,
+    #[props(into)] name: String,
+    /// Starts in lower case, as it follows the name.
+    description: Option<&'static str>,
+    #[props(default = "action")] class: &'static str,
+    #[props(default)] disabled: bool,
+    onclick: EventHandler<MouseEvent>,
+) -> Element {
+    let title = match description {
+        Some(description) => format!("{name}: {description}"),
+        None => name.clone(),
+    };
+    rsx! {
+        button {
+            class: "{class} icon-action",
+            disabled,
+            title,
+            onclick: move |event| onclick.call(event),
+            if icon.is_available() {
+                ThemeIcon { icon }
+            } else {
+                "{name}"
+            }
+        }
     }
 }
 

@@ -8,7 +8,7 @@ use super::{
     TrackSummary,
     artwork::{ArtworkImage, Source},
     enqueue::Enqueuer,
-    icons::{Icon, ThemeIcon},
+    icons::{Icon, IconAction, ThemeIcon},
     format_time,
     item_menu::{ItemMenu, Remove},
     library::{SharedLibrary, loaded, use_query},
@@ -656,25 +656,25 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                             }
                             div { class: "album-actions",
                                 div { class: "play-buttons",
-                                    button {
-                                        class: "action",
+                                    IconAction {
+                                        icon: Icon::EditInSidebar,
+                                        name: "Edit in Sidebar",
+                                        description: Some(if is_open { "already open in the sidebar" } else { "edit it in place of the queue" }),
                                         disabled: is_open,
-                                        title: if is_open { "Already open in the sidebar" } else { "Edit it in place of the queue" },
                                         onclick: {
                                             let file = file.clone();
                                             move |_| sidebar_playlist.open(file.clone())
                                         },
-                                        "Edit in Sidebar"
                                     }
-                                    button {
-                                        class: "action",
+                                    IconAction {
+                                        icon: Icon::Rename,
+                                        name: "Rename",
                                         onclick: move |_| popup.set(Some(PagePopup::Rename)),
-                                        "Rename"
                                     }
-                                    button {
-                                        class: "action",
+                                    IconAction {
+                                        icon: Icon::Delete,
+                                        name: "Delete",
                                         onclick: move |_| popup.set(Some(PagePopup::Delete)),
-                                        "Delete"
                                     }
                                 }
                                 EnqueueButtons { item }

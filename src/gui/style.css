@@ -153,15 +153,10 @@ input[type="range"] {
     white-space: nowrap;
 }
 
-.save,
-.clear {
-    padding: 2px 8px;
-    font-size: 0.9em;
-}
-
-/* Expands or collapses the queue. */
+/* The queue's actions, such as Clear, and the toggle that expands or collapses it. */
+.queue-action,
 .toggle {
-    padding: 2px 6px;
+    padding: 4px 6px;
     font-size: 0.9em;
     color: var(--inf-white3);
 }
@@ -638,6 +633,13 @@ input[type="range"] {
 
 .action:hover {
     background-color: var(--inf-grey5-hover);
+}
+
+/* An action shown as its icon alone, about as tall as one with a label. */
+.action.icon-action {
+    padding: 8px 10px;
+    font-size: 1.2em;
+    line-height: 1;
 }
 
 .hero {
