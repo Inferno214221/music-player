@@ -5,6 +5,7 @@ mod content;
 mod desktop;
 mod enqueue;
 mod grids;
+mod icons;
 mod history_tab;
 mod item_menu;
 mod layout;
@@ -219,6 +220,7 @@ fn App() -> Element {
     Artwork::use_handler(Source::Library, Arc::clone(&session.root));
     Artwork::use_handler(Source::Playlists, Arc::clone(&session.playlists));
     Artwork::use_handler(Source::Queries, Arc::clone(&session.queries));
+    icons::Icon::use_handler();
     use_devtools_shortcut();
     use_context::<WindowTracker>().use_following();
     let focus = WindowFocus::use_new();

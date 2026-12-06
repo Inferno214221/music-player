@@ -9,6 +9,7 @@ use super::{
     TrackSummary,
     format_time,
     grids::AlbumTile,
+    icons::{Icon, ThemeIcon},
     item_menu::ItemMenu,
     library::{loaded, use_query},
     library_drag::LibraryDrag,
@@ -40,7 +41,12 @@ pub(super) fn EnqueueButtons(item: Enqueue) -> Element {
         div { class: "play-buttons",
             button { class: "action", onclick: move |_| enqueuer.push(item.clone()), "▶ {enqueuer.enqueue_label()}" }
             if let Some(label) = enqueuer.shuffle_label() {
-                button { class: "action", onclick: move |_| enqueuer.push(shuffled.clone()), "🔀 {label}" }
+                button {
+                    class: "action",
+                    onclick: move |_| enqueuer.push(shuffled.clone()),
+                    ThemeIcon { icon: Icon::Shuffle }
+                    " {label}"
+                }
             }
         }
     }

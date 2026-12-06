@@ -7,6 +7,7 @@ use super::{
     Remote,
     enqueue::Enqueuer,
     format_time,
+    icons::{Icon, ThemeIcon},
     item_menu::{ItemMenu, Remove, Target},
     layout::SavedLayout,
     library::SharedLibrary,
@@ -203,7 +204,7 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
     let Some(entry) = state.queue.entries().get(index) else { return rsx! {} };
     let id = entry.id();
     let first = &entry.tracks()[0];
-    let (title, detail) = describe(entry.item(), first);
+    let Description { title, detail, shuffled } = Description::of(entry.item(), first);
     // A track queued on its own takes both columns, and is selected through its item.
     let single = entry.item().is_track();
     let opened = sidebar_playlist.opened();
@@ -290,7 +291,14 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                     }
                 },
                 div { class: "entry-text",
-                    div { class: "entry-title", title: title.as_str(), {title.as_str()} }
+                    div { class: "entry-title",
+                        title: if shuffled { format!("Shuffled: {title}") } else { title.clone() },
+                        if shuffled {
+                            ThemeIcon { icon: Icon::Shuffle }
+                            " "
+                        }
+                        {title.as_str()}
+                    }
                     div { class: "entry-detail", {detail} }
                 }
                 if single {
@@ -363,22 +371,31 @@ fn track_progress(entry: Progress, index: usize, cursor: usize) -> Progress {
     }
 }
 
-/// A title and detail for an item, from its first track.
-fn describe(item: &Enqueue, first: &Play) -> (String, String) {
-    match item {
-        Enqueue::Track(_) => (first.title().to_string(), first.artist_text().to_string()),
-        Enqueue::Album(_) => (first.album().title().to_string(), first.artist().name().to_string()),
-        Enqueue::Tracklist(path) => {
-            let name = path.as_path().file_stem().unwrap_or_default().to_string_lossy();
-            (format!("{} ({name})", first.album().title()), first.artist().name().to_string())
-        },
-        Enqueue::Artist(_) => (first.artist().name().to_string(), "Every album".to_owned()),
-        Enqueue::List { name, .. } => (name.to_string(), "List".to_owned()),
-        Enqueue::Set { name, .. } => (name.to_string(), "Set".to_owned()),
-        Enqueue::Query(file) => (file.to_string(), "Query".to_owned()),
-        Enqueue::Modified(Modifier::Shuffled, inner) => {
-            let (title, detail) = describe(inner, first);
-            (format!("🔀 {title}"), detail)
-        },
+/// How an entry is described in the queue.
+struct Description {
+    title: String,
+    detail: String,
+    shuffled: bool,
+}
+
+impl Description {
+    /// Describes an item, from its first track.
+    fn of(item: &Enqueue, first: &Play) -> Self {
+        let plain = |title: String, detail: String| Description { title, detail, shuffled: false };
+        match item {
+            Enqueue::Track(_) => plain(first.title().to_string(), first.artist_text().to_string()),
+            Enqueue::Album(_) => plain(first.album().title().to_string(), first.artist().name().to_string()),
+            Enqueue::Tracklist(path) => {
+                let name = path.as_path().file_stem().unwrap_or_default().to_string_lossy();
+                plain(format!("{} ({name})", first.album().title()), first.artist().name().to_string())
+            },
+            Enqueue::Artist(_) => plain(first.artist().name().to_string(), "Every album".to_owned()),
+            Enqueue::List { name, .. } => plain(name.to_string(), "List".to_owned()),
+            Enqueue::Set { name, .. } => plain(name.to_string(), "Set".to_owned()),
+            Enqueue::Query(file) => plain(file.to_string(), "Query".to_owned()),
+            Enqueue::Modified(Modifier::Shuffled, inner) => {
+                Description { shuffled: true, ..Self::of(inner, first) }
+            },
+        }
     }
 }

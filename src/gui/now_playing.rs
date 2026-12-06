@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use dioxus::prelude::*;
 
-use super::{Live, Remote, artwork::ArtworkImage, format_time};
+use super::{Live, Remote, artwork::ArtworkImage, format_time, icons::{Icon, ThemeIcon}};
 use crate::{audio::Volume, player::Command};
 
 /// The current track and its controls, at the top of the sidebar. While the queue is expanded, it
@@ -79,15 +79,27 @@ fn Buttons(full: bool, volume_shown: Signal<bool>) -> Element {
             if full {
                 VolumeToggle { shown: volume_shown }
             }
-            button { title: "Previous", onclick: move |_| remote.send(Command::Previous), "⏮" }
+            button {
+                title: "Previous",
+                onclick: move |_| remote.send(Command::Previous),
+                ThemeIcon { icon: Icon::SkipBackward }
+            }
             button {
                 title: if paused { "Play" } else { "Pause" },
                 onclick: move |_| remote.send(Command::PlayPause),
-                if paused { "▶" } else { "⏸" }
+                ThemeIcon { icon: if paused { Icon::Play } else { Icon::Pause } }
             }
-            button { title: "Next", onclick: move |_| remote.send(Command::Next), "⏭" }
+            button {
+                title: "Next",
+                onclick: move |_| remote.send(Command::Next),
+                ThemeIcon { icon: Icon::SkipForward }
+            }
             if full {
-                button { title: "Stop", onclick: move |_| remote.send(Command::Stop), "⏹" }
+                button {
+                    title: "Stop",
+                    onclick: move |_| remote.send(Command::Stop),
+                    ThemeIcon { icon: Icon::Stop }
+                }
             }
         }
     }
@@ -104,17 +116,17 @@ fn VolumeToggle(shown: Signal<bool>) -> Element {
             class: if shown() { "open" },
             title: if shown() { "Hide volume" } else { "Show volume" },
             onclick: move |_| shown.toggle(),
-            {icon}
+            ThemeIcon { icon }
         }
     }
 }
 
-fn volume_icon(volume: Volume) -> &'static str {
+fn volume_icon(volume: Volume) -> Icon {
     match volume.position() {
-        0.0 => "🔇",
-        position if position < 1.0 / 3.0 => "🔈",
-        position if position < 2.0 / 3.0 => "🔉",
-        _ => "🔊",
+        0.0 => Icon::VolumeMuted,
+        position if position < 1.0 / 3.0 => Icon::VolumeLow,
+        position if position < 2.0 / 3.0 => Icon::VolumeMedium,
+        _ => Icon::VolumeHigh,
     }
 }
 

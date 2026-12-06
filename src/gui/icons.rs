@@ -1,0 +1,142 @@
+//! Icons from the system's icon theme, drawn in the text colour like the rest of the interface.
+
+use std::{fs, path::PathBuf};
+
+use dioxus::{
+    desktop::{
+        RequestAsyncResponder,
+        use_asset_handler,
+        wry::http::{Response, StatusCode},
+    },
+    prelude::*,
+};
+use gtk::{IconLookupFlags, IconTheme, prelude::IconThemeExt};
+
+/// An icon that the interface shows, from the system's icon theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Icon {
+    SkipBackward,
+    Play,
+    Pause,
+    SkipForward,
+    Stop,
+    VolumeMuted,
+    VolumeLow,
+    VolumeMedium,
+    VolumeHigh,
+    Shuffle,
+}
+
+impl Icon {
+    const ALL: [Icon; 10] = [
+        Icon::SkipBackward,
+        Icon::Play,
+        Icon::Pause,
+        Icon::SkipForward,
+        Icon::Stop,
+        Icon::VolumeMuted,
+        Icon::VolumeLow,
+        Icon::VolumeMedium,
+        Icon::VolumeHigh,
+        Icon::Shuffle,
+    ];
+
+    /// The name of the icon handler, which is the first part of each icon's URL.
+    const HANDLER: &str = "icon";
+
+    /// Its freedesktop name. Only symbolic icons are used, as they are drawn in a single colour.
+    const fn name(self) -> &'static str {
+        match self {
+            Icon::SkipBackward => "media-skip-backward-symbolic",
+            Icon::Play => "media-playback-start-symbolic",
+            Icon::Pause => "media-playback-pause-symbolic",
+            Icon::SkipForward => "media-skip-forward-symbolic",
+            Icon::Stop => "media-playback-stop-symbolic",
+            Icon::VolumeMuted => "audio-volume-muted-symbolic",
+            Icon::VolumeLow => "audio-volume-low-symbolic",
+            Icon::VolumeMedium => "audio-volume-medium-symbolic",
+            Icon::VolumeHigh => "audio-volume-high-symbolic",
+            Icon::Shuffle => "media-playlist-shuffle-symbolic",
+        }
+    }
+
+    /// What is shown instead, when no icon theme has it.
+    const fn fallback(self) -> &'static str {
+        match self {
+            Icon::SkipBackward => "⏮",
+            Icon::Play => "▶",
+            Icon::Pause => "⏸",
+            Icon::SkipForward => "⏭",
+            Icon::Stop => "⏹",
+            Icon::VolumeMuted => "🔇",
+            Icon::VolumeLow => "🔈",
+            Icon::VolumeMedium => "🔉",
+            Icon::VolumeHigh => "🔊",
+            Icon::Shuffle => "🔀",
+        }
+    }
+
+    fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|icon| icon.name() == name)
+    }
+
+    fn url(self) -> String {
+        format!("/{}/{}", Self::HANDLER, self.name())
+    }
+
+    /// Its file, from the system's icon theme or those it inherits from. Only called on the UI
+    /// thread, as GTK requires.
+    fn file(self) -> Option<PathBuf> {
+        // The size only chooses between files, and symbolic icons are scalable.
+        IconTheme::default()?
+            .lookup_icon(self.name(), 16, IconLookupFlags::FORCE_SVG)?
+            .filename()
+    }
+
+    /// Serves icons, for as long as the calling component exists.
+    pub(super) fn use_handler() {
+        use_asset_handler(Self::HANDLER, |request, responder| {
+            let file = request.uri().path()
+                .strip_prefix(&format!("/{}/", Self::HANDLER))
+                .and_then(Self::from_name)
+                .and_then(Self::file);
+            Self::respond(file, responder);
+        });
+    }
+
+    fn respond(file: Option<PathBuf>, responder: RequestAsyncResponder) {
+        // Handlers run on the UI thread, so reading the file must not.
+        tokio::task::spawn_blocking(move || {
+            let response = match file.and_then(|file| fs::read(file).ok()) {
+                Some(bytes) => Response::builder().header("Content-Type", "image/svg+xml").body(bytes),
+                None => Response::builder().status(StatusCode::NOT_FOUND).body(Vec::new()),
+            };
+            responder.respond(response.expect("the response is always valid"));
+        });
+    }
+}
+
+/// An icon, drawn in the text colour at the size of the text, or its fallback without one.
+#[component]
+pub(super) fn ThemeIcon(icon: Icon) -> Element {
+    // Looked up again here, so that a missing icon shows its fallback rather than nothing. GTK
+    // keeps what it looked up, so this is cheap.
+    if icon.file().is_some() {
+        rsx! { span { class: "icon", style: "--icon: url({icon.url()})" } }
+    } else {
+        rsx! { span { class: "icon-fallback", {icon.fallback()} } }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Icon;
+
+    #[test]
+    fn every_icon_is_found_by_its_name() {
+        for icon in Icon::ALL {
+            assert_eq!(Icon::from_name(icon.name()), Some(icon));
+        }
+        assert_eq!(Icon::from_name("../../etc/passwd"), None);
+    }
+}
