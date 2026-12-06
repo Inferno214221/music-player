@@ -635,11 +635,27 @@ input[type="range"] {
     background-color: var(--inf-grey5-hover);
 }
 
-/* An action shown as its icon alone, about as tall as one with a label. */
+/* An action shown as its icon alone, styled like the Back button. It's wider when it shows its name
+   instead, without its icon. */
 .action.icon-action {
-    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    height: 36px;
+    padding: 0 8px;
+    background-color: #0008;
     font-size: 1.2em;
-    line-height: 1;
+}
+
+.action.icon-action:hover:not(:disabled) {
+    background-color: var(--inf-grey5);
+}
+
+.action.icon-action:disabled {
+    background-color: #0008;
+    color: var(--inf-white1);
+    cursor: default;
 }
 
 .hero {
