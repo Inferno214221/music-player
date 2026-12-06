@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory.
-- Milestones 1 to 8 have been approved so far, and all of them are done. Later ones haven't been approved.
+- Milestones 1 to 8 have been approved so far, and all of them are done. Milestone 9 was discarded. Later ones haven't been approved.
 
 ## Library
 
@@ -457,6 +457,13 @@ Not reused:
    4. The current album's cover as the icon, with the placeholder when nothing is current or the album has no cover. (done 2026-12-06)
    5. MPRIS's Raise showing and focusing the window. The tray's and MPRIS's requests share one channel, so MPRIS's work without the tray. (done 2026-12-06)
 9. **Further modifiers** (discarded 2026-12-06): track and duration limits, and nesting in the GUI.
+10. **Interface tweaks**: consistent icons, icon-only actions and consistent casing. Done in steps, checking in after each:
+    1. Icons from the system's theme: an asset handler serving symbolic icons, looked up through GTK's icon theme, and drawn as masks in the text colour. Without one in any theme, the current character is shown. Used first for the transport controls, the volume button and Shuffle, which also centres them in their buttons.
+    2. The other icons: Back, the sort direction, the queue's toggle, Decompose, removing an entry, closing a notice and the artwork placeholder.
+    3. Icon-only actions, with the name and any description as the tooltip, such as "Save: save the SQL, then run it": Enqueue and Shuffle, Edit in Sidebar, Rename and Delete, the query editor's buttons, and the queue's header. "Remove missing tracks" and the popups' buttons stay as text.
+    4. Casing: title case for every action, and sentence case for every notice, by capitalising notices as they are shown.
+
+    Icons **(proposed)**, by their freedesktop names, each with `-symbolic`: `media-skip-backward`, `media-playback-start`, `media-playback-pause`, `media-skip-forward`, `media-playback-stop`, `audio-volume-muted`, `-low`, `-medium` and `-high`, `media-playlist-shuffle`, `list-add` (Enqueue), `sidebar-show` (Edit in Sidebar), `document-edit` (Rename), `edit-delete`, `document-save`, `document-revert`, `text-editor` (Open in Editor), `view-refresh` (Reload), `window-close` (Close, and closing a notice), `edit-clear-all` (Clear), `pan-up` and `pan-down` (the queue's toggle), `go-previous` (Back), `view-sort-ascending` and `-descending`, `view-list` (Decompose), `list-remove` (removing an entry) and `audio-x-generic` (the artwork placeholder). The queue's Save uses `document-save`, like the query editor's.
 
 ### Future, low priority
 
