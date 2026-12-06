@@ -37,24 +37,22 @@ pub(super) fn BackButton() -> Element {
 }
 
 /// Adds an item to the end of the queue, or of the playlist open in its place, as it is or
-/// shuffled.
+/// shuffled. Laid out by the page's row of actions, which they start.
 #[component]
 pub(super) fn EnqueueButtons(item: Enqueue) -> Element {
     let enqueuer = use_context::<Enqueuer>();
     let shuffled = item.clone().shuffled();
     rsx! {
-        div { class: "play-buttons",
+        IconAction {
+            icon: Icon::Enqueue,
+            name: enqueuer.enqueue_label(),
+            onclick: move |_| enqueuer.push(item.clone()),
+        }
+        if let Some(label) = enqueuer.shuffle_label() {
             IconAction {
-                icon: Icon::Enqueue,
-                name: enqueuer.enqueue_label(),
-                onclick: move |_| enqueuer.push(item.clone()),
-            }
-            if let Some(label) = enqueuer.shuffle_label() {
-                IconAction {
-                    icon: Icon::Shuffle,
-                    name: label,
-                    onclick: move |_| enqueuer.push(shuffled.clone()),
-                }
+                icon: Icon::Shuffle,
+                name: label,
+                onclick: move |_| enqueuer.push(shuffled.clone()),
             }
         }
     }
@@ -106,21 +104,24 @@ pub(super) fn ArtistPage(dir: ArtistDir) -> Element {
                     oncontextmenu: item_menu.opener(Enqueue::Artist(dir.clone())),
                     Backdrop { artist: artist.clone() }
                     BackButton {}
-                    button {
-                        class: "hero-name",
-                        title: "Every song",
-                        onclick: {
-                            let view = View::ArtistSongs(dir.clone());
-                            move |_| navigator.open(view.clone())
-                        },
-                        ArtworkImage {
-                            path: artist.icon().map(|name| name.to_path_buf()),
-                            class: "stylised-name",
-                            fallback: rsx! { h1 { "{artist.name()}" } },
+                    // The actions are just to the right of the name.
+                    div { class: "hero-foot",
+                        button {
+                            class: "hero-name",
+                            title: "Every song",
+                            onclick: {
+                                let view = View::ArtistSongs(dir.clone());
+                                move |_| navigator.open(view.clone())
+                            },
+                            ArtworkImage {
+                                path: artist.icon().map(|name| name.to_path_buf()),
+                                class: "stylised-name",
+                                fallback: rsx! { h1 { "{artist.name()}" } },
+                            }
                         }
-                    }
-                    div { class: "hero-actions",
-                        EnqueueButtons { item: Enqueue::Artist(dir.clone()) }
+                        div { class: "hero-actions",
+                            EnqueueButtons { item: Enqueue::Artist(dir.clone()) }
+                        }
                     }
                 }
                 div { class: "grid",
@@ -194,9 +195,9 @@ pub(super) fn ArtistSongsPage(dir: ArtistDir) -> Element {
                             div { class: "album-info",
                                 h1 { "{artist.name()}" }
                                 div { class: "detail", "{summary}" }
-                            }
-                            div { class: "album-actions",
-                                EnqueueButtons { item: Enqueue::Artist(dir.clone()) }
+                                div { class: "album-actions",
+                                    EnqueueButtons { item: Enqueue::Artist(dir.clone()) }
+                                }
                             }
                         }
                         div { class: "set-groups",
@@ -303,10 +304,9 @@ pub(super) fn AlbumPage(dir: AlbumDir) -> Element {
                                 div { class: "detail",
                                     {TrackSummary::of(tracks.iter().map(|track| *track.duration())).to_string()}
                                 }
-                            }
-                            // At the bottom right, as on the artist page.
-                            div { class: "album-actions",
-                                EnqueueButtons { item: item.clone() }
+                                div { class: "album-actions",
+                                    EnqueueButtons { item: item.clone() }
+                                }
                             }
                         }
                         if !alternates.is_empty() {

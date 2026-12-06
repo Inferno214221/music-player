@@ -618,11 +618,6 @@ input[type="range"] {
     font-size: 1.2em;
 }
 
-.play-buttons {
-    display: flex;
-    gap: 8px;
-}
-
 .action {
     padding: 8px 18px;
     border-radius: 8px;
@@ -684,10 +679,17 @@ input[type="range"] {
     position: relative;
 }
 
-.hero-name {
+/* The stylised name, with the actions just to its right, along the bottom of the hero. */
+.hero-foot {
     position: absolute;
     left: 0;
+    right: 0;
     bottom: 0;
+    display: flex;
+    align-items: flex-end;
+}
+
+.hero-name {
     max-width: 60%;
     padding: 30px;
     text-align: left;
@@ -710,10 +712,12 @@ input[type="range"] {
     max-height: 200px;
 }
 
+/* Level with the bottom of the name, inside its padding. */
 .hero-actions {
-    position: absolute;
-    right: 30px;
-    bottom: 30px;
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+    margin-bottom: 30px;
 }
 
 /* At least as tall as the page, so that the background, which is behind it, fits within it. */
@@ -744,13 +748,16 @@ input[type="range"] {
     display: flex;
     align-items: flex-end;
     gap: 32px;
-    /* The same inset from the bottom right as the artist page's buttons. */
+    /* The same inset from the bottom left as the artist page's name. */
     padding: 80px 30px 30px;
 }
 
+/* One row, below the page's details. */
 .album-actions {
-    margin-left: auto;
-    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
 }
 
 .album-cover {

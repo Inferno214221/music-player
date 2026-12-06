@@ -653,9 +653,8 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                                 h1 { "{name}" }
                                 div { class: "detail", {kind_label} }
                                 div { class: "detail", "{summary}" }
-                            }
-                            div { class: "album-actions",
-                                div { class: "play-buttons",
+                                div { class: "album-actions",
+                                    EnqueueButtons { item }
                                     IconAction {
                                         icon: Icon::EditInSidebar,
                                         name: "Edit in Sidebar",
@@ -677,7 +676,6 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                                         onclick: move |_| popup.set(Some(PagePopup::Delete)),
                                     }
                                 }
-                                EnqueueButtons { item }
                             }
                         }
                         if let Some(UnknownType { value, .. }) = unknown_type {

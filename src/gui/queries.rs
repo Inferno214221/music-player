@@ -181,9 +181,8 @@ pub(super) fn QueryPage(file: QueryFile) -> Element {
                             if let Ok(results) = results {
                                 div { class: "detail", "{results.summary}" }
                             }
-                        }
-                        div { class: "album-actions",
-                            div { class: "play-buttons",
+                            div { class: "album-actions",
+                                EnqueueButtons { item: item.clone() }
                                 IconAction {
                                     icon: Icon::Rename,
                                     name: "Rename",
@@ -195,7 +194,6 @@ pub(super) fn QueryPage(file: QueryFile) -> Element {
                                     onclick: move |_| popup.set(Some(PagePopup::Delete)),
                                 }
                             }
-                            EnqueueButtons { item: item.clone() }
                         }
                     }
                     if let Ok(sql) = sql {
