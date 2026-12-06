@@ -6,19 +6,19 @@ use super::{Live, Remote, artwork::ArtworkImage, format_time, icons::{Icon, Them
 use crate::{audio::Volume, player::Command};
 
 /// The current track and its controls, at the top of the sidebar. While the queue is expanded, it
-/// is a single row, without the stop and volume buttons, seek bar or volume slider.
+/// is a single row, without the stop and settings buttons, seek bar or settings.
 #[component]
 pub(super) fn NowPlaying(queue_expanded: bool) -> Element {
-    let volume_shown = use_signal(|| false);
+    let settings_shown = use_signal(|| false);
 
     rsx! {
         section { class: "now-playing",
             Cover {}
             TrackInfo {}
-            Buttons { full: !queue_expanded, volume_shown }
+            Buttons { full: !queue_expanded, settings_shown }
             if !queue_expanded {
-                if volume_shown() {
-                    VolumeSlider {}
+                if settings_shown() {
+                    Settings {}
                 }
                 SeekBar {}
             }
@@ -66,10 +66,10 @@ fn TrackInfo() -> Element {
     }
 }
 
-/// Previous, play or pause, and next. If `full`, the volume toggle is before them and stop after,
+/// Previous, play or pause, and next. If `full`, stop is before them and the settings toggle after,
 /// to balance the row.
 #[component]
-fn Buttons(full: bool, volume_shown: Signal<bool>) -> Element {
+fn Buttons(full: bool, settings_shown: Signal<bool>) -> Element {
     let remote = use_context::<Remote>();
     let Live { state, .. } = use_context();
     let paused = state.read().paused;
@@ -77,7 +77,11 @@ fn Buttons(full: bool, volume_shown: Signal<bool>) -> Element {
     rsx! {
         div { class: "buttons",
             if full {
-                VolumeToggle { shown: volume_shown }
+                button {
+                    title: "Stop",
+                    onclick: move |_| remote.send(Command::Stop),
+                    ThemeIcon { icon: Icon::Stop }
+                }
             }
             button {
                 title: "Previous",
@@ -95,28 +99,21 @@ fn Buttons(full: bool, volume_shown: Signal<bool>) -> Element {
                 ThemeIcon { icon: Icon::SkipForward }
             }
             if full {
-                button {
-                    title: "Stop",
-                    onclick: move |_| remote.send(Command::Stop),
-                    ThemeIcon { icon: Icon::Stop }
-                }
+                SettingsToggle { shown: settings_shown }
             }
         }
     }
 }
 
-/// Shows or hides the volume slider. Its icon reflects the volume.
+/// Shows or hides the settings.
 #[component]
-fn VolumeToggle(shown: Signal<bool>) -> Element {
-    let Live { state, .. } = use_context();
-    let icon = volume_icon(state.read().volume);
-
+fn SettingsToggle(shown: Signal<bool>) -> Element {
     rsx! {
         button {
             class: if shown() { "open" },
-            title: if shown() { "Hide Volume" } else { "Show Volume" },
+            title: if shown() { "Hide Settings" } else { "Show Settings" },
             onclick: move |_| shown.toggle(),
-            ThemeIcon { icon }
+            ThemeIcon { icon: Icon::Settings }
         }
     }
 }
@@ -164,20 +161,23 @@ fn SeekBar() -> Element {
     }
 }
 
+/// The volume slider, labelled by an icon that reflects the volume.
 #[component]
-fn VolumeSlider() -> Element {
+fn Settings() -> Element {
     let remote = use_context::<Remote>();
     let Live { state, .. } = use_context();
-    let volume = (state.read().volume.position() * 100.0).round();
+    let volume = state.read().volume;
+    let percent = (volume.position() * 100.0).round();
 
     rsx! {
-        div { class: "volume",
+        div { class: "settings",
+            span { class: "setting-label", title: "Volume", ThemeIcon { icon: volume_icon(volume) } }
             input {
                 title: "Volume",
                 r#type: "range",
                 min: 0,
                 max: 100,
-                value: volume,
+                value: percent,
                 oninput: move |event| {
                     let volume = event.value().parse().ok().and_then(Volume::from_percent);
                     if let Some(volume) = volume {
@@ -185,7 +185,7 @@ fn VolumeSlider() -> Element {
                     }
                 },
             }
-            span { class: "percent", "{volume}%" }
+            span { class: "percent", "{percent}%" }
         }
     }
 }

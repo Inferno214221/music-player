@@ -390,13 +390,13 @@ input[type="range"] {
     padding: 6px 10px;
 }
 
-/* The volume toggle, while the slider is shown. */
+/* The settings toggle, while the settings are shown. */
 .buttons button.open {
     background-color: var(--inf-grey4);
 }
 
 .seek,
-.volume {
+.settings {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -404,9 +404,16 @@ input[type="range"] {
 }
 
 .seek input,
-.volume input {
+.settings input {
     flex: 1;
     min-width: 0;
+}
+
+/* An icon naming the setting beside it, such as the volume's. */
+.setting-label {
+    display: flex;
+    color: var(--inf-white3);
+    font-size: 1.1em;
 }
 
 .time,

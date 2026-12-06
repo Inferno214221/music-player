@@ -48,10 +48,12 @@ pub(super) enum Icon {
     OpenInEditor,
     Reload,
     Clear,
+    /// Showing or hiding the settings.
+    Settings,
 }
 
 impl Icon {
-    const ALL: [Icon; 28] = [
+    const ALL: [Icon; 29] = [
         Icon::SkipBackward,
         Icon::Play,
         Icon::Pause,
@@ -80,6 +82,7 @@ impl Icon {
         Icon::OpenInEditor,
         Icon::Reload,
         Icon::Clear,
+        Icon::Settings,
     ];
 
     /// The name of the icon handler, which is the first part of each icon's URL.
@@ -116,6 +119,7 @@ impl Icon {
             Icon::OpenInEditor => "text-editor-symbolic",
             Icon::Reload => "view-refresh-symbolic",
             Icon::Clear => "edit-clear-all-symbolic",
+            Icon::Settings => "open-menu-symbolic",
         }
     }
 
@@ -149,6 +153,7 @@ impl Icon {
             Icon::OpenInEditor => "↗",
             Icon::Reload => "⟳",
             Icon::Clear => "⌫",
+            Icon::Settings => "☰",
         }
     }
 
