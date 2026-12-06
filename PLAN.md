@@ -451,7 +451,7 @@ Not reused:
    3. Creating, renaming and deleting queries, and their images. (done 2026-12-05)
    4. The editor on a query's page, and opening the file in the default editor, from the page and the right-click menu. (done 2026-12-06)
 8. **Suspend to background**: provide a tray icon and continue playback when main window is closed. Closing the window hides it, keeping the webview, and the tray uses `ksni`, since Dioxus's `tray-icon` gets no clicks on Linux. Done in steps, checking in after each:
-   1. Closing the window hiding it, and the tray icon, with a placeholder image, left-clicking it toggling the window, and a menu with Show or Hide, and Quit. MPRIS's Quit and the menu's exit the app.
+   1. Closing the window hiding it, and the tray icon, with a placeholder image, left-clicking it toggling the window, and a menu with Show or Hide, and Quit. MPRIS's Quit and the menu's exit the app. Animation frames are replaced by timers while the window is hidden, because Dioxus runs no tasks until its edits are applied on a frame. (done 2026-12-06)
    2. Play or Pause, Next and Previous in the menu, and the current track, as a disabled item and the tooltip.
    3. The current album's cover as the icon, with the placeholder when nothing is current or the album has no cover.
    4. MPRIS's Raise showing and focusing the window.
