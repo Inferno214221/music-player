@@ -27,7 +27,12 @@ use crate::{
 pub(super) fn BackButton() -> Element {
     let navigator = use_context::<Navigator>();
     rsx! {
-        button { class: "back", title: "Back", onclick: move |_| navigator.back(), "←" }
+        button {
+            class: "back",
+            title: "Back",
+            onclick: move |_| navigator.back(),
+            ThemeIcon { icon: Icon::Back }
+        }
     }
 }
 

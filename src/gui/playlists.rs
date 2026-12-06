@@ -8,6 +8,7 @@ use super::{
     TrackSummary,
     artwork::{ArtworkImage, Source},
     enqueue::Enqueuer,
+    icons::{Icon, ThemeIcon},
     format_time,
     item_menu::{ItemMenu, Remove},
     library::{SharedLibrary, loaded, use_query},
@@ -840,7 +841,7 @@ pub(super) fn ImagePicker(file: SavedFile, image: Option<Image>, onchange: Event
                             });
                         }
                     },
-                    "×"
+                    ThemeIcon { icon: Icon::Close }
                 }
             }
         }
@@ -923,7 +924,7 @@ impl Rows {
                     event.stop_propagation();
                     self.change(EntryChange::Remove(removal.clone()));
                 },
-                "×"
+                ThemeIcon { icon: Icon::Remove }
             }
         }
     }

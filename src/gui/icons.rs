@@ -25,10 +25,24 @@ pub(super) enum Icon {
     VolumeMedium,
     VolumeHigh,
     Shuffle,
+    Back,
+    SortAscending,
+    SortDescending,
+    /// Expanding the queue.
+    Up,
+    /// Collapsing the queue.
+    Down,
+    Decompose,
+    /// Removing an entry.
+    Remove,
+    /// Dismissing or removing something, such as a notice or an image.
+    Close,
+    /// In place of missing artwork.
+    Music,
 }
 
 impl Icon {
-    const ALL: [Icon; 10] = [
+    const ALL: [Icon; 19] = [
         Icon::SkipBackward,
         Icon::Play,
         Icon::Pause,
@@ -39,6 +53,15 @@ impl Icon {
         Icon::VolumeMedium,
         Icon::VolumeHigh,
         Icon::Shuffle,
+        Icon::Back,
+        Icon::SortAscending,
+        Icon::SortDescending,
+        Icon::Up,
+        Icon::Down,
+        Icon::Decompose,
+        Icon::Remove,
+        Icon::Close,
+        Icon::Music,
     ];
 
     /// The name of the icon handler, which is the first part of each icon's URL.
@@ -57,6 +80,15 @@ impl Icon {
             Icon::VolumeMedium => "audio-volume-medium-symbolic",
             Icon::VolumeHigh => "audio-volume-high-symbolic",
             Icon::Shuffle => "media-playlist-shuffle-symbolic",
+            Icon::Back => "go-previous-symbolic",
+            Icon::SortAscending => "view-sort-ascending-symbolic",
+            Icon::SortDescending => "view-sort-descending-symbolic",
+            Icon::Up => "pan-up-symbolic",
+            Icon::Down => "pan-down-symbolic",
+            Icon::Decompose => "view-list-symbolic",
+            Icon::Remove => "list-remove-symbolic",
+            Icon::Close => "window-close-symbolic",
+            Icon::Music => "audio-x-generic-symbolic",
         }
     }
 
@@ -73,6 +105,14 @@ impl Icon {
             Icon::VolumeMedium => "🔉",
             Icon::VolumeHigh => "🔊",
             Icon::Shuffle => "🔀",
+            Icon::Back => "←",
+            Icon::SortAscending => "↑",
+            Icon::SortDescending => "↓",
+            Icon::Up => "▴",
+            Icon::Down => "▾",
+            Icon::Decompose => "⇉",
+            Icon::Remove | Icon::Close => "×",
+            Icon::Music => "♪",
         }
     }
 

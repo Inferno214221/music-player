@@ -16,6 +16,8 @@ use dioxus::{
 };
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 
+use super::icons::{Icon, ThemeIcon};
+
 /// A directory that images are served from, each by its own asset handler.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum Source {
@@ -144,7 +146,7 @@ pub(super) fn ArtworkImage(
         },
         (None, Some(fallback)) => fallback,
         (None, None) => rsx! {
-            div { class: "{class} placeholder", "♪" }
+            div { class: "{class} placeholder", ThemeIcon { icon: Icon::Music } }
         },
     }
 }

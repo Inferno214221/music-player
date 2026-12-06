@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use super::{library::SharedLibrary, notices::NoticeList};
+use super::{icons::{Icon, ThemeIcon}, library::SharedLibrary, notices::NoticeList};
 use crate::{
     library::{AlbumKey, ArtistKey, SortBy, SortKey, Sorting},
     state::Settings,
@@ -210,7 +210,7 @@ fn SortChoice<K: Label + std::fmt::Debug>(
             class: "direction",
             title: if sort.descending { "Descending" } else { "Ascending" },
             onclick: move |_| onchange.call(SortBy { descending: !sort.descending, ..sort }),
-            if sort.descending { "↓" } else { "↑" }
+            ThemeIcon { icon: if sort.descending { Icon::SortDescending } else { Icon::SortAscending } }
         }
     }
 }

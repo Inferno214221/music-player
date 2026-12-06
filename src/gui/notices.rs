@@ -1,5 +1,6 @@
 use dioxus::prelude::*;
 
+use super::icons::{Icon, ThemeIcon};
 use crate::player;
 
 /// How serious a notice is, which decides its colour.
@@ -104,7 +105,7 @@ pub(super) fn Notices() -> Element {
                             let id = notice.id;
                             move |_| list.dismiss(id)
                         },
-                        "×"
+                        ThemeIcon { icon: Icon::Close }
                     }
                 }
             }

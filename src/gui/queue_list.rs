@@ -180,7 +180,7 @@ fn QueueToggle(expanded: Signal<bool>) -> Element {
                 expanded.toggle();
                 SavedLayout::save_queue_expanded(library.clone(), notices, expanded());
             },
-            if expanded() { "▾" } else { "▴" }
+            ThemeIcon { icon: if expanded() { Icon::Down } else { Icon::Up } }
         }
     }
 }
@@ -310,7 +310,7 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                         button {
                             title: "Replace with an entry for each track",
                             onclick: move |_| remote.send(Command::Decompose(id)),
-                            "⇉"
+                            ThemeIcon { icon: Icon::Decompose }
                         }
                     }
                     if let Some(remove) = remove.clone() {
@@ -329,7 +329,7 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                                     },
                                 }
                             },
-                            "×"
+                            ThemeIcon { icon: Icon::Remove }
                         }
                     }
                 }
