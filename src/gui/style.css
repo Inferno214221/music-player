@@ -659,10 +659,10 @@ input[type="range"] {
 
 /* On a wide window, the background would be taller than the page, pushing the stylised name and
    the albums out of sight. The hero, whose bottom holds the name and buttons, stops short to
-   leave room for a row of albums, of about 260 px, but stays tall enough for the name and
-   buttons. The background carries on below it, behind the albums. */
+   leave room for a row of albums, of about 260 px, but stays tall enough for the name, of up to
+   300 px, its padding and the buttons. The background carries on below it, behind the albums. */
 .hero {
-    max-height: max(300px, calc(100cqh - 260px));
+    max-height: max(360px, calc(100cqh - 260px));
 }
 
 /* The background, and its fade, stop at the bottom of the page, so that they never make it scroll.
@@ -708,8 +708,8 @@ input[type="range"] {
 
 .stylised-name {
     display: block;
-    max-width: 100%;
-    max-height: 200px;
+    max-width: min(100%, 700px);
+    max-height: 300px;
 }
 
 /* Level with the bottom of the name, inside its padding. */
