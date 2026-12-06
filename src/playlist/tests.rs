@@ -1,6 +1,6 @@
 use std::fs;
 
-use super::{Added, AnyPlaylist, EntryRef, List, Listed, NameError, Playlist, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Removal, Set, UnknownType};
+use super::{Added, AnyPlaylist, EntryRef, List, Listed, NameError, NameOwner, Playlist, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Removal, Set, UnknownType};
 use crate::{fixture::Fixture, library::Library, model::TrackPath, queue::{Enqueue, Entry, Warning}};
 
 /// Artists Alpha (`A/X/1` and `A/X/2`) and Beta (`B/Y/1`), in that library order.
@@ -209,8 +209,8 @@ fn files_in(library: &Library) -> Vec<String> {
     files
 }
 
-fn is_taken(result: Result<PlaylistFile, PlaylistError>, by: &str) -> bool {
-    matches!(result, Err(PlaylistError::Taken { existing }) if existing.as_str() == by)
+fn is_taken(result: Result<PlaylistFile, PlaylistError>, by: NameOwner) -> bool {
+    matches!(result, Err(PlaylistError::Taken(owner)) if owner == by)
 }
 
 #[test]
@@ -220,7 +220,7 @@ fn playlists_are_created_empty_unless_the_name_is_taken() {
     assert_eq!(read(&set, &mut library), (PlaylistKind::Set, "Road: Trip".to_owned(), vec![]));
 
     // The same file name, ignoring case.
-    assert!(is_taken(Playlist::<List>::create(name("road? trip"), &mut library), "Road: Trip"));
+    assert!(is_taken(Playlist::<List>::create(name("road? trip"), &mut library), NameOwner::Set));
     assert_eq!(files_in(&library), ["Road_ Trip.m3u"]);
 }
 
@@ -261,7 +261,7 @@ fn renaming_onto_another_playlist_is_refused() {
     let (_fixture, mut library) = library();
     Playlist::<List>::create(name("Taken"), &mut library).unwrap();
     let file = Playlist::<List>::create(name("Mine"), &mut library).unwrap();
-    assert!(is_taken(file.rename(name("TAKEN"), &mut library), "Taken"));
+    assert!(is_taken(file.rename(name("TAKEN"), &mut library), NameOwner::List));
     assert_eq!(files_in(&library), ["Mine.m3u", "Taken.m3u"]);
 }
 

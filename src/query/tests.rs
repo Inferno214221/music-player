@@ -5,7 +5,7 @@ use crate::{
     fixture::Fixture,
     history::History,
     library::Library,
-    playlist::{List, Playlist, PlaylistError, PlaylistKind, PlaylistName},
+    playlist::{List, NameOwner, Playlist, PlaylistError, PlaylistKind, PlaylistName},
     queue::{Enqueue, Entry, Warning},
     storage::Error,
 };
@@ -159,8 +159,8 @@ fn files_in(library: &Library) -> Vec<String> {
     files
 }
 
-fn is_taken(result: Result<QueryFile, PlaylistError>, by: &str) -> bool {
-    matches!(result, Err(PlaylistError::Taken { existing }) if existing.as_str() == by)
+fn is_taken(result: Result<QueryFile, PlaylistError>, by: NameOwner) -> bool {
+    matches!(result, Err(PlaylistError::Taken(owner)) if owner == by)
 }
 
 #[test]
@@ -177,11 +177,11 @@ fn new_queries_list_every_track_in_library_order() {
 fn names_are_shared_with_playlists_ignoring_case() {
     let (_fixture, mut library) = library();
     Playlist::<List>::new(name("Mix"), Vec::new()).write(&mut library).unwrap();
-    assert!(is_taken(QueryFile::create(&name("MIX"), library.data_dir()), "Mix"));
+    assert!(is_taken(QueryFile::create(&name("MIX"), library.data_dir()), NameOwner::List));
     QueryFile::create(&name("Recent"), library.data_dir()).unwrap();
-    assert!(is_taken(QueryFile::create(&name("recent"), library.data_dir()), "Recent"));
+    assert!(is_taken(QueryFile::create(&name("recent"), library.data_dir()), NameOwner::Query));
     let playlist = PlaylistKind::Set.create(name("RECENT"), &mut library);
-    assert!(matches!(playlist, Err(PlaylistError::Taken { existing }) if existing.as_str() == "Recent"));
+    assert!(matches!(playlist, Err(PlaylistError::Taken(NameOwner::Query))));
 }
 
 #[test]
@@ -194,7 +194,7 @@ fn renaming_moves_the_file_and_image_and_deleting_removes_them() {
     file.set_image(data_dir, &source).unwrap();
     QueryFile::create(&name("Other"), data_dir).unwrap();
 
-    assert!(is_taken(file.rename(&name("other"), data_dir), "Other"));
+    assert!(is_taken(file.rename(&name("other"), data_dir), NameOwner::Query));
     let renamed = file.rename(&name("New"), data_dir).unwrap();
     assert_eq!(files_in(&library), ["New.png", "New.sql", "Other.sql"]);
     assert_eq!(fs::read_to_string(renamed.path(data_dir)).unwrap(), QueryFile::EXAMPLE);

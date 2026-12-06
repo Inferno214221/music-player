@@ -115,15 +115,32 @@ pub enum NameError {
     Control,
 }
 
+/// The type of item whose file name matches a name being given, ignoring case.
+#[derive(Debug, Display, Clone, Copy, PartialEq, Eq)]
+pub enum NameOwner {
+    #[display("a List")]
+    List,
+    #[display("a Set")]
+    Set,
+    #[display("a query")]
+    Query,
+}
+
+impl From<PlaylistKind> for NameOwner {
+    fn from(kind: PlaylistKind) -> Self {
+        match kind {
+            PlaylistKind::List => NameOwner::List,
+            PlaylistKind::Set => NameOwner::Set,
+        }
+    }
+}
+
 /// Why a playlist couldn't be created or changed.
 #[derive(Debug, Display, Error)]
 pub enum PlaylistError {
     /// Another playlist's or query's file name matches, ignoring case.
-    #[display("that name is taken by {existing}")]
-    Taken {
-        #[error(not(source))]
-        existing: ArcStr,
-    },
+    #[display("that name is taken by {_0}")]
+    Taken(#[error(not(source))] NameOwner),
     #[display("{} can't be used, because only JPEG, PNG, WebP and SVG images can", _0.display())]
     UnsupportedImage(#[error(not(source))] PathBuf),
     /// An entry isn't where it was when it was shown, because the file changed since.
@@ -293,21 +310,22 @@ impl PlaylistFile {
     /// Refuses this file name if another playlist's or a query's matches it ignoring case, other
     /// than `except`, which is being renamed.
     fn check_free(&self, data_dir: &Path, except: Option<&Self>) -> Result<(), PlaylistError> {
-        if let Some(existing) = Self::matching(data_dir, &self.0, except)? {
-            return Err(PlaylistError::Taken { existing });
-        }
-        match QueryFile::matching(data_dir, &self.0, None)? {
-            Some(existing) => Err(PlaylistError::Taken { existing }),
+        let owner = match Self::matching(data_dir, &self.0, except)? {
+            Some(owner) => Some(owner),
+            None => QueryFile::matching(data_dir, &self.0, None)?,
+        };
+        match owner {
+            Some(owner) => Err(PlaylistError::Taken(owner)),
             None => Ok(()),
         }
     }
 
-    /// The name of the playlist, other than `except`, whose file name matches `stem` ignoring case.
-    pub(crate) fn matching(data_dir: &Path, stem: &str, except: Option<&Self>) -> io::Result<Option<ArcStr>> {
+    /// The kind of the playlist, other than `except`, whose file name matches `stem` ignoring case.
+    pub(crate) fn matching(data_dir: &Path, stem: &str, except: Option<&Self>) -> io::Result<Option<NameOwner>> {
         let lower = stem.to_lowercase();
         let taken = Self::files(data_dir)?.into_iter()
             .find(|file| Some(file) != except && file.0.to_lowercase() == lower);
-        Ok(taken.map(|file| file.list(data_dir).name.0))
+        Ok(taken.map(|file| file.list(data_dir).kind.into()))
     }
 
     /// Gives the playlist a new name, which also names its file and image. The file is rewritten.

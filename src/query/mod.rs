@@ -13,7 +13,7 @@ use diesel::OptionalExtension;
 use crate::{
     library::Library,
     model::{AlbumDir, ArcStr, ArtistDir, TrackPath},
-    playlist::{ImageBeside, PlaylistError, PlaylistFile, PlaylistName},
+    playlist::{ImageBeside, NameOwner, PlaylistError, PlaylistFile, PlaylistName},
     queue::{Enqueue, PlayReader, Resolved, Warning},
     storage,
 };
@@ -92,23 +92,24 @@ impl QueryFile {
         fs::rename(&temporary, self.path(data_dir))
     }
 
-    /// The query, other than `except`, whose file name matches `stem` ignoring case.
-    pub(crate) fn matching(data_dir: &Path, stem: &str, except: Option<&Self>) -> io::Result<Option<ArcStr>> {
+    /// [`NameOwner::Query`] if a query, other than `except`, has a file name matching `stem`
+    /// ignoring case.
+    pub(crate) fn matching(data_dir: &Path, stem: &str, except: Option<&Self>) -> io::Result<Option<NameOwner>> {
         let lower = stem.to_lowercase();
         let taken = Self::all(data_dir)?.into_iter()
-            .find(|file| Some(file) != except && file.0.to_lowercase() == lower);
-        Ok(taken.map(|file| file.0))
+            .any(|file| Some(&file) != except && file.0.to_lowercase() == lower);
+        Ok(taken.then_some(NameOwner::Query))
     }
 
     /// Refuses this file name if another query's or a playlist's matches it ignoring case, other
     /// than `except`, which is being renamed.
     fn check_free(&self, data_dir: &Path, except: Option<&Self>) -> Result<(), PlaylistError> {
-        let taken = match Self::matching(data_dir, &self.0, except)? {
-            Some(existing) => Some(existing),
+        let owner = match Self::matching(data_dir, &self.0, except)? {
+            Some(owner) => Some(owner),
             None => PlaylistFile::matching(data_dir, &self.0, None)?,
         };
-        match taken {
-            Some(existing) => Err(PlaylistError::Taken { existing }),
+        match owner {
+            Some(owner) => Err(PlaylistError::Taken(owner)),
             None => Ok(()),
         }
     }
