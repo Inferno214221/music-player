@@ -1,11 +1,17 @@
 //! The current track's cover, which is either the one in its album's directory or the one embedded
 //! in the track. They may differ.
 
-use std::{fs, path::Path};
+use std::{
+    fs,
+    hash::{DefaultHasher, Hash, Hasher},
+    io,
+    path::{self, Path},
+    sync::Arc,
+};
 
 use lofty::{file::TaggedFileExt, picture::{Picture, PictureType}};
 
-use crate::{model::{self, TrackPath}, player::PlayerState};
+use crate::{model::{self, TrackPath}, player::PlayerState, util};
 
 /// Which cover is shown for the current track. Without it, the other is shown.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -87,6 +93,58 @@ impl CoverFile {
     }
 }
 
+/// Gives covers by URL, such as to MPRIS, which needs a file even for an embedded cover. Embedded
+/// covers are written to a directory of their own in the data directory, which only keeps the latest.
+/// Cheap to clone.
+#[derive(Debug, Clone)]
+pub struct CoverCache {
+    /// An absolute path, as a file's URL needs one.
+    dir: Arc<Path>,
+}
+
+impl CoverCache {
+    pub fn new(data_dir: &Path) -> Self {
+        let dir = data_dir.join("covers");
+        // Unlike canonicalising, this doesn't follow symlinks.
+        CoverCache { dir: path::absolute(&dir).unwrap_or(dir).into() }
+    }
+
+    /// The URL of the first of `candidates` that there is, from the library at `root`, which must be
+    /// absolute. An embedded cover that can't be written is skipped, and printed.
+    pub fn url(&self, root: &Path, candidates: &[CoverFile]) -> Option<String> {
+        candidates.iter().find_map(|candidate| match candidate {
+            CoverFile::Directory(path) => {
+                let path = root.join(&**path);
+                path.exists().then(|| util::file_url(&path))
+            },
+            CoverFile::Embedded(track) => {
+                let cover = EmbeddedCover::read(&root.join(track.as_path()))?;
+                self.write(track, &cover.data)
+                    .inspect_err(|error| eprintln!("can't keep {}: {error}", candidate.describe()))
+                    .ok()
+            },
+        })
+    }
+
+    /// Writes a track's embedded cover, removing any written before, and gives its URL. It's named
+    /// after the track, so that something that keeps images by their URLs shows the new one.
+    fn write(&self, track: &TrackPath, data: &[u8]) -> io::Result<String> {
+        match fs::remove_dir_all(&self.dir) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {},
+        }
+        fs::create_dir_all(&self.dir)?;
+        let extension = image::guess_format(data).ok()
+            .and_then(|format| format.extensions_str().first().copied())
+            .unwrap_or("img");
+        let mut hasher = DefaultHasher::new();
+        track.hash(&mut hasher);
+        let path = self.dir.join(format!("{:016x}.{extension}", hasher.finish()));
+        fs::write(&path, data)?;
+        Ok(util::file_url(&path))
+    }
+}
+
 /// An image embedded in a track.
 #[derive(Debug)]
 pub struct EmbeddedCover {
@@ -117,10 +175,39 @@ impl EmbeddedCover {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use std::{fs, path::PathBuf};
 
-    use super::{CoverFile, CoverSource};
-    use crate::model::TrackPath;
+    use super::{CoverCache, CoverFile, CoverSource};
+    use crate::{model::TrackPath, util};
+
+    #[test]
+    fn only_the_latest_embedded_cover_is_kept() {
+        let data = tempfile::tempdir().unwrap();
+        let cache = CoverCache::new(data.path());
+        // A PNG's signature, so that it's named as one.
+        let png = b"\x89PNG\r\n\x1a\n";
+        let first = cache.write(&TrackPath::from("A/X/1.flac"), png).unwrap();
+        let second = cache.write(&TrackPath::from("A/X/2.flac"), png).unwrap();
+        assert_ne!(first, second);
+        assert!(second.ends_with(".png"));
+        let kept: Vec<_> = fs::read_dir(data.path().join("covers")).unwrap().collect();
+        assert_eq!(kept.len(), 1);
+    }
+
+    #[test]
+    fn directory_covers_are_given_where_they_are() {
+        let (library, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        fs::create_dir_all(library.path().join("A/X")).unwrap();
+        fs::write(library.path().join("A/X/cover.jpg"), "").unwrap();
+        let cache = CoverCache::new(data.path());
+        let cover = CoverFile::Directory(PathBuf::from("A/X/cover.jpg").into());
+        let missing = CoverFile::Directory(PathBuf::from("B/Y/cover.jpg").into());
+        assert_eq!(
+            cache.url(library.path(), &[missing, cover]),
+            Some(util::file_url(&library.path().join("A/X/cover.jpg"))),
+        );
+        assert!(!data.path().join("covers").exists());
+    }
 
     #[test]
     fn the_chosen_cover_is_tried_first() {

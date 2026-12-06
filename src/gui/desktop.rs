@@ -47,8 +47,10 @@ pub(super) fn use_desktop_controls(mut notices: NoticeList) {
         let (requests, mut received) = mpsc::unbounded_channel();
         spawn({
             let (session, requests) = (session.clone(), requests.clone());
+            let cover_source = cover_choice.subscribe();
             async move {
-                match MediaControls::connect(&session.player, &session.root, requests).await {
+                let (player, root, covers) = (&session.player, &session.root, session.covers.clone());
+                match MediaControls::connect(player, root, cover_source, covers, requests).await {
                     Ok(controls) => if let Err(error) = controls.run().await {
                         notices.error(format!("media controls: {error}"));
                     },

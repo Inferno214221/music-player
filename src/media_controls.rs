@@ -5,7 +5,12 @@ use std::{path::{self, Path}, sync::Arc, time::Duration};
 use mpris_server::{LoopStatus, Metadata, PlaybackRate, PlaybackStatus, PlayerInterface, Property, RootInterface, Server, Signal, Time, TrackId, zbus::{Result, fdo}};
 use tokio::sync::{mpsc, watch};
 
-use crate::{app_request::AppRequest, audio::Volume, player::{Command, Commands, Player, PlayerState}, util};
+use crate::{
+    app_request::AppRequest,
+    audio::Volume,
+    cover::{CoverCache, CoverFile, CoverSource},
+    player::{Command, Commands, Player, PlayerState},
+};
 
 /// Serves the controls of a player on D-Bus.
 pub struct MediaControls {
@@ -14,57 +19,83 @@ pub struct MediaControls {
     server: Server<Remote>,
     state: watch::Receiver<PlayerState>,
     position: watch::Receiver<Duration>,
+    cover_source: watch::Receiver<CoverSource>,
+    covers: CoverCache,
+    /// The URL of the current track's cover, which is worked out here, as an embedded one must be
+    /// written to a file first.
+    art_url: watch::Sender<Option<String>>,
 }
 
 struct Remote {
-    /// The library's root, as an absolute path.
-    root: Arc<Path>,
     commands: Commands,
     state: watch::Receiver<PlayerState>,
     position: watch::Receiver<Duration>,
+    art_url: watch::Receiver<Option<String>>,
     requests: mpsc::UnboundedSender<AppRequest>,
 }
 
 impl MediaControls {
     const BUS_NAME_SUFFIX: &str = "music_player";
 
-    /// Connects to D-Bus, for a player of the library at `root`. What the controls ask of the app,
-    /// other than playback, is sent to `requests`.
+    /// Connects to D-Bus, for a player of the library at `root`, with the cover that `cover_source`
+    /// chooses, given through `covers`. What the controls ask of the app, other than playback, is
+    /// sent to `requests`.
     pub async fn connect(
         player: &Player,
         root: &Path,
+        cover_source: watch::Receiver<CoverSource>,
+        covers: CoverCache,
         requests: mpsc::UnboundedSender<AppRequest>,
     ) -> Result<Self> {
         // Unlike canonicalising, this doesn't follow symlinks.
         let root: Arc<Path> = path::absolute(root)?.into();
         let (state, position) = (player.state(), player.position());
+        let art_url = watch::Sender::new(None);
         let server = Server::new(Self::BUS_NAME_SUFFIX, Remote {
-            root: Arc::clone(&root),
             commands: player.commands().clone(),
             state: state.clone(),
             position: position.clone(),
+            art_url: art_url.subscribe(),
             requests,
         }).await?;
-        Ok(MediaControls { root, server, state, position })
+        Ok(MediaControls { root, server, state, position, cover_source, covers, art_url })
     }
 
-    /// Publishes changes until the player stops.
+    /// Works out the URL of the first of `candidates` that there is, on a blocking thread.
+    async fn find_art_url(&self, candidates: Vec<CoverFile>) -> Option<String> {
+        let (root, covers) = (Arc::clone(&self.root), self.covers.clone());
+        tokio::task::spawn_blocking(move || covers.url(&root, &candidates)).await.ok().flatten()
+    }
+
+    /// Publishes changes until the player stops, or whatever sends the choice of cover does.
     pub async fn run(mut self) -> Result<()> {
         let published = self.state.borrow_and_update().clone();
+        let mut candidates = self.cover_source.borrow_and_update().candidates_for(&published);
+        self.art_url.send_replace(self.find_art_url(candidates.clone()).await);
         let mut status = published.playback_status();
-        let mut metadata = published.metadata(&self.root);
+        let mut metadata = published.metadata(self.art_url.borrow().as_deref());
         let mut volume = published.volume;
         let mut seeks = published.seeks;
 
-        while self.state.changed().await.is_ok() {
+        loop {
+            tokio::select! {
+                changed = self.state.changed() => if changed.is_err() { break },
+                changed = self.cover_source.changed() => if changed.is_err() { break },
+            }
             let current = self.state.borrow_and_update().clone();
+            // Only worked out again when it could have changed, as an embedded one is written.
+            let now = self.cover_source.borrow_and_update().candidates_for(&current);
+            if now != candidates {
+                candidates = now.clone();
+                self.art_url.send_replace(self.find_art_url(now).await);
+            }
             let mut properties = Vec::new();
             let new_status = current.playback_status();
             if new_status != status {
                 status = new_status;
                 properties.push(Property::PlaybackStatus(new_status));
             }
-            let new_metadata = current.metadata(&self.root);
+            let new_metadata = current.metadata(self.art_url.borrow().as_deref());
             if new_metadata != metadata {
                 metadata = new_metadata.clone();
                 properties.push(Property::Metadata(new_metadata));
@@ -115,7 +146,8 @@ impl PlayerState {
         }
     }
 
-    fn metadata(&self, root: &Path) -> Metadata {
+    /// Its current track's details, with its cover at `art_url`.
+    fn metadata(&self, art_url: Option<&str>) -> Metadata {
         let mut metadata = Metadata::new();
         let Some(track) = self.current_track() else { return metadata };
         metadata.set_trackid(Some(self.track_id()));
@@ -123,7 +155,7 @@ impl PlayerState {
         metadata.set_artist(Some([track.artist_text().as_str()]));
         metadata.set_album(Some(track.album().title().as_str()));
         metadata.set_album_artist(Some([track.artist().name().as_str()]));
-        metadata.set_art_url(track.album().cover().map(|cover| util::file_url(&root.join(&**cover))));
+        metadata.set_art_url(art_url);
         metadata.set_length(Some(as_time(*track.duration())));
         metadata.set_track_number(track.track_number().map(i32::from));
         metadata.set_disc_number(track.disc_number().map(i32::from));
@@ -280,7 +312,7 @@ impl PlayerInterface for Remote {
     }
 
     async fn metadata(&self) -> fdo::Result<Metadata> {
-        Ok(self.state.borrow().metadata(&self.root))
+        Ok(self.state.borrow().metadata(self.art_url.borrow().as_deref()))
     }
 
     async fn volume(&self) -> fdo::Result<f64> {

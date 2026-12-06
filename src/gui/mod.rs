@@ -33,6 +33,7 @@ use dioxus::{
 use tokio::sync::watch;
 
 use crate::{
+    cover::CoverCache,
     history::History,
     library::Library,
     player::{Command, Commands, Player, PlayerState},
@@ -109,6 +110,8 @@ struct Session {
     playlists: Arc<Path>,
     /// The directory of the library's queries, which also has their images.
     queries: Arc<Path>,
+    /// Where the media controls' covers are kept, in the library's data directory.
+    covers: CoverCache,
 }
 
 /// Opens the window, which runs until it is closed. The player is shut down as the app exits.
@@ -128,6 +131,7 @@ pub fn launch(player: Player, mut library: Library) -> Result<(), storage::Error
     let root = library.root().into();
     let playlists = PlaylistFile::dir(library.data_dir()).into();
     let queries = QueryFile::dir(library.data_dir()).into();
+    let covers = CoverCache::new(library.data_dir());
     let library = SharedLibrary::new(library, history, settings);
     let player = Arc::new(player);
     let tracker = WindowTracker::new(geometry);
@@ -153,7 +157,7 @@ pub fn launch(player: Player, mut library: Library) -> Result<(), storage::Error
         });
     LaunchBuilder::desktop()
         .with_cfg(config)
-        .with_context(Session { player, root, playlists, queries })
+        .with_context(Session { player, root, playlists, queries, covers })
         .with_context(library)
         .with_context(tracker)
         .with_context(cover_choice)
