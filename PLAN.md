@@ -7,7 +7,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 ## Rules
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
-- The application never writes inside a library's directory.
+- The application never writes inside a library's directory, except in its `.music-player` directory (see [Storage](#storage)). Only the application itself changes that directory.
 - Milestones 1 to 8 and 10 have been approved so far, and 1 to 8 are done. Milestone 9 was discarded. Later ones haven't been approved.
 
 ## Library
@@ -16,9 +16,10 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 - The layout is `Artist/Album/file`. Formats are FLAC and MP3.
 - The app has no knowledge of symlinks: paths are used as seen and never canonicalised.
 - MusicBrainz IDs are not used.
-- Rescans happen at startup and on request. Each is a full rebuild, with no incremental scanning.
+- Rescans happen when a library is opened and on request. Each is a full rebuild, with no incremental scanning.
 - Only one library is open at a time.
-- The user picks the library's directory at startup, through a simple "add library" interface. To begin with, it is hardcoded as `./music`.
+- The app knows a list of libraries, which the user manages on the library selection screen (see [Library selection](#library-selection)). The last library open is reopened at startup. Until milestone 11, the library is hardcoded as `./music`.
+- The scanner skips the library's `.music-player` directory, and doesn't report it.
 
 ### Identity and metadata
 
@@ -64,24 +65,29 @@ Missing dates and numbers come first, and any remaining ties are by path. Orderi
 - Any image can be missing, wherever it is used, and gets a placeholder for now.
 - Images are served to the webview by a Dioxus asset handler. It runs on the UI thread, so files are read with `spawn_blocking`.
 - Paths leaving the library are refused by looking at the path alone, because canonicalising would break symlinked albums.
-- Playlists' images are served by the same handler, from the library's `playlists` directory, which is outside the library.
+- Playlists' images are served by the same handler, from the `playlists` directory in the library's `.music-player` directory.
 
 ## Storage
 
-One directory per library, outside the music directory:
+Each library's files are in a `.music-player` directory within it, so they move with the library. The app's shared files are in its own data directory:
 
 ```
-<data dir>/<library>/
+<library>/.music-player/
   library.sqlite    rebuildable from files
   history.sqlite    permanent
-  state.sqlite      queue, playback position, volume and the interface's settings
+  state.sqlite      queue and playback position
   playlists/*.m3u   Lists and Sets together
   queries/*.sql
+
+$XDG_DATA_HOME/music-player/
+  app.sqlite        known libraries, the last library open, volume and the interface's settings (proposed name)
+  covers/           the embedded cover given to MPRIS
 ```
 
-- To begin with, the data directory is `./data/`, ignored by git.
-- `<library>` is the name of the library's directory, such as `music`.
-- Playlists, sets, queries and history belong to a specific library.
+- `$XDG_DATA_HOME` falls back to `~/.local/share` **(proposed)**.
+- Until milestone 11, everything is in `./data/<library>/`, ignored by git, where `<library>` is the name of the library's directory.
+- Playlists, sets, queries, history, the queue and the playback position belong to a specific library. Everything else is shared between libraries: volume, window geometry, the sidebar's width, whether the queue is expanded, the last tab, how the grids are sorted and the cover source.
+- A library is known by the path to its root, as given. If it is moved, it is added again from its new location, and its files come with it.
 - Playlist and set entries are relative to the library root.
 - History refers to tracks by path only. Identifiers must therefore survive `library.sqlite` being rebuilt.
 - Tracks, albums, artists and tracklists are identified by relative paths, as text, rather than row numbers. The columns are `track_path`, `album_dir`, `artist_dir` and `tracklist_path`.
@@ -104,12 +110,12 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - Tables are `STRICT`, and dates are text. Otherwise SQLite would turn a date of only a year into a number.
 - `sort_name` is never empty, and artwork columns hold paths.
 - `album.track_count` is the number of tracks in the album's default tracklist, or of every track if it doesn't have one.
-- `state.sqlite` has a `setting` table of names and text values, for choices made in the interface. Values that can't be read fall back to a default.
+- `state.sqlite` has a `setting` table of names and text values, for choices made in the interface. Values that can't be read fall back to a default. In milestone 11, the table and the volume move to `app.sqlite`. Existing values are dropped **(proposed)**.
 
 ### Database creation
 
 - `library.sqlite` has no migrations. It is created from `library.sql`, included at compile time, and recreated if its `PRAGMA user_version` differs. The version is a hash of `library.sql`, calculated at compile time, so any edit to it counts. A rescan deletes and reinserts every row in one transaction.
-- `history.sqlite` and `state.sqlite` use Diesel migrations, embedded at compile time and run at startup. A saved queue therefore survives changes to its schema.
+- `history.sqlite`, `state.sqlite` and `app.sqlite` use Diesel migrations, embedded at compile time and run at startup. A saved queue therefore survives changes to its schema.
 - The `table!` definitions come from the Diesel CLI, run on each database. Patch files override the types of some columns, such as `duration_ms` as `BigInt` and `is_default` as `Bool`. Each database has its own `diesel.toml`, which has its command, so that migrating one can't overwrite another's definitions. Joins between databases are declared by hand.
 - `state.sqlite` doesn't check its kinds of item or modifier, because SQLite would need the table rebuilt to add one.
 
@@ -157,7 +163,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - A decoder is wrapped to report a single span. Otherwise, rodio starts its resampler again for each packet, which stretches the audio.
 - If the next track is withdrawn too late, because it has already started, the core moves on to it before editing the queue.
 - Volume can be changed, by the slider and MPRIS. Full volume leaves samples unchanged. Samples are multiplied by its cube, because loudness is perceived roughly logarithmically.
-- Volume is saved in `state.sqlite` with the playback position, so it is written whenever the position is, including at shutdown, but not on every change. It starts at the saved value, or full if none is saved. A `--volume` argument, a percentage, replaces it for that launch.
+- Volume is saved with the playback position, in `state.sqlite` until milestone 11 and then in `app.sqlite`, so it is written whenever the position is, including at shutdown, but not on every change. It starts at the saved value, or full if none is saved. A `--volume` argument, a percentage, replaces it for that launch.
 
 ### History
 
@@ -196,8 +202,32 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - Desktop GUI, with Dioxus. Linux only.
 - Media keys are required, through MPRIS.
 - MPRIS publishes the title, artist, length, track and disc numbers, album title, Album Artist and cover of the current track. The cover is a `file://` URL.
-- The app's arguments are `[--volume <percent>] [--clear] [--shuffle] [path]...`, where a path is an artist, album, track or tracklist to add to the queue. They come from the headless version, which the GUI replaced, and apply at startup. They are kept for now, but should be reconsidered.
+- The app's arguments are `[--library <dir>] [--volume <percent>] [--clear] [--shuffle] [path]...`, where a path is an artist, album, track or tracklist to add to the queue. They come from the headless version, which the GUI replaced, and apply at startup. They are kept for now, but should be reconsidered.
+- `--library` opens that library instead of the last one, adding it to the list if it is new **(proposed)**. The other arguments apply to whichever library opens. Paths with no library to open are an error **(proposed)**.
 - The app exits without dropping anything, so the player core is shut down explicitly when the event loop ends, to save its position.
+
+- Settings described below as saved in `state.sqlite` move to `app.sqlite` in milestone 11.
+
+### Library selection
+
+- Shown at startup only when no library is to be reopened: on first launch, or when the app was last closed with no library open.
+- Lists the known libraries, by their directory's name and path **(proposed)**.
+- **Add** picks a directory with the system's file picker and opens it. A directory that already has a `.music-player` directory brings its files with it.
+- **Open** opens a library, rescanning it.
+- **Remove** forgets a library, leaving its `.music-player` directory.
+- **Delete** forgets a library and deletes its `.music-player` directory, after asking for confirmation **(proposed)**. Nothing else in the library is touched.
+- A library that can't be opened, such as one whose directory is missing or can't be written to, stays in the list, and the error is shown **(proposed)**.
+
+### Closing a library
+
+- A Close Library button in the settings row **(proposed)** stops playback, saves the queue and returns to the library selection screen.
+- With no library open, the tray and MPRIS show that nothing is playing, as they do with an empty queue.
+- Quitting with no library open means the selection screen is shown at the next startup.
+
+### Rescanning
+
+- A Rescan button in the settings row **(proposed)** rebuilds `library.sqlite` from the library's files, as opening it does.
+- The scan's problems are shown in the interface, rather than only printed **(proposed)**.
 
 ### Layout
 
@@ -468,6 +498,13 @@ Not reused:
     8. Toggling between the cover in the album's directory and the one embedded in the track, which may differ, with a button in the settings row. It's one setting for the whole app, saved in `state.sqlite`, and is used for everything about the current track: the now-playing cover, the tray icon and MPRIS's artwork. Album pages and grids keep the directory's cover. Without the chosen cover, the other is used, then the placeholder. Moved here from [Future, low priority](#future-low-priority). For MPRIS, an embedded cover is written to a `covers` directory in the data directory, which only keeps the latest. (done 2026-12-06)
 
     Icons (approved 2026-12-06), by their freedesktop names, each with `-symbolic`: `media-skip-backward`, `media-playback-start`, `media-playback-pause`, `media-skip-forward`, `media-playback-stop`, `audio-volume-muted`, `-low`, `-medium` and `-high`, `media-playlist-shuffle`, `list-add` (Enqueue), `sidebar-show` (Edit in Sidebar), `document-edit` (Rename), `edit-delete`, `document-save`, `document-revert`, `text-editor` (Open in Editor), `view-refresh` (Reload), `window-close` (Close, closing a notice and removing a playlist's or query's image), `edit-clear-all` (Clear), `pan-up` and `pan-down` (the queue's toggle), `go-previous` (Back), `view-sort-ascending` and `-descending`, `view-list` (Decompose), `list-remove` (removing an entry) and `audio-x-generic` (the artwork placeholder). The queue's Save uses `document-save`, like the query editor's. Also `open-menu` (settings) and `image-x-generic` (the cover toggle), for steps 7 and 8.
+
+11. **Library management**: a library selection screen, reopening the last library, closing a library, a manual rescan, and splitting what is shared between libraries from what belongs to one. Done in steps, checking in after each **(proposed)**:
+    1. The shared data directory, `$XDG_DATA_HOME/music-player`, with `app.sqlite` holding the settings and volume, which move out of `state.sqlite`, and `covers`. Tests.
+    2. Each library's files in its `.music-player` directory, which the scanner skips. The list of known libraries and the last one open, in `app.sqlite`, reopened at startup, with `--library`. Tests.
+    3. Opening and closing libraries while the app runs: the session built from a library, and the player, MPRIS and tray going without one.
+    4. The library selection screen, with Add, Open, Remove and Delete, and Close Library.
+    5. Rescan, with the scan's problems shown in the interface.
 
 ### Future, low priority
 
