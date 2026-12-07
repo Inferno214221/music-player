@@ -35,7 +35,20 @@ diesel::table! {
     }
 }
 
+diesel::table! {
+    setting (name) {
+        name -> Text,
+        value -> Text,
+    }
+}
+
 diesel::joinable!(queue_modifier -> queue_entry (entry));
 diesel::joinable!(queue_track -> queue_entry (entry));
 
-diesel::allow_tables_to_appear_in_same_query!(playback, queue_entry, queue_modifier, queue_track,);
+diesel::allow_tables_to_appear_in_same_query!(
+    playback,
+    queue_entry,
+    queue_modifier,
+    queue_track,
+    setting,
+);

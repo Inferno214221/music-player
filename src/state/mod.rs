@@ -121,7 +121,13 @@ impl State {
     const MIGRATIONS: EmbeddedMigrations = embed_migrations!("migrations/state");
 
     pub fn open(data_dir: &Path) -> Result<Self, Error> {
-        storage::connect_migrated(&Self::path(data_dir), Self::MIGRATIONS).map(State)
+        Self::connect(data_dir).map(State)
+    }
+
+    /// Connects to the `state.sqlite` of the library whose data directory is `data_dir`, creating it
+    /// or running its migrations if required. The library's settings are kept there too.
+    pub(crate) fn connect(data_dir: &Path) -> Result<SqliteConnection, Error> {
+        storage::connect_migrated(&Self::path(data_dir), Self::MIGRATIONS)
     }
 
     /// Where a library's state is, within its data directory.
