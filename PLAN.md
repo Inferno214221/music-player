@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory, except in its `.music-player` directory (see [Storage](#storage)). Only the application itself changes that directory.
-- Milestones 1 to 8 and 10 have been approved so far, and 1 to 8 are done. Milestone 9 was discarded. Later ones haven't been approved.
+- Milestones 1 to 8 and 10 have been approved so far, and all of them are done. Milestone 9 was discarded. Later ones haven't been approved.
 
 ## Library
 
@@ -490,7 +490,7 @@ Not reused:
    4. The current album's cover as the icon, with the placeholder when nothing is current or the album has no cover. (done 2026-12-06)
    5. MPRIS's Raise showing and focusing the window. The tray's and MPRIS's requests share one channel, so MPRIS's work without the tray. (done 2026-12-06)
 9. **Further modifiers** (discarded 2026-12-06): track and duration limits, and nesting in the GUI.
-10. **Interface tweaks**: consistent icons, icon-only actions and consistent casing. Done in steps, checking in after each:
+10. **Interface tweaks** (done 2026-12-07): consistent icons, icon-only actions and consistent casing. Done in steps, checking in after each:
     1. Icons from the system's theme: an asset handler serving symbolic icons, looked up through GTK's icon theme, and drawn as masks in the text colour. Without one in any theme, the current character is shown. Used first for the transport controls, the volume button and Shuffle, which also centres them in their buttons. (done 2026-12-06)
     2. The other icons: Back, the sort direction, the queue's toggle, Decompose, removing an entry, closing a notice and the artwork placeholder. (done 2026-12-06)
     3. Icon-only actions, with the name and any description as the tooltip, such as "Save: save the SQL, then run it": Enqueue and Shuffle, Edit in Sidebar, Rename and Delete, the query editor's buttons, and the queue's header. "Remove missing tracks" and the popups' buttons stay as text. Page actions are styled like the Back button. (done 2026-12-06)
@@ -499,7 +499,7 @@ Not reused:
     6. Moving pages' actions just to the right of the image, below the page's details, in one row with Enqueue and Shuffle first. On artist pages, they are just to the right of the stylised name. (done 2026-12-06)
     7. A settings button, replacing the volume button, which shows or hides a settings row in place of the volume slider. The volume icon, which reflects the volume, moves into that row as the slider's label. Stop and the settings button swap places, so Stop is left of the controls and the settings button right. (done 2026-12-06)
     8. Toggling between the cover in the album's directory and the one embedded in the track, which may differ, with a button in the settings row. It's one setting for the whole app, saved in `state.sqlite`, and is used for everything about the current track: the now-playing cover, the tray icon and MPRIS's artwork. Album pages and grids keep the directory's cover. Without the chosen cover, the other is used, then the placeholder. Moved here from [Future, low priority](#future-low-priority). For MPRIS, an embedded cover is written to a `covers` directory in the data directory, which only keeps the latest. (done 2026-12-06)
-    9. Tracklists: the default's tab is labelled "Album", and a default matching another tracklist takes that tracklist's name, with the duplicate's tab hidden (see [Album page](#album-page)).
+    9. Tracklists: the default's tab is labelled "Album", and a default matching another tracklist takes that tracklist's name, with the duplicate's tab hidden (see [Album page](#album-page)). The scanner stores the match in `tracklist.same_as`. (done 2026-12-07)
 
     Icons (approved 2026-12-06), by their freedesktop names, each with `-symbolic`: `media-skip-backward`, `media-playback-start`, `media-playback-pause`, `media-skip-forward`, `media-playback-stop`, `audio-volume-muted`, `-low`, `-medium` and `-high`, `media-playlist-shuffle`, `list-add` (Enqueue), `sidebar-show` (Edit in Sidebar), `document-edit` (Rename), `edit-delete`, `document-save`, `document-revert`, `text-editor` (Open in Editor), `view-refresh` (Reload), `window-close` (Close, closing a notice and removing a playlist's or query's image), `edit-clear-all` (Clear), `pan-up` and `pan-down` (the queue's toggle), `go-previous` (Back), `view-sort-ascending` and `-descending`, `view-list` (Decompose), `list-remove` (removing an entry) and `audio-x-generic` (the artwork placeholder). The queue's Save uses `document-save`, like the query editor's. Also `open-menu` (settings) and `image-x-generic` (the cover toggle), for steps 7 and 8.
 
