@@ -517,6 +517,11 @@ Not reused:
     4. The library selection screen, with Add, Open, Remove and Delete, and Close Library.
     5. Library names: saving them in `app.sqlite`, renaming them on the selection screen, and showing the open library's in the window's title and the settings row.
     6. Rescan, with the scan's problems shown in the interface.
+12. **Thumbnails**: images resized in Rust with a high-quality filter, rather than scaled down by the webview. The webview's scaling samples too few pixels, so covers with thin lines, such as AM, Tranquility Base Hotel + Casino, Greatest Hits and In Utero, break up at 240 px and worse at 40 px. Each image is resized with `image`, using `Lanczos3` or `CatmullRom`, to the size it's shown at times the device pixel ratio, and served by the asset handlers in place of the original. Open questions:
+    - Where thumbnails are cached, such as a `thumbnails` directory in the library's `.music-player` directory, and how they are invalidated, such as by the file's modification time.
+    - Which sizes are made: fixed sizes, such as 40 px and 240 px, or the size in the URL.
+    - Whether they are made when an image is first requested, or ahead of time, such as during a scan.
+    - Which images are included: album covers and embedded covers at least, and maybe artist images and playlists' and queries' images.
 
 ### Future, low priority
 
