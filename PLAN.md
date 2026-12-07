@@ -73,6 +73,7 @@ Each library's files are in a `.music-player` directory within it, so they move 
 
 ```
 <library>/.music-player/
+  name              the library's name, as plain text (proposed)
   library.sqlite    rebuildable from files
   history.sqlite    permanent
   state.sqlite      queue and playback position
@@ -212,7 +213,10 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 ### Library selection
 
 - Shown at startup only when no library is to be reopened: on first launch, or when the app was last closed with no library open.
-- Lists the known libraries, by their directory's name and path **(proposed)**.
+- Lists the known libraries, by their name and path **(proposed)**.
+- Each library has a name, which the user can change. It's kept in its `.music-player` directory, so it moves with the library and survives it being removed and added again. Without one, it's the name of the library's directory. Names don't have to be unique, as paths tell libraries apart.
+- A library is renamed from the selection screen and the settings row **(proposed)**, with a popup like a playlist's.
+- The open library's name is shown in the window's title, as "<name> – Music Player" **(proposed)**, and in the settings row.
 - **Add** picks a directory with the system's file picker and opens it. A directory that already has a `.music-player` directory brings its files with it.
 - **Open** opens a library, rescanning it.
 - **Remove** forgets a library, leaving its `.music-player` directory.
@@ -504,12 +508,13 @@ Not reused:
 
     Icons (approved 2026-12-06), by their freedesktop names, each with `-symbolic`: `media-skip-backward`, `media-playback-start`, `media-playback-pause`, `media-skip-forward`, `media-playback-stop`, `audio-volume-muted`, `-low`, `-medium` and `-high`, `media-playlist-shuffle`, `list-add` (Enqueue), `sidebar-show` (Edit in Sidebar), `document-edit` (Rename), `edit-delete`, `document-save`, `document-revert`, `text-editor` (Open in Editor), `view-refresh` (Reload), `window-close` (Close, closing a notice and removing a playlist's or query's image), `edit-clear-all` (Clear), `pan-up` and `pan-down` (the queue's toggle), `go-previous` (Back), `view-sort-ascending` and `-descending`, `view-list` (Decompose), `list-remove` (removing an entry) and `audio-x-generic` (the artwork placeholder). The queue's Save uses `document-save`, like the query editor's. Also `open-menu` (settings) and `image-x-generic` (the cover toggle), for steps 7 and 8.
 
-11. **Library management**: a library selection screen, reopening the last library, closing a library, a manual rescan, and splitting what is shared between libraries from what belongs to one. Done in steps, checking in after each:
+11. **Library management**: a library selection screen, reopening the last library, closing a library, library names, a manual rescan, and splitting what is shared between libraries from what belongs to one. Done in steps, checking in after each:
     1. The shared data directory, `$XDG_DATA_HOME/music-player`, with `app.sqlite` holding the settings and volume, which move out of `state.sqlite`, and `covers`. Tests.
     2. Each library's files in its `.music-player` directory, and the scanner skipping directories starting with `.`. The list of known libraries and the last one open, in `app.sqlite`, reopened at startup, with `--library`. Tests.
     3. Opening and closing libraries while the app runs: the session built from a library, and the player, MPRIS and tray going without one.
     4. The library selection screen, with Add, Open, Remove and Delete, and Close Library.
-    5. Rescan, with the scan's problems shown in the interface.
+    5. Library names: reading and renaming them, on the selection screen and in the settings row, and the window's title.
+    6. Rescan, with the scan's problems shown in the interface.
 
 ### Future, low priority
 
