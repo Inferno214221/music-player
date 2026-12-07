@@ -99,6 +99,17 @@ impl WindowFocus {
     }
 }
 
+/// What the interface starts with, besides the player.
+pub struct Startup {
+    /// The library open in the player, if any, with the interface's own connection to its history,
+    /// which should be attached to the library, to sort by recent plays.
+    pub library: Option<(Library, History)>,
+    /// Why the last library open couldn't be reopened, if it couldn't.
+    pub error: Option<String>,
+    /// The libraries that the app knows.
+    pub libraries: Libraries,
+}
+
 /// What the interface is started with.
 #[derive(Clone)]
 struct Session {
@@ -109,20 +120,17 @@ struct Session {
     libraries: Arc<Mutex<Libraries>>,
     /// The library open at startup, if any.
     library: Option<LibrarySession>,
+    /// Why the last library open couldn't be reopened, if it couldn't.
+    error: Option<String>,
 }
 
 /// Opens the window, which runs until it is closed. The player is shut down as the app exits.
 ///
-/// `library`, if any, must be open in the player too. The interface reads its history and the
-/// settings through connections other than the player's. The history should be attached to the
-/// library, to sort by recent plays.
-pub fn launch(
-    player: Player,
-    library: Option<(Library, History)>,
-    app_dir: &AppDir,
-) -> Result<(), storage::Error> {
+/// The interface reads the settings through a connection other than the player's.
+pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), storage::Error> {
+    let Startup { library, error, libraries } = startup;
     let mut settings = Settings::open(app_dir)?;
-    let libraries = Arc::new(Mutex::new(Libraries::open(app_dir)?));
+    let libraries = Arc::new(Mutex::new(libraries));
     // Read before the window opens, so that the grids start in the right order, and the window in
     // the right layout.
     let sorts = SavedSorts::load(&mut settings);
@@ -156,7 +164,7 @@ pub fn launch(
         });
     LaunchBuilder::desktop()
         .with_cfg(config)
-        .with_context(Session { player, covers, libraries, library })
+        .with_context(Session { player, covers, libraries, library, error })
         .with_context(settings)
         .with_context(tracker)
         .with_context(cover_choice)
@@ -255,6 +263,9 @@ fn App() -> Element {
     };
 
     use_hook(|| {
+        if let Some(error) = session.error.clone() {
+            notices.error(error);
+        }
         let player = Arc::clone(&session.player);
         spawn(async move {
             while let Some(notice) = player.next_notice().await {
