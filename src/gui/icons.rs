@@ -164,7 +164,7 @@ impl Icon {
             Icon::Clear => "⌫",
             Icon::Settings => "☰",
             Icon::Cover => "▣",
-            Icon::CloseLibrary => "📂",
+            Icon::CloseLibrary => "🗁",
         }
     }
 
