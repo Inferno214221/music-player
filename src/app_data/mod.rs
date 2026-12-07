@@ -11,7 +11,7 @@ use diesel_migrations::{EmbeddedMigrations, embed_migrations};
 
 use crate::storage::{self, Error};
 
-pub use libraries::Libraries;
+pub use libraries::{KnownLibrary, Libraries};
 pub use settings::Settings;
 
 /// The app's own directory, shared between libraries. It has `app.sqlite`, with the known

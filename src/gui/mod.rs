@@ -129,8 +129,15 @@ struct Session {
 ///
 /// The interface reads the settings through a connection other than the player's.
 pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), storage::Error> {
-    let Startup { library, error, libraries } = startup;
+    let Startup { library, error, mut libraries } = startup;
     let mut settings = Settings::open(app_dir)?;
+    let library = match library {
+        Some((library, history)) => {
+            let known = libraries.get(library.root())?;
+            Some(LibrarySession::new(library, history, known))
+        },
+        None => None,
+    };
     let libraries = Arc::new(Mutex::new(libraries));
     // Read before the window opens, so that the grids start in the right order, and the window in
     // the right layout.
@@ -139,14 +146,13 @@ pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), 
     let geometry = WindowGeometry::load(&mut settings);
     let cover_choice = CoverChoice::load(&mut settings);
     let covers = CoverCache::new(app_dir);
-    let library = library.map(|(library, history)| LibrarySession::new(library, history));
     let settings = SharedSettings::new(settings);
     let player = Arc::new(player);
     let tracker = WindowTracker::new(geometry);
     let (on_exit, tracker_on_exit, settings_on_exit) =
         (Arc::clone(&player), tracker.clone(), settings.clone());
     let window = geometry.build(WindowBuilder::new()
-        .with_title("Music Player")
+        .with_title(window_title(library.as_ref()))
         .with_min_inner_size(WindowFit::MIN_SIZE));
     let config = Config::new()
         .with_window(window)
@@ -173,6 +179,14 @@ pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), 
         .with_context(layout)
         .launch(App);
     Ok(())
+}
+
+/// The window's title, which names the library that is open, if any.
+fn window_title(library: Option<&LibrarySession>) -> String {
+    match library {
+        Some(library) => format!("Music Player – {}", library.name),
+        None => "Music Player".to_owned(),
+    }
 }
 
 /// Sends commands to the player core. Cheap to copy.
@@ -247,6 +261,7 @@ fn App() -> Element {
         let libraries = Arc::clone(&session.libraries);
         LibrarySwitch::new(session.library.clone(), libraries, remote, notices)
     });
+    use_effect(move || window().set_title(&window_title(switch.current().as_ref())));
     let library_drag = use_context_provider(LibraryDrag::new);
     let saved = use_context::<SavedSorts>();
     use_context_provider(|| Sorts::new(saved));

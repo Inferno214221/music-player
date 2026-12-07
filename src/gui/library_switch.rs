@@ -5,13 +5,15 @@ use std::{path::{self, Path, PathBuf}, sync::{Arc, Mutex}};
 use dioxus::{core::spawn_forever, prelude::*};
 
 use super::{Remote, library::{SharedLibrary, lock}, notices::NoticeList};
-use crate::{app_data::Libraries, history::History, library::Library, player::Command, playlist::PlaylistFile, query::QueryFile, scanned_library::ScannedLibrary, storage};
+use crate::{app_data::{KnownLibrary, Libraries}, history::History, library::Library, player::Command, playlist::PlaylistFile, query::QueryFile, scanned_library::ScannedLibrary, storage};
 
 /// The library that is open, as the interface has it. Cheap to clone.
 #[derive(Clone)]
 pub(super) struct LibrarySession {
     pub(super) library: SharedLibrary,
     pub(super) root: Arc<Path>,
+    /// Libraries are only renamed while closed, so it doesn't change.
+    pub(super) name: Arc<str>,
     /// The directory of the library's playlists, which also has their images.
     pub(super) playlists: Arc<Path>,
     /// The directory of the library's queries, which also has their images.
@@ -19,12 +21,17 @@ pub(super) struct LibrarySession {
 }
 
 impl LibrarySession {
-    /// The library, with the interface's own connection to its history, which should be attached.
-    pub(super) fn new(library: Library, history: History) -> Self {
-        let root = library.root().into();
+    /// The library, with the interface's own connection to its history, which should be attached,
+    /// and its name, if the app knows it.
+    pub(super) fn new(library: Library, history: History, known: Option<KnownLibrary>) -> Self {
+        let root: Arc<Path> = library.root().into();
+        let name = match known {
+            Some(known) => known.name().into(),
+            None => KnownLibrary::default_name(&root).into(),
+        };
         let playlists = PlaylistFile::dir(library.data_dir()).into();
         let queries = QueryFile::dir(library.data_dir()).into();
-        LibrarySession { library: SharedLibrary::new(library, history), root, playlists, queries }
+        LibrarySession { library: SharedLibrary::new(library, history), root, name, playlists, queries }
     }
 }
 
@@ -45,7 +52,8 @@ pub(super) struct LibrarySwitch {
     opening: Signal<Option<PathBuf>>,
     /// Only used on blocking threads.
     libraries: CopyValue<Arc<Mutex<Libraries>>>,
-    /// Increases whenever a library is added or forgotten, so that what lists them reads them again.
+    /// Increases whenever a library is added, renamed or forgotten, so that what lists them reads
+    /// them again.
     revision: Signal<u64>,
     remote: Remote,
     notices: NoticeList,
@@ -69,20 +77,35 @@ impl LibrarySwitch {
         }
     }
 
-    /// Reads whether libraries have been added or forgotten, so that the caller, such as a resource's
-    /// closure, runs again when they are.
+    /// Reads whether libraries have been added, renamed or forgotten, so that the caller, such as a
+    /// resource's closure, runs again when they are.
     pub(super) fn track(self) {
         (self.revision)();
     }
 
-    /// The roots of the libraries that the app knows, by path.
-    pub(super) async fn known(self) -> Result<Vec<PathBuf>, String> {
+    /// The libraries that the app knows, by path.
+    pub(super) async fn known(self) -> Result<Vec<KnownLibrary>, String> {
         let libraries = Arc::clone(&self.libraries.read());
         let known = tokio::task::spawn_blocking(move || lock(&libraries).all()).await;
         match known {
-            Ok(Ok(roots)) => Ok(roots),
+            Ok(Ok(known)) => Ok(known),
             Ok(Err(error)) => Err(format!("can't read the libraries: {error}")),
             Err(_) => Err("reading the libraries stopped unexpectedly".to_owned()),
+        }
+    }
+
+    /// Names the library at `root`, which isn't open, or without a name, calls it by its directory's
+    /// name again.
+    pub(super) async fn rename(mut self, root: PathBuf, name: String) -> Result<(), String> {
+        let libraries = Arc::clone(&self.libraries.read());
+        let renamed = tokio::task::spawn_blocking(move || lock(&libraries).rename(&root, Some(&name))).await;
+        match renamed {
+            Ok(Ok(())) => {
+                self.revision += 1;
+                Ok(())
+            },
+            Ok(Err(error)) => Err(format!("can't rename the library: {error}")),
+            Err(_) => Err("renaming the library stopped unexpectedly".to_owned()),
         }
     }
 
@@ -144,21 +167,22 @@ impl LibrarySwitch {
         spawn_forever(async move {
             let shown = root.display().to_string();
             let opened = tokio::task::spawn_blocking(move || -> Result<_, storage::Error> {
-                let mut libraries = lock(&libraries);
                 // Cleared first, so that a library that can't be opened isn't reopened at startup.
                 if was_open {
-                    libraries.clear_open()?;
+                    lock(&libraries).clear_open()?;
                 }
+                // Not locked while scanning, so that the libraries can still be read.
                 let scanned = ScannedLibrary::open(&root)?;
+                let mut libraries = lock(&libraries);
                 libraries.set_open(&root)?;
-                Ok(scanned)
+                Ok((scanned, libraries.get(&root)?))
             }).await;
             self.opening.set(None);
             match opened {
-                Ok(Ok(ScannedLibrary { library, history, player, report })) => {
+                Ok(Ok((ScannedLibrary { library, history, player, report }, known))) => {
                     print!("{report}");
                     self.remote.send(Command::OpenLibrary(Box::new(player)));
-                    self.open.set(Some(LibrarySession::new(library, history)));
+                    self.open.set(Some(LibrarySession::new(library, history, known)));
                     // It may have been added.
                     self.revision += 1;
                 },

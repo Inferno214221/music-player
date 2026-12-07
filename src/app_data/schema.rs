@@ -4,6 +4,7 @@ diesel::table! {
     library (root) {
         root -> Text,
         is_open -> Bool,
+        name -> Nullable<Text>,
     }
 }
 

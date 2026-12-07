@@ -1,11 +1,12 @@
 --- a/src/app_data/schema.rs
 +++ b/src/app_data/schema.rs
-@@ -3,7 +3,7 @@
+@@ -3,8 +3,8 @@
  diesel::table! {
      library (root) {
          root -> Text,
 -        is_open -> Integer,
 +        is_open -> Bool,
+         name -> Nullable<Text>,
      }
  }
 

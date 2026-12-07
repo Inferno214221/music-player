@@ -7,8 +7,16 @@ use dioxus::prelude::*;
 use super::{
     icons::{Icon, IconAction, ThemeIcon},
     library_switch::LibrarySwitch,
-    popup::{Popup, PopupButtons},
+    popup::{Popup, PopupButtons, PopupError},
 };
+use crate::app_data::KnownLibrary;
+
+/// A popup over the screen, for one of its libraries.
+#[derive(Clone, PartialEq)]
+enum LibraryPopup {
+    Rename(KnownLibrary),
+    Delete(PathBuf),
+}
 
 /// The libraries that the app knows, each opened by selecting it, and adding another.
 #[component]
@@ -18,7 +26,7 @@ pub(super) fn LibrarySelection() -> Element {
         switch.track();
         switch.known()
     });
-    let mut deleting = use_signal(|| None::<PathBuf>);
+    let mut popup = use_signal(|| None::<LibraryPopup>);
 
     rsx! {
         div { class: "library-selection",
@@ -48,16 +56,16 @@ pub(super) fn LibrarySelection() -> Element {
             match &*known.read() {
                 None => rsx! { div { class: "status", "Loading..." } },
                 Some(Err(error)) => rsx! { div { class: "status", "{error}" } },
-                Some(Ok(roots)) if roots.is_empty() => rsx! {
+                Some(Ok(known)) if known.is_empty() => rsx! {
                     p { class: "detail", "Add the directory of a library, with the button above, to start." }
                 },
-                Some(Ok(roots)) => rsx! {
+                Some(Ok(known)) => rsx! {
                     div { class: "library-list",
-                        for root in roots.iter().cloned() {
+                        for library in known.iter().cloned() {
                             LibraryRow {
-                                key: "{root.display()}",
-                                root,
-                                ondelete: move |root| deleting.set(Some(root)),
+                                key: "{library.root().display()}",
+                                library,
+                                onpopup: move |opened| popup.set(Some(opened)),
                             }
                         }
                     }
@@ -66,19 +74,24 @@ pub(super) fn LibrarySelection() -> Element {
             if let Some(root) = switch.opening() {
                 div { class: "status", "Opening {root.display()}..." }
             }
-            if let Some(root) = deleting() {
-                DeleteLibraryPopup { root, onclose: move |_| deleting.set(None) }
+            match popup() {
+                Some(LibraryPopup::Rename(library)) => rsx! {
+                    RenameLibraryPopup { library, onclose: move |_| popup.set(None) }
+                },
+                Some(LibraryPopup::Delete(root)) => rsx! {
+                    DeleteLibraryPopup { root, onclose: move |_| popup.set(None) }
+                },
+                None => rsx! {},
             }
         }
     }
 }
 
-/// A library that the app knows, by its directory's name and its path. Selecting it opens it.
+/// A library that the app knows, by its name and its path. Selecting it opens it.
 #[component]
-fn LibraryRow(root: PathBuf, ondelete: EventHandler<PathBuf>) -> Element {
+fn LibraryRow(library: KnownLibrary, onpopup: EventHandler<LibraryPopup>) -> Element {
     let switch = use_context::<LibrarySwitch>();
-    // Until libraries have names of their own.
-    let name = root.file_name().map_or_else(|| root.display().to_string(), |name| name.display().to_string());
+    let root = library.root().to_owned();
 
     rsx! {
         div {
@@ -88,10 +101,21 @@ fn LibraryRow(root: PathBuf, ondelete: EventHandler<PathBuf>) -> Element {
                 move |_| switch.open(root.clone())
             },
             div { class: "library-text",
-                div { class: "library-name", "{name}" }
+                div { class: "library-name", "{library.name()}" }
                 div { class: "detail", "{root.display()}" }
             }
             div { class: "library-actions",
+                IconAction {
+                    icon: Icon::Rename,
+                    name: "Rename",
+                    onclick: {
+                        let library = library.clone();
+                        move |event: MouseEvent| {
+                            event.stop_propagation();
+                            onpopup.call(LibraryPopup::Rename(library.clone()));
+                        }
+                    },
+                }
                 IconAction {
                     icon: Icon::Remove,
                     name: "Remove",
@@ -112,10 +136,51 @@ fn LibraryRow(root: PathBuf, ondelete: EventHandler<PathBuf>) -> Element {
                         let root = root.clone();
                         move |event: MouseEvent| {
                             event.stop_propagation();
-                            ondelete.call(root.clone());
+                            onpopup.call(LibraryPopup::Delete(root.clone()));
                         }
                     },
                 }
+            }
+        }
+    }
+}
+
+/// Names a library. An empty name calls it by its directory's name again.
+#[component]
+fn RenameLibraryPopup(library: KnownLibrary, onclose: EventHandler) -> Element {
+    let switch = use_context::<LibrarySwitch>();
+    let mut name = use_signal(|| library.name().into_owned());
+    let mut error = use_signal(|| None::<String>);
+    let placeholder = KnownLibrary::default_name(library.root()).into_owned();
+
+    rsx! {
+        // The name's field takes focus instead of the popup.
+        Popup { title: "Rename Library".to_owned(), oncancel: onclose, focused_field: true,
+            form {
+                class: "popup-form",
+                onsubmit: move |event| {
+                    event.prevent_default();
+                    let root = library.root().to_owned();
+                    spawn(async move {
+                        match switch.rename(root, name()).await {
+                            Ok(()) => onclose.call(()),
+                            Err(failed) => error.set(Some(failed)),
+                        }
+                    });
+                },
+                input {
+                    r#type: "text",
+                    // Shown while it's empty, which is what it would be called.
+                    placeholder,
+                    value: name,
+                    autofocus: true,
+                    oninput: move |event| {
+                        name.set(event.value());
+                        error.set(None);
+                    },
+                }
+                PopupError { error: error() }
+                PopupButtons { confirm: "Rename", oncancel: onclose }
             }
         }
     }
