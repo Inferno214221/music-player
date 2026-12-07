@@ -1,17 +1,19 @@
 //! The music player's window.
 //!
-//! `music-player [--volume <percent>] [--clear] [--shuffle] [path]...` adds each path to the queue,
-//! where a path is an artist, album, track or tracklist, relative to the library. These arguments
+//! `music-player [--library <dir>] [--volume <percent>] [--clear] [--shuffle] [path]...` opens the
+//! library at `dir`, or else the last one open, and adds each path to the queue, where a path is an
+//! artist, album, track or tracklist, relative to the library. The arguments other than `--library`
 //! come from before there was a GUI, and might not stay.
 
-use std::{env, error::Error};
+use std::{env, error::Error, path::{self, PathBuf}};
 
-use music_player::{app_data::{AppDir, Settings}, audio::{RodioOutput, Volume}, gui, history::History, library::Library, player::{Command, Config, Player, Stores}, queue::{Enqueue, Entry}, state::State};
+use music_player::{app_data::{AppDir, Libraries, Settings}, audio::{RodioOutput, Volume}, gui, history::History, library::Library, player::{Command, Config, Player, Stores}, queue::{Enqueue, Entry}, state::State};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 #[derive(Default)]
 struct Args {
+    library: Option<PathBuf>,
     volume: Option<Volume>,
     clear: bool,
     shuffle: bool,
@@ -23,6 +25,9 @@ impl Args {
         let mut parsed = Args::default();
         while let Some(arg) = args.next() {
             match arg.as_str() {
+                "--library" => {
+                    parsed.library = Some(args.next().ok_or("--library needs a directory")?.into());
+                },
                 "--volume" => {
                     parsed.volume = Some(args.next()
                         .and_then(|percent| percent.parse().ok())
@@ -49,6 +54,21 @@ impl Args {
         }
     }
 
+    /// Opens the library given with `--library`, adding it if it's new, or else the last one open,
+    /// and records it as open.
+    fn open_library(&self, libraries: &mut Libraries) -> Result<Library> {
+        let root = match &self.library {
+            // Absolute, so that it can be reopened from anywhere, but not canonicalised.
+            Some(dir) => path::absolute(dir)?,
+            None => libraries.last_open()?
+                .ok_or("no library to open: give one with --library <dir>")?,
+        };
+        let library = Library::open(root.as_path())
+            .map_err(|error| format!("can't open the library at {}: {error}", root.display()))?;
+        libraries.set_open(&root)?;
+        Ok(library)
+    }
+
     /// Changes the queue as the arguments describe.
     fn apply(self, player: &Player, library: &mut Library) -> Result<()> {
         if self.clear {
@@ -72,7 +92,7 @@ impl Args {
 fn main() -> Result<()> {
     let args = Args::parse(env::args().skip(1))?;
     let app_dir = AppDir::locate()?;
-    let mut library = Library::open("./music")?;
+    let mut library = args.open_library(&mut Libraries::open(&app_dir)?)?;
     print!("{}", library.rescan()?);
 
     let mut state = State::open(library.data_dir())?;
