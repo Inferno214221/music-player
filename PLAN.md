@@ -75,18 +75,18 @@ Each library's files are in a `.music-player` directory within it, so they move 
 <library>/.music-player/
   library.sqlite    rebuildable from files
   history.sqlite    permanent
-  state.sqlite      queue and playback position
+  state.sqlite      queue, playback position, last tab and how the grids are sorted
   playlists/*.m3u   Lists and Sets together
   queries/*.sql
 
 $XDG_DATA_HOME/music-player/
-  app.sqlite        known libraries and their names, the last library open, volume and the interface's settings
+  app.sqlite        known libraries and their names, the last library open, volume and the interface's shared settings
   covers/           the embedded cover given to MPRIS
 ```
 
 - `$XDG_DATA_HOME` falls back to `~/.local/share` **(proposed)**.
 - Until milestone 11, everything is in `./data/<library>/`, ignored by git, where `<library>` is the name of the library's directory.
-- Playlists, sets, queries, history, the queue and the playback position belong to a specific library. Everything else is shared between libraries: volume, window geometry, the sidebar's width, whether the queue is expanded, the last tab, how the grids are sorted and the cover source.
+- Playlists, sets, queries, history, the queue, the playback position, the last tab and how the grids are sorted belong to a specific library. Everything else is shared between libraries: volume, window geometry, the sidebar's width, whether the queue is expanded and the cover source. The last tab and the sorts were shared at first, until 2026-12-07.
 - A library is known by the path to its root, made absolute but not canonicalised. If it is moved, it is added again from its new location, and its files come with it.
 - Opening a library creates its `.music-player` directory if required, but never its root.
 - Playlist and set entries are relative to the library root.
@@ -111,7 +111,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - Tables are `STRICT`, and dates are text. Otherwise SQLite would turn a date of only a year into a number.
 - `sort_name` is never empty, and artwork columns hold paths.
 - `album.track_count` is the number of tracks in the album's default tracklist, or of every track if it doesn't have one.
-- `state.sqlite` has a `setting` table of names and text values, for choices made in the interface. Values that can't be read fall back to a default. In milestone 11, the table and the volume move to `app.sqlite`. Existing values are dropped, so each setting resets to its default once. The volume is saved in the same table, as `volume`, by the player core through a connection of its own.
+- `state.sqlite` has a `setting` table of names and text values, for choices made in the interface. Values that can't be read fall back to a default. In milestone 11, the table and the volume move to `app.sqlite`. Existing values are dropped, so each setting resets to its default once. The volume is saved in the same table, as `volume`, by the player core through a connection of its own. Later, `state.sqlite` gained a `setting` table again, of the same name and columns, for the library's own choices: the last tab and the sorts, which were dropped from `app.sqlite`.
 
 ### Database creation
 
@@ -207,7 +207,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - `--library` opens that library instead of the last one, adding it to the list if it is new. The other arguments apply to whichever library opens. Paths with no library to open are an error **(proposed)**, as is a `--library` that can't be opened, since it was asked for. Otherwise, with no library to open, the library selection screen is shown.
 - The app exits without dropping anything, so the player core is shut down explicitly when the event loop ends, to save its position.
 
-- Settings described below as saved in `state.sqlite` move to `app.sqlite` in milestone 11.
+- Settings described below as saved in `state.sqlite` move to `app.sqlite` in milestone 11, except the last tab and how the grids are sorted, which stay with the library.
 
 ### Library selection
 
