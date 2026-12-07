@@ -182,8 +182,8 @@ fn SeekBar() -> Element {
     }
 }
 
-/// The volume slider, labelled by an icon that reflects the volume, the cover toggle and Close
-/// Library.
+/// The volume slider, labelled by an icon that reflects the volume, the cover toggle, and the open
+/// library's name with Close Library.
 #[component]
 fn Settings() -> Element {
     let remote = use_context::<Remote>();
@@ -220,6 +220,9 @@ fn Settings() -> Element {
                 title: if embedded { "Show Album Cover" } else { "Show Embedded Cover" },
                 onclick: move |_| cover_choice.toggle(settings.clone(), notices),
                 ThemeIcon { icon: Icon::Cover }
+            }
+            if let Some(library) = switch.current() {
+                span { class: "library-label", title: "{library.root.display()}", "{library.name}" }
             }
             button {
                 class: "setting-action",
