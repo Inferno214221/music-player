@@ -393,6 +393,8 @@ impl Scanner<'_> {
             };
             // Unlike DirEntry::metadata, this follows symlinks, which the app has no knowledge of.
             match fs::metadata(&path) {
+                // Hidden directories, such as the library's own `.music-player`, aren't scanned.
+                Ok(metadata) if metadata.is_dir() && name.starts_with('.') => continue,
                 Ok(metadata) if metadata.is_dir() => listing.dirs.insert(name),
                 Ok(_) => listing.files.insert(name),
                 Err(error) => {

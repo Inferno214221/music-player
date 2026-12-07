@@ -300,6 +300,20 @@ fn reports_unusual_layouts() {
 }
 
 #[test]
+fn skips_hidden_directories_without_reporting_them() {
+    let fixture = Fixture::new();
+    fixture.track("A/X/1.flac", &[])
+        .write("A/X/X.m3u", "1.flac")
+        .track(".hidden/X/1.flac", &[])
+        .track("A/.hidden/1.flac", &[])
+        .write("A/X/.hidden/notes.txt", "");
+    let (mut library, report) = fixture.scan();
+    assert!(report.problems.is_empty(), "{report}");
+    assert_eq!(library.artists().unwrap().len(), 1);
+    assert_eq!(album(&mut library, "A/X").len(), 1);
+}
+
+#[test]
 fn finds_artwork_with_fallbacks() {
     let fixture = Fixture::new();
     fixture.track("A/X/1.flac", &[])
