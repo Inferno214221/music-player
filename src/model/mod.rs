@@ -12,7 +12,7 @@ pub use date::{Date, DateParseError};
 pub use new_types::{ArcStr, Duration, OptionU16, PathBuf, PathToStrError};
 pub use paths::{AlbumDir, ArtistDir, TrackPath, TracklistPath};
 pub use track::Track;
-pub use tracklist::Tracklist;
+pub use tracklist::{AlbumTracklists, Tracklist};
 
 pub(crate) use track::{TrackArtist, TrackPerformer};
 pub(crate) use album::AlbumType;

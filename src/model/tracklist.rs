@@ -36,10 +36,77 @@ impl Tracklist {
     }
 }
 
+/// An album's tracklists, as its page shows them: the default under the name of the tracklist that
+/// it is the same as, if any, and the others, without that one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AlbumTracklists {
+    default_name: Option<ArcStr>,
+    alternates: Vec<Tracklist>,
+}
+
+impl AlbumTracklists {
+    pub fn new(tracklists: Vec<Tracklist>) -> Self {
+        let (defaults, mut alternates): (Vec<_>, Vec<_>) =
+            tracklists.into_iter().partition(Tracklist::is_default);
+        let default_name = defaults.first()
+            .and_then(Tracklist::same_as)
+            .and_then(|same_as| alternates.iter().position(|other| other.path() == same_as))
+            .map(|index| alternates.remove(index).name);
+        AlbumTracklists { default_name, alternates }
+    }
+
+    /// The name of the tracklist that the default is the same as, if any.
+    pub fn default_name(&self) -> Option<&ArcStr> {
+        self.default_name.as_ref()
+    }
+
+    /// Every tracklist except the default, and the one that it is the same as.
+    pub fn alternates(&self) -> &[Tracklist] {
+        &self.alternates
+    }
+}
+
 #[derive(Debug, Insertable)]
 #[diesel(table_name = schema::tracklist_track)]
 pub(crate) struct TracklistTrack<'a> {
     pub tracklist_path: &'a TracklistPath,
     pub position: i32,
     pub track_path: &'a TrackPath,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AlbumTracklists, Tracklist};
+
+    fn tracklist(name: &str, is_default: bool, same_as: Option<&str>) -> Tracklist {
+        Tracklist {
+            tracklist_path: format!("A/X/{name}.m3u").as_str().into(),
+            album_dir: "A/X".into(),
+            name: name.into(),
+            is_default,
+            same_as: same_as.map(|name| format!("A/X/{name}.m3u").as_str().into()),
+        }
+    }
+
+    fn names(tracklists: &AlbumTracklists) -> (Option<&str>, Vec<&str>) {
+        let alternates = tracklists.alternates().iter().map(|t| t.name().as_str()).collect();
+        (tracklists.default_name().map(|name| name.as_str()), alternates)
+    }
+
+    #[test]
+    fn names_the_default_after_its_match_and_hides_the_match() {
+        let tracklists = AlbumTracklists::new(vec![
+            tracklist("X", true, Some("B")),
+            tracklist("A", false, None),
+            tracklist("B", false, None),
+        ]);
+        assert_eq!(names(&tracklists), (Some("B"), vec!["A"]));
+    }
+
+    #[test]
+    fn keeps_every_alternate_without_a_match() {
+        let tracklists = AlbumTracklists::new(vec![tracklist("X", true, None), tracklist("A", false, None)]);
+        assert_eq!(names(&tracklists), (None, vec!["A"]));
+        assert_eq!(names(&AlbumTracklists::new(vec![tracklist("A", false, None)])), (None, vec!["A"]));
+    }
 }

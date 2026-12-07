@@ -18,7 +18,7 @@ use super::{
 };
 use crate::{
     library::Library,
-    model::{Album, AlbumDir, ArcStr, Artist, ArtistDir, Track, Tracklist, TracklistPath},
+    model::{Album, AlbumDir, AlbumTracklists, ArcStr, Artist, ArtistDir, Track, TracklistPath},
     queue::Enqueue,
 };
 
@@ -237,8 +237,7 @@ struct AlbumDetails {
     album: Album,
     artist: Artist,
     tracks: Vec<Track>,
-    /// Every tracklist except the default.
-    alternates: Vec<Tracklist>,
+    tracklists: AlbumTracklists,
 }
 
 /// An album with the tracks of its default tracklist, or of the alternate one whose tab is
@@ -263,9 +262,8 @@ pub(super) fn AlbumPage(dir: AlbumDir) -> Element {
                     (None, Some(default)) => library.tracklist_tracks(default.path())?,
                     (None, None) => library.tracks(&dir)?,
                 };
-                let mut alternates = library.tracklists(&dir)?;
-                alternates.retain(|tracklist| !tracklist.is_default());
-                Ok(AlbumDetails { album, artist, tracks, alternates })
+                let tracklists = AlbumTracklists::new(library.tracklists(&dir)?);
+                Ok(AlbumDetails { album, artist, tracks, tracklists })
             }
         }
     });
@@ -276,7 +274,7 @@ pub(super) fn AlbumPage(dir: AlbumDir) -> Element {
 
     rsx! {
         div { class: "page",
-            {loaded(&details.read(), |AlbumDetails { album, artist, tracks, alternates }| {
+            {loaded(&details.read(), |AlbumDetails { album, artist, tracks, tracklists }| {
                 let artist_view = View::Artist(artist.dir().clone());
                 rsx! {
                     // Its background, cover, title and buttons open the menu of the album, or of
@@ -309,15 +307,15 @@ pub(super) fn AlbumPage(dir: AlbumDir) -> Element {
                                 }
                             }
                         }
-                        if !alternates.is_empty() {
+                        if !tracklists.alternates().is_empty() {
                             nav { class: "tracklist-tabs",
                                 button {
                                     class: if selected.read().is_none() { "tab open" } else { "tab" },
                                     onclick: move |_| selected.set(None),
                                     oncontextmenu: item_menu.opener(Enqueue::Album(dir.clone())),
-                                    "Album"
+                                    {tracklists.default_name().map_or("Album", |name| name.as_str())}
                                 }
-                                for alternate in alternates {
+                                for alternate in tracklists.alternates() {
                                     button {
                                         key: "{alternate.path()}",
                                         class: if selected.read().as_ref() == Some(alternate.path()) { "tab open" } else { "tab" },
