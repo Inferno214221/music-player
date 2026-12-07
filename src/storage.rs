@@ -30,8 +30,11 @@ pub enum Error {
 /// Connects to the database at `path`, creating it if required.
 pub(crate) fn connect(path: &Path) -> Result<SqliteConnection, Error> {
     let mut conn = SqliteConnection::establish(path.to_str().ok_or(PathToStrError)?)?;
-    // Foreign keys need to be enabled for each connection.
-    conn.batch_execute("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")?;
+    // Several connections write to some databases, such as the player core's and the interface's to
+    // app.sqlite. SQLite allows one writer at a time, so the others wait rather than fail. Set first,
+    // as changing the journal mode can need to wait too. Foreign keys need to be enabled for each
+    // connection.
+    conn.batch_execute("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")?;
     Ok(conn)
 }
 
@@ -43,4 +46,28 @@ pub(crate) fn connect_migrated(
     let mut conn = connect(path)?;
     conn.run_pending_migrations(migrations).map_err(Error::Migration)?;
     Ok(conn)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{thread, time::Duration};
+
+    use diesel::connection::SimpleConnection;
+
+    use super::connect;
+
+    #[test]
+    fn a_writer_waits_for_another_connection_to_finish() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("shared.sqlite");
+        let mut first = connect(&path).unwrap();
+        first.batch_execute("CREATE TABLE t (x INTEGER)").unwrap();
+        let mut second = connect(&path).unwrap();
+
+        first.batch_execute("BEGIN IMMEDIATE; INSERT INTO t VALUES (1);").unwrap();
+        let writer = thread::spawn(move || second.batch_execute("INSERT INTO t VALUES (2)"));
+        thread::sleep(Duration::from_millis(200));
+        first.batch_execute("COMMIT").unwrap();
+        writer.join().unwrap().unwrap();
+    }
 }
