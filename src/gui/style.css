@@ -491,6 +491,7 @@ input[type="range"] {
     background-color: var(--inf-grey1);
     /* So that the sort menus can drop their labels as it narrows. */
     container-type: inline-size;
+    z-index: 2;
 }
 
 .tab {
@@ -1106,6 +1107,7 @@ input[type="range"] {
     margin: 0;
     padding: 16px 8px 8px;
     font-size: 1.1em;
+    background-color: var(--inf-grey4);
 }
 
 .history-row {
@@ -1149,7 +1151,7 @@ input[type="range"] {
 .popup-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 2;
+    z-index: 5;
     display: flex;
     align-items: center;
     justify-content: center;
