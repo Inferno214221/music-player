@@ -705,36 +705,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ct-regex"
-version = "0.1.0"
-source = "git+https://github.com/Inferno214221/compile-time-regex.git#b3a66e5c7c0732eed4511a1b2b2e4677b266a0bc"
-dependencies = [
- "ct-regex-internal",
- "ct-regex-macro",
-]
-
-[[package]]
-name = "ct-regex-internal"
-version = "0.1.0"
-source = "git+https://github.com/Inferno214221/compile-time-regex.git#b3a66e5c7c0732eed4511a1b2b2e4677b266a0bc"
-dependencies = [
- "proc-macro2",
- "quote",
- "regex-syntax",
- "standard-lib",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "ct-regex-macro"
-version = "0.1.0"
-source = "git+https://github.com/Inferno214221/compile-time-regex.git#b3a66e5c7c0732eed4511a1b2b2e4677b266a0bc"
-dependencies = [
- "ct-regex-internal",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "darling"
 version = "0.21.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2967,7 +2937,6 @@ name = "music-player"
 version = "0.1.0"
 dependencies = [
  "arcstr",
- "ct-regex",
  "derive_more 2.1.1",
  "diesel",
  "diesel_migrations",
@@ -4031,12 +4000,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "regex-syntax"
-version = "0.8.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
-
-[[package]]
 name = "rfd"
 version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4547,16 +4510,6 @@ name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
-
-[[package]]
-name = "standard-lib"
-version = "0.1.0"
-source = "git+https://github.com/Inferno214221/standard-lib.git#614be16ec0f5cdc0f4522d3a27fe956c65310ccc"
-dependencies = [
- "derive_more 2.1.1",
- "libc",
- "triomphe",
-]
 
 [[package]]
 name = "string_cache"
@@ -5133,16 +5086,6 @@ dependencies = [
  "png 0.17.16",
  "thiserror 2.0.20",
  "windows-sys 0.60.2",
-]
-
-[[package]]
-name = "triomphe"
-version = "0.1.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b40688ea6389c8171614b25491f71d4a27946e0c7ce2da1c6de27e25abf1a0ae"
-dependencies = [
- "serde",
- "stable_deref_trait",
 ]
 
 [[package]]

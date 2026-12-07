@@ -1,6 +1,5 @@
 use std::{fmt::{self, Display, Formatter}, num::NonZero, str::FromStr};
 
-use ct_regex::{AnonRegex, regex};
 use derive_more::{Display, Error};
 use diesel::{backend::Backend, deserialize::{self, FromSql, FromSqlRow}, expression::AsExpression, serialize::{self, IsNull, Output, ToSql}, sql_types::Text, sqlite::Sqlite};
 
@@ -15,8 +14,7 @@ struct MonthAndDay {
 
 impl MonthAndDay {
     fn new(month: &str, day: Option<&str>) -> Option<Self> {
-        let in_range = |value: &str, max| value.parse()
-            .ok()
+        let in_range = |value: &str, max| parse_digits(value, 2)
             .filter(|num: &NonZero<u8>| num.get() <= max);
 
         Some(MonthAndDay {
@@ -42,31 +40,25 @@ impl Date {
         self.year
     }
 
-    fn from_day(value: &str) -> Option<Date> {
-        let caps = regex!(r"(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})").do_capture(value)?;
+    fn parse(value: &str) -> Option<Date> {
+        let mut fields = value.split('-');
+        let year = parse_digits(fields.next()?, 4)?;
+        let rest = match (fields.next(), fields.next(), fields.next()) {
+            (None, _, _) => None,
+            (Some(month), day, None) => Some(MonthAndDay::new(month, day)?),
+            _ => return None,
+        };
 
-        Some(Date {
-            year: caps.year().parse().ok()?,
-            rest: Some(MonthAndDay::new(caps.month(), Some(caps.day()))?),
-        })
+        Some(Date { year, rest })
     }
+}
 
-    fn from_month(value: &str) -> Option<Date> {
-        let caps = regex!(r"(?<year>\d{4})-(?<month>\d{2})").do_capture(value)?;
-
-        Some(Date {
-            year: caps.year().parse().ok()?,
-            rest: Some(MonthAndDay::new(caps.month(), None)?),
-        })
-    }
-
-    fn from_year(value: &str) -> Option<Date> {
-        let caps = regex!(r"(?<year>\d{4})").do_capture(value)?;
-
-        Some(Date {
-            year: caps.year().parse().ok()?,
-            rest: None,
-        })
+/// Parses `value` as a number, if it is exactly `len` decimal digits.
+fn parse_digits<T: FromStr>(value: &str, len: usize) -> Option<T> {
+    if value.len() == len && value.bytes().all(|byte| byte.is_ascii_digit()) {
+        value.parse().ok()
+    } else {
+        None
     }
 }
 
@@ -91,10 +83,7 @@ impl FromStr for Date {
     type Err = DateParseError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Date::from_day(s)
-            .or_else(|| Date::from_month(s))
-            .or_else(|| Date::from_year(s))
-            .ok_or(DateParseError)
+        Date::parse(s).ok_or(DateParseError)
     }
 }
 
