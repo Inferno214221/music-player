@@ -1,6 +1,6 @@
 //! Which library is open, which can change while the app runs.
 
-use std::{path::{Path, PathBuf}, sync::{Arc, Mutex}};
+use std::{path::{self, Path, PathBuf}, sync::{Arc, Mutex}};
 
 use dioxus::prelude::*;
 
@@ -44,6 +44,8 @@ pub(super) struct LibrarySwitch {
     opening: Signal<Option<PathBuf>>,
     /// Only used on blocking threads.
     libraries: CopyValue<Arc<Mutex<Libraries>>>,
+    /// Increases whenever a library is added or forgotten, so that what lists them reads them again.
+    revision: Signal<u64>,
     remote: Remote,
     notices: NoticeList,
 }
@@ -60,9 +62,63 @@ impl LibrarySwitch {
             open: Signal::new(open),
             opening: Signal::new(None),
             libraries: CopyValue::new(libraries),
+            revision: Signal::new(0),
             remote,
             notices,
         }
+    }
+
+    /// Reads whether libraries have been added or forgotten, so that the caller, such as a resource's
+    /// closure, runs again when they are.
+    pub(super) fn track(self) {
+        (self.revision)();
+    }
+
+    /// The roots of the libraries that the app knows, by path.
+    pub(super) async fn known(self) -> Result<Vec<PathBuf>, String> {
+        let libraries = Arc::clone(&self.libraries.read());
+        let known = tokio::task::spawn_blocking(move || lock(&libraries).all()).await;
+        match known {
+            Ok(Ok(roots)) => Ok(roots),
+            Ok(Err(error)) => Err(format!("can't read the libraries: {error}")),
+            Err(_) => Err("reading the libraries stopped unexpectedly".to_owned()),
+        }
+    }
+
+    /// Opens the library at `dir`, adding it if it's new. Only an absolute path is kept, so that it
+    /// can be reopened from anywhere, but it isn't canonicalised.
+    pub(super) fn add(self, dir: &Path) {
+        match path::absolute(dir) {
+            Ok(root) => self.open(root),
+            Err(error) => {
+                let mut notices = self.notices;
+                notices.error(format!("can't add the library at {}: {error}", dir.display()));
+            },
+        }
+    }
+
+    /// Forgets the library at `root`, which isn't open, in the background. If `delete`, its files
+    /// are deleted too, which are its `.music-player` directory, but nothing else in it.
+    pub(super) fn forget(mut self, root: PathBuf, delete: bool) {
+        let libraries = Arc::clone(&self.libraries.read());
+        let mut notices = self.notices;
+        spawn(async move {
+            let shown = root.display().to_string();
+            let forgotten = tokio::task::spawn_blocking(move || -> Result<(), storage::Error> {
+                // Deleted first, so that a library whose files can't be deleted is still listed.
+                if delete {
+                    Library::delete_data(&root)?;
+                }
+                Ok(lock(&libraries).remove(&root)?)
+            }).await;
+            let verb = if delete { "delete" } else { "remove" };
+            match forgotten {
+                Ok(Ok(())) => {},
+                Ok(Err(error)) => notices.error(format!("can't {verb} the library at {shown}: {error}")),
+                Err(_) => notices.error(format!("trying to {verb} the library at {shown} stopped unexpectedly")),
+            }
+            self.revision += 1;
+        });
     }
 
     /// The library that is open, if any.
@@ -77,7 +133,6 @@ impl LibrarySwitch {
 
     /// Opens and scans the library at `root`, which must be absolute, in the background, and records
     /// it as open. Any library that is open is closed first.
-    #[expect(dead_code, reason = "the library selection screen will open libraries")]
     pub(super) fn open(mut self, root: PathBuf) {
         let was_open = self.close_now();
         self.opening.set(Some(root.clone()));
@@ -101,6 +156,8 @@ impl LibrarySwitch {
                     print!("{report}");
                     self.remote.send(Command::OpenLibrary(Box::new(player)));
                     self.open.set(Some(LibrarySession::new(library, history)));
+                    // It may have been added.
+                    self.revision += 1;
                 },
                 Ok(Err(error)) => notices.error(format!("can't open the library at {shown}: {error}")),
                 Err(_) => notices.error(format!("opening the library at {shown} stopped unexpectedly")),
@@ -110,7 +167,6 @@ impl LibrarySwitch {
 
     /// Closes the library that is open, if any, saving its queue and stopping playback, and records
     /// that none is open.
-    #[expect(dead_code, reason = "Close Library will close libraries")]
     pub(super) fn close(mut self) {
         if !self.close_now() {
             return;

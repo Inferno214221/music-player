@@ -12,6 +12,7 @@ mod item_menu;
 mod layout;
 mod library;
 mod library_drag;
+mod library_selection;
 mod library_switch;
 mod navigation;
 mod notices;
@@ -42,7 +43,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedSettings, library_drag::LibraryDrag, library_switch::{LibrarySession, LibrarySwitch}, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}, window_geometry::{WindowGeometry, WindowTracker}};
+use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedSettings, library_drag::LibraryDrag, library_selection::LibrarySelection, library_switch::{LibrarySession, LibrarySwitch}, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}, window_geometry::{WindowGeometry, WindowTracker}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -305,7 +306,7 @@ fn App() -> Element {
                 Some(library) => rsx! {
                     LibraryView { library, queue_expanded, queue_chosen, sidebar_width }
                 },
-                None => rsx! { NoLibrary {} },
+                None => rsx! { LibrarySelection {} },
             }
             Notices {}
         }
@@ -355,20 +356,6 @@ fn LibraryView(
         }
         Content {}
         ItemMenus {}
-    }
-}
-
-/// Shown in place of the sidebar and the content area while no library is open.
-#[component]
-fn NoLibrary() -> Element {
-    let switch = use_context::<LibrarySwitch>();
-    rsx! {
-        div { class: "status",
-            match switch.opening() {
-                Some(root) => rsx! { "Opening {root.display()}..." },
-                None => rsx! { "No library is open." },
-            }
-        }
     }
 }
 

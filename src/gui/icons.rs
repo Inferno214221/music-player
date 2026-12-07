@@ -52,10 +52,12 @@ pub(super) enum Icon {
     Settings,
     /// Switching between the album directory's cover and the embedded one.
     Cover,
+    /// Closing the library, to choose another.
+    CloseLibrary,
 }
 
 impl Icon {
-    const ALL: [Icon; 30] = [
+    const ALL: [Icon; 31] = [
         Icon::SkipBackward,
         Icon::Play,
         Icon::Pause,
@@ -86,6 +88,7 @@ impl Icon {
         Icon::Clear,
         Icon::Settings,
         Icon::Cover,
+        Icon::CloseLibrary,
     ];
 
     /// The name of the icon handler, which is the first part of each icon's URL.
@@ -124,6 +127,7 @@ impl Icon {
             Icon::Clear => "edit-clear-all-symbolic",
             Icon::Settings => "open-menu-symbolic",
             Icon::Cover => "image-x-generic-symbolic",
+            Icon::CloseLibrary => "system-log-out-symbolic",
         }
     }
 
@@ -159,6 +163,7 @@ impl Icon {
             Icon::Clear => "⌫",
             Icon::Settings => "☰",
             Icon::Cover => "▣",
+            Icon::CloseLibrary => "⏏",
         }
     }
 

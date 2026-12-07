@@ -417,7 +417,8 @@ input[type="range"] {
 }
 
 /* A setting that is on or off, such as showing the embedded cover. */
-.setting-toggle {
+.setting-toggle,
+.setting-action {
     display: flex;
     padding: 4px;
     color: var(--inf-white3);
@@ -1333,6 +1334,84 @@ input[type="range"] {
 .dismiss-all {
     font-size: 0.85em;
     color: var(--inf-white2);
+}
+
+/* The library selection screen, in place of the sidebar and the content area. */
+
+.library-selection {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(720px, 100% - 48px);
+    margin: 0 auto;
+    padding: 24px 0;
+    overflow-y: auto;
+}
+
+.library-selection h1 {
+    margin: 0 0 8px;
+}
+
+.library-selection .status {
+    padding: 0;
+}
+
+.library-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.library-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background-color: var(--inf-grey3);
+    cursor: pointer;
+}
+
+.library-row:hover {
+    background-color: var(--inf-grey5);
+}
+
+.library-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.library-name {
+    font-weight: bold;
+}
+
+.library-name,
+.library-text .detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Remove and Delete, only shown while the row is hovered. */
+.library-actions {
+    display: flex;
+    gap: 4px;
+    visibility: hidden;
+}
+
+.library-row:hover .library-actions {
+    visibility: visible;
+}
+
+.add-library {
+    align-self: flex-start;
+    cursor: pointer;
+}
+
+/* The picker opens from its label, which is styled as the button. */
+.add-library input {
+    display: none;
 }
 
 /* Smaller windows, from WindowFit. These come last, to override the rules above. */

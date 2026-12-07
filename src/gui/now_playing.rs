@@ -10,6 +10,7 @@ use super::{
     format_time,
     icons::{Icon, ThemeIcon},
     library::SharedSettings,
+    library_switch::LibrarySwitch,
     notices::NoticeList,
 };
 use crate::{audio::Volume, cover::CoverSource, player::Command};
@@ -181,7 +182,8 @@ fn SeekBar() -> Element {
     }
 }
 
-/// The volume slider, labelled by an icon that reflects the volume, and the cover toggle.
+/// The volume slider, labelled by an icon that reflects the volume, the cover toggle and Close
+/// Library.
 #[component]
 fn Settings() -> Element {
     let remote = use_context::<Remote>();
@@ -190,6 +192,7 @@ fn Settings() -> Element {
     let source = cover_choice.use_current();
     let settings = use_context::<SharedSettings>();
     let notices = use_context::<NoticeList>();
+    let switch = use_context::<LibrarySwitch>();
     let volume = state.read().volume;
     let percent = (volume.position() * 100.0).round();
     let embedded = source() == CoverSource::Embedded;
@@ -217,6 +220,12 @@ fn Settings() -> Element {
                 title: if embedded { "Show Album Cover" } else { "Show Embedded Cover" },
                 onclick: move |_| cover_choice.toggle(settings.clone(), notices),
                 ThemeIcon { icon: Icon::Cover }
+            }
+            button {
+                class: "setting-action",
+                title: "Close Library: save the queue, stop playing and choose another library",
+                onclick: move |_| switch.close(),
+                ThemeIcon { icon: Icon::CloseLibrary }
             }
         }
     }
