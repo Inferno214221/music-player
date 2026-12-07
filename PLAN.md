@@ -204,27 +204,29 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - Media keys are required, through MPRIS.
 - MPRIS publishes the title, artist, length, track and disc numbers, album title, Album Artist and cover of the current track. The cover is a `file://` URL.
 - The app's arguments are `[--library <dir>] [--volume <percent>] [--clear] [--shuffle] [path]...`, where a path is an artist, album, track or tracklist to add to the queue. They come from the headless version, which the GUI replaced, and apply at startup. They are kept for now, but should be reconsidered.
-- `--library` opens that library instead of the last one, adding it to the list if it is new. The other arguments apply to whichever library opens. Paths with no library to open are an error **(proposed)**. Until the library selection screen, having no library to open at all is an error.
+- `--library` opens that library instead of the last one, adding it to the list if it is new. The other arguments apply to whichever library opens. Paths with no library to open are an error **(proposed)**, as is a `--library` that can't be opened, since it was asked for. Otherwise, with no library to open, the library selection screen is shown.
 - The app exits without dropping anything, so the player core is shut down explicitly when the event loop ends, to save its position.
 
 - Settings described below as saved in `state.sqlite` move to `app.sqlite` in milestone 11.
 
 ### Library selection
 
-- Shown at startup only when no library is to be reopened: on first launch, or when the app was last closed with no library open.
-- Lists the known libraries, by their name and path **(proposed)**.
+- Shown at startup only when no library is to be reopened: on first launch, or when the app was last closed with no library open. It's also shown, with an error notice, when the last library can't be reopened, such as when its drive isn't mounted. That library stays the last one open, so it's tried again at the next startup.
+- Shown in place of the sidebar and the content area, so nothing can be played while it's shown.
+- Lists the known libraries, by their name and path **(proposed)**, ordered by path. Until libraries have names, the directory's name is shown.
 - Each library has a name, which the user can change. It's kept in `app.sqlite`, beside the library's root, so it's lost if the library is removed or moved. Without one, it's the name of the library's directory. Names don't have to be unique, as paths tell libraries apart.
 - A library is renamed only from the selection screen, with a popup like a playlist's.
 - The open library's name is shown in the window's title, as "Music Player – <name>", and in the settings row.
-- **Add** picks a directory with the system's file picker and opens it. A directory that already has a `.music-player` directory brings its files with it.
-- **Open** opens a library, rescanning it.
+- **Add Library**, a text button below the list, picks a directory with the system's file picker and opens it. A directory that already has a `.music-player` directory brings its files with it.
+- **Open**: selecting a library's row opens it, rescanning it. While it's scanned, the screen says so.
+- **Remove** and **Delete** are icon-only buttons on each row, shown while it's hovered, using `list-remove` and `edit-delete`.
 - **Remove** forgets a library, leaving its `.music-player` directory.
 - **Delete** forgets a library and deletes its `.music-player` directory, after asking for confirmation **(proposed)**. Nothing else in the library is touched.
 - A library that can't be opened, such as one whose directory is missing or can't be written to, stays in the list, and the error is shown **(proposed)**.
 
 ### Closing a library
 
-- A Close Library button in the settings row **(proposed)** stops playback, saves the queue and returns to the library selection screen.
+- A Close Library button in the settings row, after the cover toggle, stops playback, saves the queue and returns to the library selection screen. It's icon-only, using `system-log-out` (approved 2026-12-07).
 - With no library open, the tray and MPRIS show that nothing is playing, as they do with an empty queue.
 - Quitting with no library open means the selection screen is shown at the next startup.
 
