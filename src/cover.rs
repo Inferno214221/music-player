@@ -11,7 +11,7 @@ use std::{
 
 use lofty::{file::TaggedFileExt, picture::{Picture, PictureType}};
 
-use crate::{model::{self, TrackPath}, player::PlayerState, util};
+use crate::{app_data::AppDir, model::{self, TrackPath}, player::PlayerState, util};
 
 /// Which cover is shown for the current track. Without it, the other is shown.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -94,8 +94,8 @@ impl CoverFile {
 }
 
 /// Gives covers by URL, such as to MPRIS, which needs a file even for an embedded cover. Embedded
-/// covers are written to a directory of their own in the data directory, which only keeps the latest.
-/// Cheap to clone.
+/// covers are written to a directory of their own in the app's directory, which only keeps the
+/// latest. Cheap to clone.
 #[derive(Debug, Clone)]
 pub struct CoverCache {
     /// An absolute path, as a file's URL needs one.
@@ -103,8 +103,8 @@ pub struct CoverCache {
 }
 
 impl CoverCache {
-    pub fn new(data_dir: &Path) -> Self {
-        let dir = data_dir.join("covers");
+    pub fn new(app_dir: &AppDir) -> Self {
+        let dir = app_dir.path().join("covers");
         // Unlike canonicalising, this doesn't follow symlinks.
         CoverCache { dir: path::absolute(&dir).unwrap_or(dir).into() }
     }
@@ -178,12 +178,12 @@ mod tests {
     use std::{fs, path::PathBuf};
 
     use super::{CoverCache, CoverFile, CoverSource};
-    use crate::{model::TrackPath, util};
+    use crate::{app_data::AppDir, model::TrackPath, util};
 
     #[test]
     fn only_the_latest_embedded_cover_is_kept() {
         let data = tempfile::tempdir().unwrap();
-        let cache = CoverCache::new(data.path());
+        let cache = CoverCache::new(&AppDir::new(data.path()).unwrap());
         // A PNG's signature, so that it's named as one.
         let png = b"\x89PNG\r\n\x1a\n";
         let first = cache.write(&TrackPath::from("A/X/1.flac"), png).unwrap();
@@ -199,7 +199,7 @@ mod tests {
         let (library, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         fs::create_dir_all(library.path().join("A/X")).unwrap();
         fs::write(library.path().join("A/X/cover.jpg"), "").unwrap();
-        let cache = CoverCache::new(data.path());
+        let cache = CoverCache::new(&AppDir::new(data.path()).unwrap());
         let cover = CoverFile::Directory(PathBuf::from("A/X/cover.jpg").into());
         let missing = CoverFile::Directory(PathBuf::from("B/Y/cover.jpg").into());
         assert_eq!(

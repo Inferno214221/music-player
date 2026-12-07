@@ -110,7 +110,7 @@ struct Session {
     playlists: Arc<Path>,
     /// The directory of the library's queries, which also has their images.
     queries: Arc<Path>,
-    /// Where the media controls' covers are kept, in the library's data directory.
+    /// Where the media controls' covers are kept, in the app's directory.
     covers: CoverCache,
 }
 
@@ -131,7 +131,7 @@ pub fn launch(player: Player, mut library: Library, app_dir: &AppDir) -> Result<
     let root = library.root().into();
     let playlists = PlaylistFile::dir(library.data_dir()).into();
     let queries = QueryFile::dir(library.data_dir()).into();
-    let covers = CoverCache::new(library.data_dir());
+    let covers = CoverCache::new(app_dir);
     let library = SharedLibrary::new(library, history, settings);
     let player = Arc::new(player);
     let tracker = WindowTracker::new(geometry);
