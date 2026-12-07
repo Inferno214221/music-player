@@ -1,7 +1,7 @@
 use std::{cell::RefCell, collections::VecDeque, fs, rc::Rc, sync::{Arc, Mutex}, time::Duration};
 
-use super::{Command, Config, Notice, core::Core};
-use crate::{audio::{Audio, AudioEvent, Output, OutputError, SourceId, Volume}, fixture::Fixture, history::History, library::Library, queue::{Enqueue, Entry, EntryId}, state::State};
+use super::{Command, Config, Notice, Stores, core::Core};
+use crate::{app_data::Settings, audio::{Audio, AudioEvent, Output, OutputError, SourceId, Volume}, fixture::Fixture, history::History, library::Library, queue::{Enqueue, Entry, EntryId}, state::State};
 
 /// Audio in the fake output, named by its file's title tag.
 #[derive(Debug, Clone)]
@@ -138,12 +138,13 @@ impl Player {
         let mut state = State::open(library.data_dir()).unwrap();
         let saved = state.load(&mut library).unwrap();
         let history = History::open(library.data_dir()).unwrap();
+        let settings = Settings::open(&files.app_dir()).unwrap();
         let output = FakeOutput::default();
         let notices = Arc::new(Mutex::new(Vec::new()));
         let sent = Arc::clone(&notices);
         let core = Core::new(
             library.root().to_owned(),
-            config, output.clone(), history, state, saved,
+            config, output.clone(), Stores { history, state, settings }, saved,
             move |notice| sent.lock().unwrap().push(notice),
         );
         Player { files, library, output, core, notices }
@@ -391,6 +392,17 @@ fn volume_is_restored_unless_overridden() {
     // The override is saved like any other change.
     let player = player.restart();
     assert_eq!(player.core.state().volume, overridden);
+}
+
+#[test]
+fn an_unreadable_volume_starts_full() {
+    for value in ["loud", "NaN"] {
+        let files = Fixture::new();
+        files.track("A/X/X1.flac", &[("TITLE", "X1")]);
+        Settings::open(&files.app_dir()).unwrap().set("volume", value).unwrap();
+        let player = Player::open(files, Player::config());
+        assert_eq!(player.core.state().volume, Volume::FULL);
+    }
 }
 
 #[test]
@@ -763,8 +775,9 @@ fn runs_on_its_own_thread() {
     let mut state = State::open(library.data_dir()).unwrap();
     let saved = state.load(&mut library).unwrap();
     let history = History::open(library.data_dir()).unwrap();
+    let settings = Settings::open(&files.app_dir()).unwrap();
     let player = Threaded::spawn(
-        library.root().to_owned(), Config::default(), history, state, saved,
+        library.root().to_owned(), Config::default(), Stores { history, state, settings }, saved,
         |_| Ok(FakeOutput::default()),
     ).unwrap();
 

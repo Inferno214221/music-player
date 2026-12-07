@@ -8,7 +8,7 @@ use std::{path::PathBuf, sync::{Arc, Mutex, mpsc::{self, RecvTimeoutError}}, thr
 use derive_more::{Display, Error};
 use tokio::sync::{Mutex as AsyncMutex, mpsc as async_mpsc, watch};
 
-use crate::{audio::{AudioEvent, AudioEvents, Output, OutputError, Volume}, history::History, model::TrackPath, queue::{Entry, EntryId, Play, Queue}, state::{Saved, State}};
+use crate::{app_data::Settings, audio::{AudioEvent, AudioEvents, Output, OutputError, Volume}, history::History, model::TrackPath, queue::{Entry, EntryId, Play, Queue}, state::{Saved, State}};
 
 use self::core::Core;
 
@@ -30,6 +30,15 @@ impl Default for Config {
             volume: None,
         }
     }
+}
+
+/// What the player core saves to.
+pub struct Stores {
+    pub history: History,
+    /// The library's queue and playback position.
+    pub state: State,
+    /// Shared between libraries. The core saves the volume there.
+    pub settings: Settings,
 }
 
 #[derive(Debug)]
@@ -75,6 +84,8 @@ pub enum Notice {
     History { error: String },
     #[display("can't save the queue: {error}")]
     State { error: String },
+    #[display("can't save the volume: {error}")]
+    Volume { error: String },
     #[display("audio device: {error}")]
     Device { error: String },
 }
@@ -135,8 +146,7 @@ impl Player {
     pub fn spawn<O: Output>(
         root: PathBuf,
         config: Config,
-        history: History,
-        state: State,
+        stores: Stores,
         saved: Saved,
         open: impl FnOnce(AudioEvents) -> Result<O, OutputError> + Send + 'static,
     ) -> Result<Self, OutputError> {
@@ -160,7 +170,7 @@ impl Player {
                 },
             };
             let mut core = Core::new(
-                root, config, output, history, state, saved,
+                root, config, output, stores, saved,
                 // Notices are lost once the player is dropped.
                 move |notice| { let _ = notice_sender.send(notice); },
             );

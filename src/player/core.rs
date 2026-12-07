@@ -2,8 +2,25 @@ use std::{mem, path::PathBuf, sync::Arc, time::{Duration, Instant}};
 
 use diesel::QueryResult;
 
-use super::{Command, Config, Notice, PlayerState};
-use crate::{audio::{Audio, AudioEvent, Output, SourceId, Volume}, history::History, model::TrackPath, queue::{Queue, Slot}, state::{Progress, Saved, State}};
+use super::{Command, Config, Notice, PlayerState, Stores};
+use crate::{app_data::Settings, audio::{Audio, AudioEvent, Output, SourceId, Volume}, history::History, model::TrackPath, queue::{Queue, Slot}, state::{Progress, Saved, State}};
+
+impl Volume {
+    /// The volume's name in the settings.
+    const SETTING: &str = "volume";
+
+    /// The saved volume, or full if none can be read.
+    fn load(settings: &mut Settings) -> Self {
+        settings.get(Self::SETTING).ok().flatten()
+            .and_then(|value| value.parse::<f64>().ok())
+            .filter(|position| position.is_finite())
+            .map_or(Volume::FULL, Volume::new)
+    }
+
+    fn save(self, settings: &mut Settings) -> QueryResult<()> {
+        settings.set(Self::SETTING, &self.position().to_string())
+    }
+}
 
 /// What will follow the current track. Doesn't outlive an edit to the queue.
 struct Upcoming {
@@ -46,6 +63,7 @@ pub(super) struct Core<O> {
     output: O,
     history: History,
     state: State,
+    settings: Settings,
     notify: Box<dyn Fn(Notice) + Send>,
 
     queue: Queue,
@@ -73,12 +91,12 @@ impl<O: Output> Core<O> {
         root: PathBuf,
         config: Config,
         mut output: O,
-        history: History,
-        state: State,
+        stores: Stores,
         saved: Saved,
         notify: impl Fn(Notice) + Send + 'static,
     ) -> Self {
-        let volume = config.volume.unwrap_or(saved.volume);
+        let Stores { history, state, mut settings } = stores;
+        let volume = config.volume.unwrap_or_else(|| Volume::load(&mut settings));
         output.set_volume(volume);
         let restored_all = saved.missing.is_empty();
         for track in saved.missing {
@@ -90,6 +108,7 @@ impl<O: Output> Core<O> {
             output,
             history,
             state,
+            settings,
             notify: Box::new(notify),
             queue: saved.queue,
             aside: None,
@@ -268,14 +287,14 @@ impl<O: Output> Core<O> {
         let progress = self.progress_to_save();
         // The one put aside, if there is one.
         let queue = self.aside.as_ref().map_or(&self.queue, |aside| &aside.queue);
-        let result = self.state.save_progress(queue, progress, self.volume);
+        let result = self.state.save_progress(queue, progress);
         self.saved(result);
     }
 
     fn save(&mut self) {
         let progress = self.progress_to_save();
         let queue = self.aside.as_ref().map_or(&self.queue, |aside| &aside.queue);
-        let result = self.state.save(queue, progress, self.volume);
+        let result = self.state.save(queue, progress);
         self.saved(result);
     }
 
@@ -287,10 +306,15 @@ impl<O: Output> Core<O> {
         }
     }
 
+    /// Finishes saving the queue, given how that went, by saving the volume too, which is shared
+    /// between libraries.
     fn saved(&mut self, result: QueryResult<()>) {
         self.last_saved = Instant::now();
         if let Err(error) = result {
             (self.notify)(Notice::State { error: error.to_string() });
+        }
+        if let Err(error) = self.volume.save(&mut self.settings) {
+            (self.notify)(Notice::Volume { error: error.to_string() });
         }
     }
 

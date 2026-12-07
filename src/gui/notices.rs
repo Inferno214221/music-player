@@ -21,6 +21,7 @@ impl From<&player::Notice> for Level {
             player::Notice::Seek { .. }
             | player::Notice::History { .. }
             | player::Notice::State { .. }
+            | player::Notice::Volume { .. }
             | player::Notice::Device { .. } => Level::Error,
         }
     }
