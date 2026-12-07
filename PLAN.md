@@ -361,9 +361,9 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - The album's cover is shown large, over the background. Beside it are the title, the album artist, which opens their page, and the date. Enqueue and Shuffle buttons, which work as on the artist page, are at the bottom right, in the same place as the artist page's.
 - A list of the tracks in the album's default tracklist, each with its track number, so tracks that it leaves out are hidden. Without a default, every track is listed. Selecting a track adds it alone to the end of the queue.
 - An album with alternate tracklists has a row of tabs below the album's details, above the tracks: the default first, selected whenever the page opens, then one for each alternate. The tabs replace the "Other tracklists:" list and the tracklists' sub-pages.
-- The default's tab is labelled "Album". If the default has the same tracks, in the same order, as another tracklist in the album's directory **(proposed)**, its tab takes that tracklist's name instead, and the other tracklist's tab is hidden. If several match, the first by name is used **(proposed)**. This is usually because the default is a symlink to the other, but the app doesn't know that.
-- The scanner finds the match. The duplicate stays in `library.sqlite`, so queries and saved queue entries that use it still work **(proposed)**.
-- If hiding the duplicate leaves no alternates, the album has no tabs **(proposed)**.
+- The default's tab is labelled "Album". If the default has the same tracks, in the same order, as another tracklist in the album's directory, its tab takes that tracklist's name instead, and the other tracklist's tab is hidden. If several match, the first by name is used. This is usually because the default is a symlink to the other, but the app doesn't know that.
+- The scanner finds the match. The duplicate stays in `library.sqlite`, so queries and saved queue entries that use it still work.
+- If hiding the duplicate leaves no alternates, the album has no tabs.
 - Selecting a tab shows that tracklist's tracks, and Enqueue and Shuffle then queue it. Changing tab isn't added to the navigation history, so Back leaves the album.
 - An album without alternates has no tabs.
 - A Back button at the top left, as on the artist page.
