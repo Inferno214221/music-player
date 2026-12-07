@@ -1,6 +1,6 @@
 //! Media keys and other desktop controls, through MPRIS.
 
-use std::{path::{self, Path}, sync::Arc, time::Duration};
+use std::time::Duration;
 
 use mpris_server::{LoopStatus, Metadata, PlaybackRate, PlaybackStatus, PlayerInterface, Property, RootInterface, Server, Signal, Time, TrackId, zbus::{Result, fdo}};
 use tokio::sync::{mpsc, watch};
@@ -8,14 +8,12 @@ use tokio::sync::{mpsc, watch};
 use crate::{
     app_request::AppRequest,
     audio::Volume,
-    cover::{CoverCache, CoverFile, CoverSource},
+    cover::{CoverCache, CoverCandidates, CoverSource},
     player::{Command, Commands, Player, PlayerState},
 };
 
-/// Serves the controls of a player on D-Bus.
+/// Serves the controls of a player on D-Bus, whichever library it has open.
 pub struct MediaControls {
-    /// The library's root, as an absolute path.
-    root: Arc<Path>,
     server: Server<Remote>,
     state: watch::Receiver<PlayerState>,
     position: watch::Receiver<Duration>,
@@ -37,18 +35,14 @@ struct Remote {
 impl MediaControls {
     const BUS_NAME_SUFFIX: &str = "music_player";
 
-    /// Connects to D-Bus, for a player of the library at `root`, with the cover that `cover_source`
-    /// chooses, given through `covers`. What the controls ask of the app, other than playback, is
-    /// sent to `requests`.
+    /// Connects to D-Bus, for `player`, with the cover that `cover_source` chooses, given through
+    /// `covers`. What the controls ask of the app, other than playback, is sent to `requests`.
     pub async fn connect(
         player: &Player,
-        root: &Path,
         cover_source: watch::Receiver<CoverSource>,
         covers: CoverCache,
         requests: mpsc::UnboundedSender<AppRequest>,
     ) -> Result<Self> {
-        // Unlike canonicalising, this doesn't follow symlinks.
-        let root: Arc<Path> = path::absolute(root)?.into();
         let (state, position) = (player.state(), player.position());
         let art_url = watch::Sender::new(None);
         let server = Server::new(Self::BUS_NAME_SUFFIX, Remote {
@@ -58,13 +52,13 @@ impl MediaControls {
             art_url: art_url.subscribe(),
             requests,
         }).await?;
-        Ok(MediaControls { root, server, state, position, cover_source, covers, art_url })
+        Ok(MediaControls { server, state, position, cover_source, covers, art_url })
     }
 
     /// Works out the URL of the first of `candidates` that there is, on a blocking thread.
-    async fn find_art_url(&self, candidates: Vec<CoverFile>) -> Option<String> {
-        let (root, covers) = (Arc::clone(&self.root), self.covers.clone());
-        tokio::task::spawn_blocking(move || covers.url(&root, &candidates)).await.ok().flatten()
+    async fn find_art_url(&self, candidates: Option<CoverCandidates>) -> Option<String> {
+        let (candidates, covers) = (candidates?, self.covers.clone());
+        tokio::task::spawn_blocking(move || covers.url(&candidates)).await.ok().flatten()
     }
 
     /// Publishes changes until the player stops, or whatever sends the choice of cover does.

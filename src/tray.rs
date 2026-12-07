@@ -1,14 +1,12 @@
 //! The tray icon, through the StatusNotifierItem D-Bus protocol.
 
-use std::{path::Path, sync::Arc};
-
 use image::{ImageResult, Rgba, imageops::FilterType};
 use ksni::{Handle, Icon, MenuItem, ToolTip, TrayMethods, menu::StandardItem};
 use tokio::sync::{mpsc, watch};
 
 use crate::{
     app_request::AppRequest,
-    cover::{CoverFile, CoverSource},
+    cover::{CoverCandidates, CoverSource},
     model::ArcStr,
     player::{Command, Commands, Player, PlayerState},
 };
@@ -16,8 +14,6 @@ use crate::{
 /// The tray icon, which follows the player, the choice of cover and whether the window is shown.
 pub struct TrayIcon {
     handle: Handle<Item>,
-    /// The library's root.
-    root: Arc<Path>,
     state: watch::Receiver<PlayerState>,
     cover_source: watch::Receiver<CoverSource>,
     window_shown: watch::Receiver<bool>,
@@ -57,12 +53,13 @@ impl CoverIcon {
     /// The length of each side, in pixels. The panel scales it to fit.
     const SIZE: u32 = 64;
 
-    /// The first of `candidates` that can be read from the library at `root`, on a blocking thread.
-    /// A cover that can't be decoded is skipped, and printed.
-    async fn load(root: Arc<Path>, candidates: Vec<CoverFile>) -> Option<Self> {
+    /// The first of `candidates` that can be read, on a blocking thread. A cover that can't be
+    /// decoded is skipped, and printed.
+    async fn load(candidates: Option<CoverCandidates>) -> Option<Self> {
+        let candidates = candidates?;
         let loaded = tokio::task::spawn_blocking(move || {
-            candidates.iter().find_map(|candidate| {
-                let bytes = candidate.read(&root)?;
+            candidates.files.iter().find_map(|candidate| {
+                let bytes = candidate.read(&candidates.root)?;
                 Self::decode(&bytes)
                     .inspect_err(|error| eprintln!("can't show {} as the tray icon: {error}", candidate.describe()))
                     .ok()
@@ -94,11 +91,10 @@ struct Item {
 }
 
 impl TrayIcon {
-    /// Shows the tray icon, which controls `player` of the library at `root`, with the cover that
-    /// `cover_source` chooses, and sends what else it's asked to do to `requests`.
+    /// Shows the tray icon, which controls `player`, with the cover that `cover_source` chooses, and
+    /// sends what else it's asked to do to `requests`.
     pub async fn spawn(
         player: &Player,
-        root: Arc<Path>,
         cover_source: watch::Receiver<CoverSource>,
         window_shown: watch::Receiver<bool>,
         requests: mpsc::UnboundedSender<AppRequest>,
@@ -112,15 +108,15 @@ impl TrayIcon {
             commands: player.commands().clone(),
             requests,
             playing,
-            cover: CoverIcon::load(Arc::clone(&root), candidates).await,
+            cover: CoverIcon::load(candidates).await,
             window_shown: *window_shown.borrow(),
         };
         let handle = item.spawn().await?;
-        Ok(TrayIcon { handle, root, state, cover_source, window_shown })
+        Ok(TrayIcon { handle, state, cover_source, window_shown })
     }
 
     /// The covers to try for the current track, in order.
-    fn candidates(&self) -> Vec<CoverFile> {
+    fn candidates(&self) -> Option<CoverCandidates> {
         self.cover_source.borrow().candidates_for(&self.state.borrow())
     }
 
@@ -162,7 +158,7 @@ impl TrayIcon {
             let now = self.candidates();
             if now != candidates {
                 candidates = now.clone();
-                let icon = CoverIcon::load(Arc::clone(&self.root), now).await;
+                let icon = CoverIcon::load(now).await;
                 self.handle.update(|item| item.cover = icon).await;
             }
         }

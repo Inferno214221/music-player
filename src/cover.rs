@@ -47,10 +47,13 @@ impl CoverSource {
         }
     }
 
-    /// The covers to try for the current track, in order.
-    pub fn candidates_for(self, state: &PlayerState) -> Vec<CoverFile> {
+    /// The covers to try for the current track, in order, or `None` without a library open.
+    pub fn candidates_for(self, state: &PlayerState) -> Option<CoverCandidates> {
+        let root = Arc::clone(state.root.as_ref()?);
         let track = state.current_track();
-        self.candidates(track.and_then(|track| track.album().cover()), track.map(|track| track.path()))
+        let files =
+            self.candidates(track.and_then(|track| track.album().cover()), track.map(|track| track.path()));
+        Some(CoverCandidates { root, files })
     }
 
     /// The covers to try for a track at `track`, whose album's directory has the cover at
@@ -64,6 +67,15 @@ impl CoverSource {
             CoverSource::Embedded => embedded.into_iter().chain(directory).collect(),
         }
     }
+}
+
+/// The covers to try for the current track, in order, from the library that they're in. Two
+/// libraries can have files at the same paths, so the root is compared too.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoverCandidates {
+    /// Absolute, as a file's URL needs one.
+    pub root: Arc<Path>,
+    pub files: Vec<CoverFile>,
 }
 
 /// A cover that may be shown for the current track.
@@ -109,26 +121,28 @@ impl CoverCache {
         CoverCache { dir: path::absolute(&dir).unwrap_or(dir).into() }
     }
 
-    /// The URL of the first of `candidates` that there is, from the library at `root`, which must be
-    /// absolute. An embedded cover that can't be written is skipped, and printed.
-    pub fn url(&self, root: &Path, candidates: &[CoverFile]) -> Option<String> {
-        candidates.iter().find_map(|candidate| match candidate {
+    /// The URL of the first of `candidates` that there is. An embedded cover that can't be written is
+    /// skipped, and printed.
+    pub fn url(&self, candidates: &CoverCandidates) -> Option<String> {
+        candidates.files.iter().find_map(|candidate| match candidate {
             CoverFile::Directory(path) => {
-                let path = root.join(&**path);
+                let path = candidates.root.join(&**path);
                 path.exists().then(|| util::file_url(&path))
             },
             CoverFile::Embedded(track) => {
-                let cover = EmbeddedCover::read(&root.join(track.as_path()))?;
-                self.write(track, &cover.data)
+                let track = candidates.root.join(track.as_path());
+                let cover = EmbeddedCover::read(&track)?;
+                self.write(&track, &cover.data)
                     .inspect_err(|error| eprintln!("can't keep {}: {error}", candidate.describe()))
                     .ok()
             },
         })
     }
 
-    /// Writes a track's embedded cover, removing any written before, and gives its URL. It's named
-    /// after the track, so that something that keeps images by their URLs shows the new one.
-    fn write(&self, track: &TrackPath, data: &[u8]) -> io::Result<String> {
+    /// Writes the embedded cover of the track at `track`, removing any written before, and gives its
+    /// URL. It's named after the track, so that something that keeps images by their URLs shows the
+    /// new one.
+    fn write(&self, track: &Path, data: &[u8]) -> io::Result<String> {
         match fs::remove_dir_all(&self.dir) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             _ => {},
@@ -175,10 +189,10 @@ impl EmbeddedCover {
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, path::PathBuf};
+    use std::{fs, path::{Path, PathBuf}, sync::Arc};
 
-    use super::{CoverCache, CoverFile, CoverSource};
-    use crate::{app_data::AppDir, model::TrackPath, util};
+    use super::{CoverCache, CoverCandidates, CoverFile, CoverSource};
+    use crate::{app_data::AppDir, model::TrackPath, player::PlayerState, util};
 
     #[test]
     fn only_the_latest_embedded_cover_is_kept() {
@@ -186,8 +200,8 @@ mod tests {
         let cache = CoverCache::new(&AppDir::new(data.path()).unwrap());
         // A PNG's signature, so that it's named as one.
         let png = b"\x89PNG\r\n\x1a\n";
-        let first = cache.write(&TrackPath::from("A/X/1.flac"), png).unwrap();
-        let second = cache.write(&TrackPath::from("A/X/2.flac"), png).unwrap();
+        let first = cache.write(&PathBuf::from("/music/A/X/1.flac"), png).unwrap();
+        let second = cache.write(&PathBuf::from("/music/A/X/2.flac"), png).unwrap();
         assert_ne!(first, second);
         assert!(second.ends_with(".png"));
         let kept: Vec<_> = fs::read_dir(data.path().join("covers")).unwrap().collect();
@@ -202,8 +216,9 @@ mod tests {
         let cache = CoverCache::new(&AppDir::new(data.path()).unwrap());
         let cover = CoverFile::Directory(PathBuf::from("A/X/cover.jpg").into());
         let missing = CoverFile::Directory(PathBuf::from("B/Y/cover.jpg").into());
+        let candidates = CoverCandidates { root: library.path().into(), files: vec![missing, cover] };
         assert_eq!(
-            cache.url(library.path(), &[missing, cover]),
+            cache.url(&candidates),
             Some(util::file_url(&library.path().join("A/X/cover.jpg"))),
         );
         assert!(!data.path().join("covers").exists());
@@ -225,6 +240,17 @@ mod tests {
         );
         assert_eq!(CoverSource::Embedded.candidates(None, Some(&track)), [embedded]);
         assert_eq!(CoverSource::Embedded.candidates(None, None), []);
+    }
+
+    #[test]
+    fn candidates_come_from_the_library_that_is_open() {
+        assert_eq!(CoverSource::Directory.candidates_for(&PlayerState::default()), None);
+        let root: Arc<Path> = Path::new("/music").into();
+        let state = PlayerState { root: Some(Arc::clone(&root)), ..PlayerState::default() };
+        assert_eq!(
+            CoverSource::Directory.candidates_for(&state),
+            Some(CoverCandidates { root, files: Vec::new() }),
+        );
     }
 
     #[test]

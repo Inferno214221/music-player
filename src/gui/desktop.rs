@@ -1,7 +1,7 @@
 //! The tray icon and media controls, and what they ask of the app. The tray icon lets the window be
 //! hidden while the player carries on.
 
-use std::{rc::Rc, sync::Arc};
+use std::rc::Rc;
 
 use dioxus::{
     desktop::{WindowCloseBehaviour, tao::event::{Event, WindowEvent}, use_wry_event_handler, window},
@@ -49,8 +49,8 @@ pub(super) fn use_desktop_controls(mut notices: NoticeList) {
             let (session, requests) = (session.clone(), requests.clone());
             let cover_source = cover_choice.subscribe();
             async move {
-                let (player, root, covers) = (&session.player, &session.root, session.covers.clone());
-                match MediaControls::connect(player, root, cover_source, covers, requests).await {
+                let (player, covers) = (&session.player, session.covers.clone());
+                match MediaControls::connect(player, cover_source, covers, requests).await {
                     Ok(controls) => if let Err(error) = controls.run().await {
                         notices.error(format!("media controls: {error}"));
                     },
@@ -61,8 +61,7 @@ pub(super) fn use_desktop_controls(mut notices: NoticeList) {
         spawn({
             let (shown, cover_source) = (shown.subscribe(), cover_choice.subscribe());
             async move {
-                let root = Arc::clone(&session.root);
-                match TrayIcon::spawn(&session.player, root, cover_source, shown, requests).await {
+                match TrayIcon::spawn(&session.player, cover_source, shown, requests).await {
                     Ok(icon) => {
                         window().set_close_behavior(WindowCloseBehaviour::WindowHides);
                         icon.run().await;
