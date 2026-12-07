@@ -315,7 +315,7 @@ pub(super) fn AlbumPage(dir: AlbumDir) -> Element {
                                     class: if selected.read().is_none() { "tab open" } else { "tab" },
                                     onclick: move |_| selected.set(None),
                                     oncontextmenu: item_menu.opener(Enqueue::Album(dir.clone())),
-                                    "Default"
+                                    "Album"
                                 }
                                 for alternate in alternates {
                                     button {
