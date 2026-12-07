@@ -1316,6 +1316,10 @@ input[type="range"] {
     max-width: 360px;
     max-height: 50vh;
     overflow-y: auto;
+    background-color: var(--inf-grey2);
+    padding: 8px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px #000c;
 }
 
 .notice {
@@ -1324,13 +1328,12 @@ input[type="range"] {
     gap: 8px;
     padding: 8px 8px 8px 12px;
     border-radius: 6px;
-    box-shadow: 0 2px 8px #000c;
     font-size: 0.9em;
 }
 
 /* Coloured by how serious they are. */
 .notice.info {
-    background-color: var(--inf-grey1);
+    background-color: var(--inf-grey4);
 }
 
 .notice.warning {
