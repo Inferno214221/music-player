@@ -226,7 +226,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 
 ### Closing a library
 
-- A Close Library button in the settings row, after the cover toggle, stops playback, saves the queue and returns to the library selection screen. It's icon-only, using `go-home` (approved 2026-12-07).
+- A Close Library button in the settings row, after the cover toggle, stops playback, saves the queue and returns to the library selection screen. It's icon-only, using `folder-open` (approved 2026-12-07).
 - With no library open, the tray and MPRIS show that nothing is playing, as they do with an empty queue.
 - Quitting with no library open means the selection screen is shown at the next startup.
 

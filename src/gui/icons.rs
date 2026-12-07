@@ -128,7 +128,7 @@ impl Icon {
             Icon::Clear => "edit-clear-all-symbolic",
             Icon::Settings => "open-menu-symbolic",
             Icon::Cover => "image-x-generic-symbolic",
-            Icon::CloseLibrary => "go-home-symbolic",
+            Icon::CloseLibrary => "folder-open-symbolic",
         }
     }
 
@@ -164,7 +164,7 @@ impl Icon {
             Icon::Clear => "⌫",
             Icon::Settings => "☰",
             Icon::Cover => "▣",
-            Icon::CloseLibrary => "⌂",
+            Icon::CloseLibrary => "📂",
         }
     }
 
