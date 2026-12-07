@@ -39,6 +39,7 @@ pub(super) enum Icon {
     Close,
     /// In place of missing artwork.
     Music,
+    /// Enqueue, and Add Library.
     Enqueue,
     EditInSidebar,
     Rename,
@@ -52,7 +53,7 @@ pub(super) enum Icon {
     Settings,
     /// Switching between the album directory's cover and the embedded one.
     Cover,
-    /// Closing the library, to choose another.
+    /// Closing the library, to return to the library selection screen.
     CloseLibrary,
 }
 
@@ -127,7 +128,7 @@ impl Icon {
             Icon::Clear => "edit-clear-all-symbolic",
             Icon::Settings => "open-menu-symbolic",
             Icon::Cover => "image-x-generic-symbolic",
-            Icon::CloseLibrary => "system-log-out-symbolic",
+            Icon::CloseLibrary => "go-home-symbolic",
         }
     }
 
@@ -163,12 +164,12 @@ impl Icon {
             Icon::Clear => "⌫",
             Icon::Settings => "☰",
             Icon::Cover => "▣",
-            Icon::CloseLibrary => "⏏",
+            Icon::CloseLibrary => "⌂",
         }
     }
 
     /// Whether an icon theme has it. GTK keeps what it looked up, so this is cheap.
-    fn is_available(self) -> bool {
+    pub(super) fn is_available(self) -> bool {
         self.file().is_some()
     }
 

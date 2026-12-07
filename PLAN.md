@@ -217,7 +217,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - Each library has a name, which the user can change. It's kept in `app.sqlite`, beside the library's root, so it's lost if the library is removed or moved. Without one, it's the name of the library's directory. Names don't have to be unique, as paths tell libraries apart.
 - A library is renamed only from the selection screen, with a popup like a playlist's.
 - The open library's name is shown in the window's title, as "Music Player – <name>", and in the settings row.
-- **Add Library**, a text button below the list, picks a directory with the system's file picker and opens it. A directory that already has a `.music-player` directory brings its files with it.
+- **Add Library**, an icon-only action using `list-add`, styled like an album page's and just to the right of the screen's title, picks a directory with the system's file picker and opens it. A directory that already has a `.music-player` directory brings its files with it.
 - **Open**: selecting a library's row opens it, rescanning it. While it's scanned, the screen says so.
 - **Remove** and **Delete** are icon-only buttons on each row, shown while it's hovered, using `list-remove` and `edit-delete`.
 - **Remove** forgets a library, leaving its `.music-player` directory.
@@ -226,7 +226,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 
 ### Closing a library
 
-- A Close Library button in the settings row, after the cover toggle, stops playback, saves the queue and returns to the library selection screen. It's icon-only, using `system-log-out` (approved 2026-12-07).
+- A Close Library button in the settings row, after the cover toggle, stops playback, saves the queue and returns to the library selection screen. It's icon-only, using `go-home` (approved 2026-12-07).
 - With no library open, the tray and MPRIS show that nothing is playing, as they do with an empty queue.
 - Quitting with no library open means the selection screen is shown at the next startup.
 

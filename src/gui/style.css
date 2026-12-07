@@ -1349,8 +1349,16 @@ input[type="range"] {
     overflow-y: auto;
 }
 
-.library-selection h1 {
-    margin: 0 0 8px;
+/* The title, with Add Library just to its right, like a page's actions beside its details. */
+.library-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 8px;
+}
+
+.library-header h1 {
+    margin: 0;
 }
 
 .library-selection .status {
@@ -1405,7 +1413,6 @@ input[type="range"] {
 }
 
 .add-library {
-    align-self: flex-start;
     cursor: pointer;
 }
 

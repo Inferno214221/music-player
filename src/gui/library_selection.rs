@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use dioxus::prelude::*;
 
 use super::{
-    icons::{Icon, IconAction},
+    icons::{Icon, IconAction, ThemeIcon},
     library_switch::LibrarySwitch,
     popup::{Popup, PopupButtons},
 };
@@ -22,12 +22,34 @@ pub(super) fn LibrarySelection() -> Element {
 
     rsx! {
         div { class: "library-selection",
-            h1 { "Libraries" }
+            div { class: "library-header",
+                h1 { "Libraries" }
+                // Styled like an IconAction, but a label, so that it opens the picker.
+                label {
+                    class: "action icon-action add-library",
+                    title: "Add Library: pick the directory of a library to open",
+                    // Dioxus's own picker, which picks a directory with this.
+                    input {
+                        r#type: "file",
+                        directory: true,
+                        onchange: move |event: FormEvent| {
+                            if let Some(picked) = event.files().first() {
+                                switch.add(&picked.path());
+                            }
+                        },
+                    }
+                    if Icon::Enqueue.is_available() {
+                        ThemeIcon { icon: Icon::Enqueue }
+                    } else {
+                        "Add Library"
+                    }
+                }
+            }
             match &*known.read() {
                 None => rsx! { div { class: "status", "Loading..." } },
                 Some(Err(error)) => rsx! { div { class: "status", "{error}" } },
                 Some(Ok(roots)) if roots.is_empty() => rsx! {
-                    p { class: "detail", "Add the directory of a library to start." }
+                    p { class: "detail", "Add the directory of a library, with the button above, to start." }
                 },
                 Some(Ok(roots)) => rsx! {
                     div { class: "library-list",
@@ -43,19 +65,6 @@ pub(super) fn LibrarySelection() -> Element {
             }
             if let Some(root) = switch.opening() {
                 div { class: "status", "Opening {root.display()}..." }
-            }
-            label { class: "action primary add-library",
-                // Dioxus's own picker, which picks a directory with this.
-                input {
-                    r#type: "file",
-                    directory: true,
-                    onchange: move |event: FormEvent| {
-                        if let Some(picked) = event.files().first() {
-                            switch.add(&picked.path());
-                        }
-                    },
-                }
-                "Add Library"
             }
             if let Some(root) = deleting() {
                 DeleteLibraryPopup { root, onclose: move |_| deleting.set(None) }
