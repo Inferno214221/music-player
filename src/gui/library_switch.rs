@@ -131,7 +131,7 @@ impl LibrarySwitch {
             match rescanned {
                 Ok(report) => {
                     print!("{report}");
-                    notices.info("rescanned the library".to_owned());
+                    notices.info("library rescanned".to_owned());
                     notices.scan_problems(&report.problems);
                     self.rescans += 1;
                 },
