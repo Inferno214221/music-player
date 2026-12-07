@@ -36,6 +36,9 @@
           sqlite
 
           alsa-lib
+          # cpal's PipeWire backend, and rtkit's real-time priority for the audio thread, over D-Bus.
+          pipewire
+          dbus
 
           # Don't add glibc: in LD_LIBRARY_PATH, it crashes programs built with any other version.
           cairo
@@ -53,6 +56,8 @@
           makeWrapper
           git
           cmake
+          # libclang, for the bindings that the pipewire crate generates.
+          rustPlatform.bindgenHook
         ] ++ inputsRun;
         inputsDev = with pkgs; [
           cargo-expand
