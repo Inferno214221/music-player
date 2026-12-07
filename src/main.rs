@@ -4,7 +4,7 @@
 //! where a path is an artist, album, track or tracklist, relative to the library. These arguments
 //! come from before there was a GUI, and might not stay.
 
-use std::{env, error::Error, path::Path};
+use std::{env, error::Error};
 
 use music_player::{app_data::{AppDir, Settings}, audio::{RodioOutput, Volume}, gui, history::History, library::Library, player::{Command, Config, Player, Stores}, queue::{Enqueue, Entry}, state::State};
 
@@ -72,7 +72,7 @@ impl Args {
 fn main() -> Result<()> {
     let args = Args::parse(env::args().skip(1))?;
     let app_dir = AppDir::locate()?;
-    let mut library = Library::open("./music", Path::new("./data"))?;
+    let mut library = Library::open("./music")?;
     print!("{}", library.rescan()?);
 
     let mut state = State::open(library.data_dir())?;

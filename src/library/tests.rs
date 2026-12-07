@@ -352,6 +352,18 @@ fn keeps_rows_when_the_root_is_unreadable() {
 }
 
 #[test]
+fn keeps_its_files_within_the_root_which_it_never_creates() {
+    let fixture = Fixture::new();
+    let library = fixture.open();
+    assert_eq!(library.data_dir(), fixture.music.path().join(".music-player"));
+    assert!(library.data_dir().join("library.sqlite").exists());
+
+    let missing = fixture.data.path().join("missing");
+    assert!(Library::open(&missing).is_err());
+    assert!(!missing.exists());
+}
+
+#[test]
 fn reopening_keeps_rows_unless_the_version_differs() {
     use diesel::{Connection, SqliteConnection, connection::SimpleConnection};
 
@@ -360,8 +372,7 @@ fn reopening_keeps_rows_unless_the_version_differs() {
     drop(fixture.scan());
     assert_eq!(album(&mut fixture.open(), "A/X").len(), 1);
 
-    let name = fixture.music.path().file_name().unwrap();
-    let path = fixture.data.path().join(name).join("library.sqlite");
+    let path = fixture.music.path().join(".music-player/library.sqlite");
     SqliteConnection::establish(path.to_str().unwrap()).unwrap()
         .batch_execute("DROP TABLE tracklist_track; PRAGMA user_version = 2;")
         .unwrap();

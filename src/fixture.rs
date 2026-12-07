@@ -37,6 +37,7 @@ impl Flac<'_> {
 
 pub struct Fixture {
     pub music: TempDir,
+    /// Outside the library, for tests' own files.
     pub data: TempDir,
     pub app: TempDir,
 }
@@ -75,7 +76,7 @@ impl Fixture {
     }
 
     pub fn open(&self) -> Library {
-        Library::open(self.music.path(), self.data.path()).unwrap()
+        Library::open(self.music.path()).unwrap()
     }
 
     pub fn scan(&self) -> (Library, ScanReport) {

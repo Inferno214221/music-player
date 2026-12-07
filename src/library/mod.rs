@@ -9,7 +9,7 @@ mod tags;
 #[cfg(test)]
 mod tests;
 
-use std::{fs, path::{Path, PathBuf}};
+use std::{fs, io, path::{Path, PathBuf}};
 
 use derive_more::{Deref, DerefMut};
 
@@ -36,12 +36,19 @@ pub struct Library {
 }
 
 impl Library {
-    /// Opens the library at `root`, storing its files in a directory of the same name within
-    /// `data_dir`. This doesn't scan it.
-    pub fn open(root: impl Into<PathBuf>, data_dir: &Path) -> Result<Self, Error> {
+    /// The directory within a library's root that has its own files, so that they move with it.
+    /// The scanner skips it, as it does every hidden directory.
+    const DATA_DIR: &str = ".music-player";
+
+    /// Opens the library at `root`, storing its own files in `.music-player` within it, which is
+    /// created if required. The root itself must exist, as it's never created. This doesn't scan it.
+    pub fn open(root: impl Into<PathBuf>) -> Result<Self, Error> {
         let root = root.into();
-        let data_dir = data_dir.join(root.file_name().ok_or(Error::NoName)?);
-        fs::create_dir_all(&data_dir)?;
+        let data_dir = root.join(Self::DATA_DIR);
+        match fs::create_dir(&data_dir) {
+            Err(error) if error.kind() != io::ErrorKind::AlreadyExists => return Err(error.into()),
+            _ => {},
+        }
         let database = Database::open(&Self::database_path(&data_dir))?;
         Ok(Library { root, data_dir, database, queries: None })
     }
@@ -50,7 +57,8 @@ impl Library {
         data_dir.join("library.sqlite")
     }
 
-    /// The directory of this library's own files, which is never within its root.
+    /// The directory of this library's own files, `.music-player` within its root. Only the app
+    /// changes it.
     pub fn data_dir(&self) -> &Path {
         &self.data_dir
     }

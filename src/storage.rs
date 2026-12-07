@@ -21,8 +21,6 @@ pub enum Error {
     Migration(Box<dyn error::Error + Send + Sync>),
     #[display("the saved queue has an unknown {what}, {value}")]
     Unknown { what: &'static str, value: String },
-    #[display("the library's directory has no name")]
-    NoName,
     #[display("neither XDG_DATA_HOME nor the home directory is set")]
     NoDataHome,
     #[display("{_0}")]
