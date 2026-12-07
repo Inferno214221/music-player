@@ -199,6 +199,19 @@ fn Settings() -> Element {
 
     rsx! {
         div { class: "settings",
+            // Highlighted while the embedded cover is chosen.
+            button {
+                class: "setting-action",
+                title: "Close Library: save the queue, stop playing and choose another library",
+                onclick: move |_| switch.close(),
+                ThemeIcon { icon: Icon::CloseLibrary }
+            }
+            button {
+                class: if embedded { "setting-toggle open" } else { "setting-toggle" },
+                title: if embedded { "Show Album Cover" } else { "Show Embedded Cover" },
+                onclick: move |_| cover_choice.toggle(settings.clone(), notices),
+                ThemeIcon { icon: Icon::Cover }
+            }
             span { class: "setting-label", title: "Volume", ThemeIcon { icon: volume_icon(volume) } }
             input {
                 title: "Volume",
@@ -214,19 +227,6 @@ fn Settings() -> Element {
                 },
             }
             span { class: "percent", "{percent}%" }
-            // Highlighted while the embedded cover is chosen.
-            button {
-                class: if embedded { "setting-toggle open" } else { "setting-toggle" },
-                title: if embedded { "Show Album Cover" } else { "Show Embedded Cover" },
-                onclick: move |_| cover_choice.toggle(settings.clone(), notices),
-                ThemeIcon { icon: Icon::Cover }
-            }
-            button {
-                class: "setting-action",
-                title: "Close Library: save the queue, stop playing and choose another library",
-                onclick: move |_| switch.close(),
-                ThemeIcon { icon: Icon::CloseLibrary }
-            }
         }
     }
 }
