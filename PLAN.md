@@ -87,7 +87,8 @@ $XDG_DATA_HOME/music-player/
 - `$XDG_DATA_HOME` falls back to `~/.local/share` **(proposed)**.
 - Until milestone 11, everything is in `./data/<library>/`, ignored by git, where `<library>` is the name of the library's directory.
 - Playlists, sets, queries, history, the queue and the playback position belong to a specific library. Everything else is shared between libraries: volume, window geometry, the sidebar's width, whether the queue is expanded, the last tab, how the grids are sorted and the cover source.
-- A library is known by the path to its root, as given. If it is moved, it is added again from its new location, and its files come with it.
+- A library is known by the path to its root, made absolute but not canonicalised. If it is moved, it is added again from its new location, and its files come with it.
+- Opening a library creates its `.music-player` directory if required, but never its root.
 - Playlist and set entries are relative to the library root.
 - History refers to tracks by path only. Identifiers must therefore survive `library.sqlite` being rebuilt.
 - Tracks, albums, artists and tracklists are identified by relative paths, as text, rather than row numbers. The columns are `track_path`, `album_dir`, `artist_dir` and `tracklist_path`.
@@ -203,7 +204,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - Media keys are required, through MPRIS.
 - MPRIS publishes the title, artist, length, track and disc numbers, album title, Album Artist and cover of the current track. The cover is a `file://` URL.
 - The app's arguments are `[--library <dir>] [--volume <percent>] [--clear] [--shuffle] [path]...`, where a path is an artist, album, track or tracklist to add to the queue. They come from the headless version, which the GUI replaced, and apply at startup. They are kept for now, but should be reconsidered.
-- `--library` opens that library instead of the last one, adding it to the list if it is new **(proposed)**. The other arguments apply to whichever library opens. Paths with no library to open are an error **(proposed)**.
+- `--library` opens that library instead of the last one, adding it to the list if it is new. The other arguments apply to whichever library opens. Paths with no library to open are an error **(proposed)**. Until the library selection screen, having no library to open at all is an error.
 - The app exits without dropping anything, so the player core is shut down explicitly when the event loop ends, to save its position.
 
 - Settings described below as saved in `state.sqlite` move to `app.sqlite` in milestone 11.
