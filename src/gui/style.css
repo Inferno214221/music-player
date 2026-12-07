@@ -425,17 +425,6 @@ input[type="range"] {
     font-size: 1.1em;
 }
 
-/* The open library's name, beside Close Library. It gives way to the volume slider. */
-.library-label {
-    flex: 0 1 auto;
-    max-width: 35%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--inf-white2);
-    font-size: 0.85em;
-}
-
 .setting-toggle.open {
     background-color: var(--inf-grey4);
 }

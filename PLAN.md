@@ -216,7 +216,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - Lists the known libraries, by their name and path **(proposed)**, ordered by path.
 - Each library has a name, which the user can change. It's kept in `app.sqlite`, beside the library's root, so it's lost if the library is removed or moved. Without one, it's the name of the library's directory. Names don't have to be unique, as paths tell libraries apart.
 - A library is renamed only from the selection screen, with a popup like a playlist's, from a Rename button (`document-edit`) shown with Remove and Delete. Renaming it to an empty name calls it by its directory's name again, which the empty field shows. Opening a library keeps its name.
-- The open library's name is shown in the window's title, as "Music Player – <name>", and in the settings row, just before Close Library, with its path as the tooltip. Without a library open, the title is "Music Player".
+- The open library's name is shown in the window's title, as "Music Player – <name>". Without a library open, the title is "Music Player". It was also shown in the settings row, but that was dropped (2026-12-07), as the title has it.
 - **Add Library**, an icon-only action using `list-add`, styled like an album page's and just to the right of the screen's title, picks a directory with the system's file picker and opens it. A directory that already has a `.music-player` directory brings its files with it.
 - **Open**: selecting a library's row opens it, rescanning it. While it's scanned, the screen says so.
 - **Remove** and **Delete** are icon-only buttons on each row, shown while it's hovered, using `list-remove` and `edit-delete`.
@@ -517,7 +517,7 @@ Not reused:
     2. Each library's files in its `.music-player` directory, and the scanner skipping directories starting with `.`. The list of known libraries and the last one open, in `app.sqlite`, reopened at startup, with `--library`. Tests. (done 2026-12-07)
     3. Opening and closing libraries while the app runs: the session built from a library, and the player, MPRIS and tray going without one. Tested only, as nothing in the interface opens or closes a library until step 4. (done 2026-12-07)
     4. The library selection screen, with Add, Open, Remove and Delete, and Close Library. Each database connection also waits for another's write, rather than failing as locked, now that several write to `app.sqlite`. (done 2026-12-07)
-    5. Library names: saving them in `app.sqlite`, renaming them on the selection screen, and showing the open library's in the window's title and the settings row.
+    5. Library names: saving them in `app.sqlite`, renaming them on the selection screen, and showing the open library's in the window's title.
     6. Rescan, with the scan's problems shown in the interface.
 12. **Thumbnails**: images resized in Rust with a high-quality filter, rather than scaled down by the webview. The webview's scaling samples too few pixels, so covers with thin lines, such as AM, Tranquility Base Hotel + Casino, Greatest Hits and In Utero, break up at 240 px and worse at 40 px. Each image is resized with `image`, using `Lanczos3` or `CatmullRom`, to the size it's shown at times the device pixel ratio, and served by the asset handlers in place of the original. Open questions:
     - Where thumbnails are cached, such as a `thumbnails` directory in the library's `.music-player` directory, and how they are invalidated, such as by the file's modification time.
