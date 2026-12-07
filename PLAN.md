@@ -213,10 +213,10 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 
 - Shown at startup only when no library is to be reopened: on first launch, or when the app was last closed with no library open. It's also shown, with an error notice, when the last library can't be reopened, such as when its drive isn't mounted. That library stays the last one open, so it's tried again at the next startup.
 - Shown in place of the sidebar and the content area, so nothing can be played while it's shown.
-- Lists the known libraries, by their name and path **(proposed)**, ordered by path. Until libraries have names, the directory's name is shown.
+- Lists the known libraries, by their name and path **(proposed)**, ordered by path.
 - Each library has a name, which the user can change. It's kept in `app.sqlite`, beside the library's root, so it's lost if the library is removed or moved. Without one, it's the name of the library's directory. Names don't have to be unique, as paths tell libraries apart.
-- A library is renamed only from the selection screen, with a popup like a playlist's.
-- The open library's name is shown in the window's title, as "Music Player – <name>", and in the settings row.
+- A library is renamed only from the selection screen, with a popup like a playlist's, from a Rename button (`document-edit`) shown with Remove and Delete. Renaming it to an empty name calls it by its directory's name again, which the empty field shows. Opening a library keeps its name.
+- The open library's name is shown in the window's title, as "Music Player – <name>", and in the settings row, just before Close Library, with its path as the tooltip. Without a library open, the title is "Music Player".
 - **Add Library**, an icon-only action using `list-add`, styled like an album page's and just to the right of the screen's title, picks a directory with the system's file picker and opens it. A directory that already has a `.music-player` directory brings its files with it.
 - **Open**: selecting a library's row opens it, rescanning it. While it's scanned, the screen says so.
 - **Remove** and **Delete** are icon-only buttons on each row, shown while it's hovered, using `list-remove` and `edit-delete`.
