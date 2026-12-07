@@ -53,6 +53,22 @@ pub struct ScannedTracklist {
     pub tracks: Vec<TrackPath>,
 }
 
+impl ScannedTracklist {
+    /// Links an album's default, if any, to the first other tracklist by name with the same tracks
+    /// in the same order.
+    fn link_default(album: &mut [ScannedTracklist]) {
+        let Some(index) = album.iter().position(|scanned| scanned.tracklist.is_default) else {
+            return;
+        };
+        let default = &album[index];
+        let same_as = album.iter()
+            .filter(|other| !other.tracklist.is_default && other.tracks == default.tracks)
+            .min_by(|a, b| a.tracklist.name.cmp(&b.tracklist.name))
+            .map(|other| other.tracklist.tracklist_path.clone());
+        album[index].tracklist.same_as = same_as;
+    }
+}
+
 /// Everything found in a library's directory.
 #[derive(Debug, Default)]
 pub struct Scan {
@@ -218,6 +234,7 @@ impl Scanner<'_> {
     ) -> Option<usize> {
         let default_name = format!("{dir_name}.m3u");
         let mut default_count = None;
+        let first = self.scan.tracklists.len();
         for file_name in &listing.files {
             if FileKind::of(file_name) != Some(FileKind::Tracklist) {
                 continue;
@@ -244,10 +261,12 @@ impl Scanner<'_> {
                     album_dir: album_dir.clone(),
                     name: name.into(),
                     is_default,
+                    same_as: None,
                 },
                 tracks,
             });
         }
+        ScannedTracklist::link_default(&mut self.scan.tracklists[first..]);
         if default_count.is_none() {
             self.scan.problems.push(Problem::NoDefaultTracklist { album: album_dir.clone() });
         }

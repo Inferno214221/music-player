@@ -10,6 +10,7 @@ pub struct Tracklist {
     pub(crate) album_dir: AlbumDir,
     pub(crate) name: ArcStr,
     pub(crate) is_default: bool,
+    pub(crate) same_as: Option<TracklistPath>,
 }
 
 impl Tracklist {
@@ -27,6 +28,11 @@ impl Tracklist {
 
     pub fn is_default(&self) -> bool {
         self.is_default
+    }
+
+    /// For a default, the first other tracklist by name with the same tracks in the same order.
+    pub fn same_as(&self) -> Option<&TracklistPath> {
+        self.same_as.as_ref()
     }
 }
 

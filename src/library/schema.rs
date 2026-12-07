@@ -65,6 +65,7 @@ diesel::table! {
         album_dir -> Text,
         name -> Text,
         is_default -> Bool,
+        same_as -> Nullable<Text>,
     }
 }
 

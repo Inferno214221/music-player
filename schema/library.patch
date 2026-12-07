@@ -9,12 +9,13 @@
      }
  }
  
-@@ -63,7 +63,7 @@
+@@ -63,8 +63,8 @@
          tracklist_path -> Text,
          album_dir -> Text,
          name -> Text,
 -        is_default -> Integer,
 +        is_default -> Bool,
+         same_as -> Nullable<Text>,
      }
  }
  

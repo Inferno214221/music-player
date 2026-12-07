@@ -193,6 +193,36 @@ fn loads_tracklists() {
 }
 
 #[test]
+fn links_the_default_tracklist_to_the_first_with_the_same_tracks() {
+    let fixture = Fixture::new();
+    fixture.track("A/X/1.flac", &[("ALBUM", "X")])
+        .track("A/X/2.flac", &[("ALBUM", "X")])
+        .write("A/X/X.m3u", "1.flac\n2.flac\n")
+        .write("A/X/C.m3u", "1.flac\n2.flac\n")
+        .write("A/X/B.m3u", "#EXTM3U\n1.flac\nmissing.flac\n2.flac\n")
+        .write("A/X/Reversed.m3u", "2.flac\n1.flac\n")
+        .track("A/Y/1.flac", &[("ALBUM", "Y")])
+        .track("A/Y/2.flac", &[("ALBUM", "Y")])
+        .write("A/Y/Y.m3u", "1.flac\n2.flac\n")
+        .write("A/Y/Reversed.m3u", "2.flac\n1.flac\n");
+    let (mut library, _) = fixture.scan();
+    let mut same_as = |dir: &str| -> Vec<_> {
+        library.tracklists(&AlbumDir::from(dir)).unwrap()
+            .iter()
+            .map(|t| (t.name().to_string(), t.same_as().map(ToString::to_string)))
+            .collect()
+    };
+    let none = None::<String>;
+    assert_eq!(same_as("A/X"), [
+        ("X".to_owned(), Some("A/X/B.m3u".to_owned())),
+        ("B".to_owned(), none.clone()),
+        ("C".to_owned(), none.clone()),
+        ("Reversed".to_owned(), none.clone()),
+    ]);
+    assert_eq!(same_as("A/Y"), [("Y".to_owned(), none.clone()), ("Reversed".to_owned(), none)]);
+}
+
+#[test]
 fn counts_the_default_tracklist_else_every_track() {
     let fixture = Fixture::new();
     fixture.track("A/X/1.flac", &[("ALBUM", "X")])

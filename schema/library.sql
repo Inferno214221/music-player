@@ -67,7 +67,12 @@ CREATE TABLE tracklist (
     tracklist_path  TEXT    NOT NULL PRIMARY KEY,   -- Artist/Album/file.m3u
     album_dir       TEXT    NOT NULL REFERENCES album (album_dir),
     name            TEXT    NOT NULL,               -- The file name, without its extension.
-    is_default      INTEGER NOT NULL CHECK (is_default IN (0, 1))
+    is_default      INTEGER NOT NULL CHECK (is_default IN (0, 1)),
+    -- For a default, the first other tracklist by name with the same tracks in the same order. The
+    -- interface shows the default by its name, and hides it. Deferred, as either can be inserted first.
+    same_as         TEXT    REFERENCES tracklist (tracklist_path) DEFERRABLE INITIALLY DEFERRED,
+
+    CHECK (is_default OR same_as IS NULL)
 ) STRICT;
 
 CREATE TABLE tracklist_track (
