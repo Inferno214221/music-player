@@ -2,7 +2,7 @@
 
 use std::{path::{self, Path, PathBuf}, sync::{Arc, Mutex}};
 
-use dioxus::prelude::*;
+use dioxus::{core::spawn_forever, prelude::*};
 
 use super::{Remote, library::{SharedLibrary, lock}, notices::NoticeList};
 use crate::{app_data::Libraries, history::History, library::Library, player::Command, playlist::PlaylistFile, query::QueryFile, scanned_library::ScannedLibrary, storage};
@@ -36,7 +36,8 @@ impl PartialEq for LibrarySession {
 }
 
 /// Which library is open, if any, and the libraries that the app knows. Opening or closing one
-/// changes it for the player core too. Cheap to copy.
+/// changes it for the player core too. Its tasks belong to the whole app, rather than whatever
+/// started them, which opening or closing a library can remove. Cheap to copy.
 #[derive(Clone, Copy)]
 pub(super) struct LibrarySwitch {
     open: Signal<Option<LibrarySession>>,
@@ -102,7 +103,8 @@ impl LibrarySwitch {
     pub(super) fn forget(mut self, root: PathBuf, delete: bool) {
         let libraries = Arc::clone(&self.libraries.read());
         let mut notices = self.notices;
-        spawn(async move {
+        // Not in the caller's scope, such as a popup's, which can go before this finishes.
+        spawn_forever(async move {
             let shown = root.display().to_string();
             let forgotten = tokio::task::spawn_blocking(move || -> Result<(), storage::Error> {
                 // Deleted first, so that a library whose files can't be deleted is still listed.
@@ -138,7 +140,8 @@ impl LibrarySwitch {
         self.opening.set(Some(root.clone()));
         let libraries = Arc::clone(&self.libraries.read());
         let mut notices = self.notices;
-        spawn(async move {
+        // Not in the caller's scope, such as the library's row, which can go before this finishes.
+        spawn_forever(async move {
             let shown = root.display().to_string();
             let opened = tokio::task::spawn_blocking(move || -> Result<_, storage::Error> {
                 let mut libraries = lock(&libraries);
@@ -173,7 +176,8 @@ impl LibrarySwitch {
         }
         let libraries = Arc::clone(&self.libraries.read());
         let mut notices = self.notices;
-        spawn(async move {
+        // Not in the caller's scope, such as the settings row, which goes with the library.
+        spawn_forever(async move {
             let cleared = tokio::task::spawn_blocking(move || lock(&libraries).clear_open()).await;
             match cleared {
                 Ok(Ok(())) => {},
