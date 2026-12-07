@@ -3,7 +3,7 @@ mod core;
 #[cfg(test)]
 mod tests;
 
-use std::{path::PathBuf, sync::{Arc, Mutex, mpsc::{self, RecvTimeoutError}}, thread::{self, JoinHandle}, time::{Duration, Instant}};
+use std::{fmt, path::Path, sync::{Arc, Mutex, mpsc::{self, RecvTimeoutError}}, thread::{self, JoinHandle}, time::{Duration, Instant}};
 
 use derive_more::{Display, Error};
 use tokio::sync::{Mutex as AsyncMutex, mpsc as async_mpsc, watch};
@@ -32,17 +32,28 @@ impl Default for Config {
     }
 }
 
-/// What the player core saves to.
-pub struct Stores {
+/// A library for the player core to open, with what it saves to and what was saved.
+pub struct OpenLibrary {
+    /// Absolute, so that the media controls can give covers' URLs.
+    pub root: Arc<Path>,
     pub history: History,
     /// The library's queue and playback position.
     pub state: State,
-    /// Shared between libraries. The core saves the volume there.
-    pub settings: Settings,
+    pub saved: Saved,
+}
+
+impl fmt::Debug for OpenLibrary {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OpenLibrary").field("root", &self.root).finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug)]
 pub enum Command {
+    /// Closes any library that is open, then opens this one, paused, with its saved queue.
+    OpenLibrary(Box<OpenLibrary>),
+    /// Saves the queue and stops playback, then closes the library, leaving the queue empty.
+    CloseLibrary,
     Play,
     Pause,
     PlayPause,
@@ -93,6 +104,8 @@ pub enum Notice {
 /// What the player is doing, apart from its position.
 #[derive(Debug, Clone, Default)]
 pub struct PlayerState {
+    /// The root of the library that is open, if any.
+    pub root: Option<Arc<Path>>,
     pub queue: Arc<Queue>,
     pub paused: bool,
     pub volume: Volume,
@@ -142,12 +155,11 @@ impl Player {
     /// How often the position is updated.
     const TICK: Duration = Duration::from_millis(100);
 
-    /// Starts the core, paused, with what was saved. The output is opened on the core's thread.
+    /// Starts the core, paused, with no library open. It saves the volume to `settings`, which are
+    /// shared between libraries. The output is opened on the core's thread.
     pub fn spawn<O: Output>(
-        root: PathBuf,
         config: Config,
-        stores: Stores,
-        saved: Saved,
+        settings: Settings,
         open: impl FnOnce(AudioEvents) -> Result<O, OutputError> + Send + 'static,
     ) -> Result<Self, OutputError> {
         let (messages, received) = mpsc::channel();
@@ -170,7 +182,7 @@ impl Player {
                 },
             };
             let mut core = Core::new(
-                root, config, output, stores, saved,
+                config, output, settings,
                 // Notices are lost once the player is dropped.
                 move |notice| { let _ = notice_sender.send(notice); },
             );

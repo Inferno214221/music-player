@@ -7,7 +7,7 @@
 
 use std::{env, error::Error, path::{self, PathBuf}};
 
-use music_player::{app_data::{AppDir, Libraries, Settings}, audio::{RodioOutput, Volume}, gui, history::History, library::Library, player::{Command, Config, Player, Stores}, queue::{Enqueue, Entry}, state::State};
+use music_player::{app_data::{AppDir, Libraries, Settings}, audio::{RodioOutput, Volume}, gui, history::History, library::Library, player::{Command, Config, OpenLibrary, Player}, queue::{Enqueue, Entry}, state::State};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -98,11 +98,10 @@ fn main() -> Result<()> {
     let mut state = State::open(library.data_dir())?;
     let saved = state.load(&mut library)?;
     let history = History::open(library.data_dir())?;
-    let settings = Settings::open(&app_dir)?;
-    let root = library.root().to_owned();
     let config = Config { volume: args.volume, ..Config::default() };
-    let stores = Stores { history, state, settings };
-    let player = Player::spawn(root, config, stores, saved, RodioOutput::open)?;
+    let player = Player::spawn(config, Settings::open(&app_dir)?, RodioOutput::open)?;
+    let open = OpenLibrary { root: library.root().into(), history, state, saved };
+    player.commands().send(Command::OpenLibrary(Box::new(open)))?;
     args.apply(&player, &mut library)?;
     Ok(gui::launch(player, library, &app_dir)?)
 }

@@ -1,6 +1,6 @@
 use std::{cell::RefCell, collections::VecDeque, fs, rc::Rc, sync::{Arc, Mutex}, time::Duration};
 
-use super::{Command, Config, Notice, Stores, core::Core};
+use super::{Command, Config, Notice, OpenLibrary, core::Core};
 use crate::{app_data::Settings, audio::{Audio, AudioEvent, Output, OutputError, SourceId, Volume}, fixture::Fixture, history::History, library::Library, queue::{Enqueue, Entry, EntryId}, state::State};
 
 /// Audio in the fake output, named by its file's title tag.
@@ -109,6 +109,14 @@ impl Output for FakeOutput {
     }
 }
 
+/// What the core needs to open `library`, with its saved queue.
+fn open_library(library: &mut Library) -> OpenLibrary {
+    let mut state = State::open(library.data_dir()).unwrap();
+    let saved = state.load(library).unwrap();
+    let history = History::open(library.data_dir()).unwrap();
+    OpenLibrary { root: library.root().into(), history, state, saved }
+}
+
 /// A core over artist A, with albums X (X1, X2 and X3) and Y (Y1 and Y2). Each track is 2 seconds.
 struct Player {
     files: Fixture,
@@ -135,18 +143,14 @@ impl Player {
 
     fn open(files: Fixture, config: Config) -> Self {
         let (mut library, _) = files.scan();
-        let mut state = State::open(library.data_dir()).unwrap();
-        let saved = state.load(&mut library).unwrap();
-        let history = History::open(library.data_dir()).unwrap();
         let settings = Settings::open(&files.app_dir()).unwrap();
         let output = FakeOutput::default();
         let notices = Arc::new(Mutex::new(Vec::new()));
         let sent = Arc::clone(&notices);
-        let core = Core::new(
-            library.root().to_owned(),
-            config, output.clone(), Stores { history, state, settings }, saved,
-            move |notice| sent.lock().unwrap().push(notice),
-        );
+        let mut core = Core::new(config, output.clone(), settings, move |notice| {
+            sent.lock().unwrap().push(notice);
+        });
+        core.command(Command::OpenLibrary(Box::new(open_library(&mut library))));
         Player { files, library, output, core, notices }
     }
 
@@ -766,20 +770,53 @@ fn the_queue_put_aside_is_the_one_saved() {
 }
 
 #[test]
+fn closing_the_library_saves_the_queue_then_empties_it() {
+    let mut player = Player::playing();
+    player.send(Command::Seek(Duration::from_millis(500)));
+    player.send(Command::CloseLibrary);
+    let state = player.core.state();
+    assert_eq!(state.root, None);
+    assert!(state.queue.entries().is_empty());
+    assert!(state.paused);
+    assert!(player.output.0.borrow().playing.is_none());
+
+    let open = open_library(&mut player.library);
+    player.send(Command::OpenLibrary(Box::new(open)));
+    let state = player.core.state();
+    assert_eq!(state.root.as_deref(), Some(player.library.root()));
+    assert_eq!(state.current_track().unwrap().title().as_str(), "X1");
+    assert_eq!(player.core.position(), Duration::from_millis(500));
+    assert!(state.paused);
+}
+
+#[test]
+fn opening_another_library_closes_the_first() {
+    let mut player = Player::playing();
+    let other = Fixture::new();
+    other.track("B/Z/Z1.flac", &[("TITLE", "Z1")]);
+    let (mut other_library, _) = other.scan();
+    player.send(Command::OpenLibrary(Box::new(open_library(&mut other_library))));
+    let state = player.core.state();
+    assert_eq!(state.root.as_deref(), Some(other_library.root()));
+    assert!(state.queue.entries().is_empty());
+    assert!(player.output.0.borrow().playing.is_none());
+
+    // The first library's queue was saved as it closed.
+    let player = player.restart();
+    assert_eq!(player.core.state().current_track().unwrap().title().as_str(), "X1");
+}
+
+#[test]
 fn runs_on_its_own_thread() {
     use super::Player as Threaded;
 
     let files = Fixture::new();
     files.track("A/X/X1.flac", &[("TITLE", "X1")]);
     let (mut library, _) = files.scan();
-    let mut state = State::open(library.data_dir()).unwrap();
-    let saved = state.load(&mut library).unwrap();
-    let history = History::open(library.data_dir()).unwrap();
     let settings = Settings::open(&files.app_dir()).unwrap();
-    let player = Threaded::spawn(
-        library.root().to_owned(), Config::default(), Stores { history, state, settings }, saved,
-        |_| Ok(FakeOutput::default()),
-    ).unwrap();
+    let player = Threaded::spawn(Config::default(), settings, |_| Ok(FakeOutput::default())).unwrap();
+    let open = Box::new(open_library(&mut library));
+    player.commands().send(Command::OpenLibrary(open)).unwrap();
 
     let item = Enqueue::Album("A/X".into()).shuffled();
     let entry = Entry::resolve(item, &mut library).unwrap().0.unwrap();

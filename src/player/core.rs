@@ -1,9 +1,9 @@
-use std::{mem, path::PathBuf, sync::Arc, time::{Duration, Instant}};
+use std::{mem, path::Path, sync::Arc, time::{Duration, Instant}};
 
 use diesel::QueryResult;
 
-use super::{Command, Config, Notice, PlayerState, Stores};
-use crate::{app_data::Settings, audio::{Audio, AudioEvent, Output, SourceId, Volume}, history::History, model::TrackPath, queue::{Queue, Slot}, state::{Progress, Saved, State}};
+use super::{Command, Config, Notice, OpenLibrary, PlayerState};
+use crate::{app_data::Settings, audio::{Audio, AudioEvent, Output, SourceId, Volume}, history::History, model::TrackPath, queue::{Queue, Slot}, state::{Progress, State}};
 
 impl Volume {
     /// The volume's name in the settings.
@@ -49,6 +49,13 @@ struct Aside {
     progress: Progress,
 }
 
+/// What the core has of the library that is open.
+struct LibraryStores {
+    root: Arc<Path>,
+    history: History,
+    state: State,
+}
+
 /// Which way to go from a track that can't be played.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Direction {
@@ -58,11 +65,10 @@ enum Direction {
 
 /// The player's logic. It does nothing by itself, so it can be tested without threads or a device.
 pub(super) struct Core<O> {
-    root: PathBuf,
     config: Config,
     output: O,
-    history: History,
-    state: State,
+    /// Without one, the queue is empty.
+    library: Option<LibraryStores>,
     settings: Settings,
     notify: Box<dyn Fn(Notice) + Send>,
 
@@ -87,52 +93,75 @@ pub(super) struct Core<O> {
 }
 
 impl<O: Output> Core<O> {
+    /// A core with no library open, which saves the volume to `settings`.
     pub fn new(
-        root: PathBuf,
         config: Config,
         mut output: O,
-        stores: Stores,
-        saved: Saved,
+        mut settings: Settings,
         notify: impl Fn(Notice) + Send + 'static,
     ) -> Self {
-        let Stores { history, state, mut settings } = stores;
         let volume = config.volume.unwrap_or_else(|| Volume::load(&mut settings));
         output.set_volume(volume);
-        let restored_all = saved.missing.is_empty();
-        for track in saved.missing {
-            notify(Notice::Missing { track });
-        }
-        let mut core = Core {
-            root,
+        Core {
             config,
             output,
-            history,
-            state,
+            library: None,
             settings,
             notify: Box::new(notify),
-            queue: saved.queue,
+            queue: Queue::default(),
             aside: None,
             paused: true,
             volume,
             seeks: 0,
             recorded: 0,
-            progress: saved.progress,
+            progress: Progress::default(),
             playing: None,
             current: None,
             upcoming: None,
             next: None,
             changed: true,
             last_saved: Instant::now(),
-        };
+        }
+    }
+
+    /// Closes any library that is open, then opens this one, paused, with its saved queue.
+    fn open_library(&mut self, open: OpenLibrary) {
+        self.close_library();
+        let OpenLibrary { root, history, state, saved } = open;
+        self.library = Some(LibraryStores { root, history, state });
+        self.queue = saved.queue;
+        self.progress = saved.progress;
+        self.seeks += 1;
+        let restored_all = saved.missing.is_empty();
+        for track in saved.missing {
+            (self.notify)(Notice::Missing { track });
+        }
         if !restored_all {
             // Progress is saved by index, so the entries must match.
-            core.save();
+            self.save();
         }
-        core
+    }
+
+    /// Saves the queue and stops playback, then closes the library that is open, if any, leaving the
+    /// queue empty and paused.
+    fn close_library(&mut self) {
+        if self.library.is_none() {
+            return;
+        }
+        self.save();
+        self.queue = Queue::default();
+        self.aside = None;
+        self.progress = Progress::default();
+        // Pauses too, as the queue is now empty.
+        self.finish_output();
+        self.next = None;
+        self.seeks += 1;
+        self.library = None;
     }
 
     pub fn state(&self) -> PlayerState {
         PlayerState {
+            root: self.library.as_ref().map(|library| Arc::clone(&library.root)),
             queue: Arc::new(self.queue.clone()),
             paused: self.paused,
             volume: self.volume,
@@ -164,6 +193,8 @@ impl<O: Output> Core<O> {
             self.withdraw_upcoming();
         }
         match command {
+            Command::OpenLibrary(open) => self.open_library(*open),
+            Command::CloseLibrary => self.close_library(),
             Command::Play => self.set_paused(false),
             Command::Pause => self.set_paused(true),
             Command::PlayPause => self.set_paused(!self.paused),
@@ -287,14 +318,20 @@ impl<O: Output> Core<O> {
         let progress = self.progress_to_save();
         // The one put aside, if there is one.
         let queue = self.aside.as_ref().map_or(&self.queue, |aside| &aside.queue);
-        let result = self.state.save_progress(queue, progress);
+        let result = match &mut self.library {
+            Some(library) => library.state.save_progress(queue, progress),
+            None => Ok(()),
+        };
         self.saved(result);
     }
 
     fn save(&mut self) {
         let progress = self.progress_to_save();
         let queue = self.aside.as_ref().map_or(&self.queue, |aside| &aside.queue);
-        let result = self.state.save(queue, progress);
+        let result = match &mut self.library {
+            Some(library) => library.state.save(queue, progress),
+            None => Ok(()),
+        };
         self.saved(result);
     }
 
@@ -307,7 +344,7 @@ impl<O: Output> Core<O> {
     }
 
     /// Finishes saving the queue, given how that went, by saving the volume too, which is shared
-    /// between libraries.
+    /// between libraries, and so is saved even without one open.
     fn saved(&mut self, result: QueryResult<()>) {
         self.last_saved = Instant::now();
         if let Err(error) = result {
@@ -420,9 +457,12 @@ impl<O: Output> Core<O> {
     fn load(&mut self, track: &TrackPath) -> Result<Loaded, String> {
         match self.next.take() {
             Some(next) if next.track == *track => Ok(next),
-            _ => match Audio::load(&self.root, track) {
-                Ok(audio) => Ok(Loaded { track: track.clone(), audio }),
-                Err(error) => Err(error.to_string()),
+            _ => {
+                let library = self.library.as_ref().ok_or("no library is open")?;
+                match Audio::load(&library.root, track) {
+                    Ok(audio) => Ok(Loaded { track: track.clone(), audio }),
+                    Err(error) => Err(error.to_string()),
+                }
             },
         }
     }
@@ -496,10 +536,11 @@ impl<O: Output> Core<O> {
     /// Adds the current track to the history, unless this playthrough already is.
     fn record(&mut self) {
         let Some(track) = self.queue.current_track().map(Arc::clone) else { return };
+        let Some(library) = &mut self.library else { return };
         if mem::replace(&mut self.progress.recorded, true) {
             return;
         }
-        match self.history.record(track.path()) {
+        match library.history.record(track.path()) {
             Ok(()) => {
                 self.recorded += 1;
                 self.changed = true;
