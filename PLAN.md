@@ -110,7 +110,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 - Tables are `STRICT`, and dates are text. Otherwise SQLite would turn a date of only a year into a number.
 - `sort_name` is never empty, and artwork columns hold paths.
 - `album.track_count` is the number of tracks in the album's default tracklist, or of every track if it doesn't have one.
-- `state.sqlite` has a `setting` table of names and text values, for choices made in the interface. Values that can't be read fall back to a default. In milestone 11, the table and the volume move to `app.sqlite`. Existing values are dropped, so each setting resets to its default once.
+- `state.sqlite` has a `setting` table of names and text values, for choices made in the interface. Values that can't be read fall back to a default. In milestone 11, the table and the volume move to `app.sqlite`. Existing values are dropped, so each setting resets to its default once. The volume is saved in the same table, as `volume`, by the player core through a connection of its own.
 
 ### Database creation
 
