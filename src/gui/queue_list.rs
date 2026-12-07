@@ -10,7 +10,7 @@ use super::{
     icons::{Icon, IconAction, ThemeIcon},
     item_menu::{ItemMenu, Remove, Target},
     layout::SavedLayout,
-    library::SharedLibrary,
+    library::SharedSettings,
     library_drag::{DropTarget, LibraryDrag},
     notices::NoticeList,
     playlists::{EntryChange, PlaylistEditor, kind_label},
@@ -172,7 +172,7 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
 /// Expands the queue upward, reducing the now-playing panel to a single row, or collapses it again.
 #[component]
 fn QueueToggle(expanded: Signal<bool>) -> Element {
-    let library = use_context::<SharedLibrary>();
+    let settings = use_context::<SharedSettings>();
     let notices = use_context::<NoticeList>();
 
     rsx! {
@@ -181,7 +181,7 @@ fn QueueToggle(expanded: Signal<bool>) -> Element {
             title: if expanded() { "Collapse Queue" } else { "Expand Queue" },
             onclick: move |_| {
                 expanded.toggle();
-                SavedLayout::save_queue_expanded(library.clone(), notices, expanded());
+                SavedLayout::save_queue_expanded(settings.clone(), notices, expanded());
             },
             ThemeIcon { icon: if expanded() { Icon::Down } else { Icon::Up } }
         }

@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use super::{icons::{Icon, ThemeIcon}, library::SharedLibrary, notices::NoticeList};
+use super::{icons::{Icon, ThemeIcon}, library::SharedSettings, notices::NoticeList};
 use crate::{
     app_data::Settings,
     library::{AlbumKey, ArtistKey, SortBy, SortKey, Sorting},
@@ -153,7 +153,7 @@ fn SortControls<K: Label + std::fmt::Debug>(
     grid: &'static str,
     keys: &'static [K],
 ) -> Element {
-    let library = use_context::<SharedLibrary>();
+    let settings = use_context::<SharedSettings>();
     let mut notices = use_context::<NoticeList>();
     let current = sorting();
 
@@ -163,9 +163,9 @@ fn SortControls<K: Label + std::fmt::Debug>(
             Part::Primary => sorting.write().primary = sort,
             Part::Secondary => sorting.write().secondary = sort,
         }
-        let library = library.clone();
+        let settings = settings.clone();
         spawn(async move {
-            if let Err(error) = library.save_setting(part.setting(grid), sort.to_name()).await {
+            if let Err(error) = settings.save(part.setting(grid), sort.to_name()).await {
                 notices.error(format!("can't save how the grid is sorted: {error}"));
             }
         });

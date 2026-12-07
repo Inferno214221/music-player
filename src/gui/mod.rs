@@ -43,7 +43,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedLibrary, library_drag::LibraryDrag, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}, window_geometry::{WindowGeometry, WindowTracker}};
+use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::{SharedLibrary, SharedSettings}, library_drag::LibraryDrag, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}, window_geometry::{WindowGeometry, WindowTracker}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -132,11 +132,12 @@ pub fn launch(player: Player, mut library: Library, app_dir: &AppDir) -> Result<
     let playlists = PlaylistFile::dir(library.data_dir()).into();
     let queries = QueryFile::dir(library.data_dir()).into();
     let covers = CoverCache::new(app_dir);
-    let library = SharedLibrary::new(library, history, settings);
+    let library = SharedLibrary::new(library, history);
+    let settings = SharedSettings::new(settings);
     let player = Arc::new(player);
     let tracker = WindowTracker::new(geometry);
-    let (on_exit, tracker_on_exit, library_on_exit) =
-        (Arc::clone(&player), tracker.clone(), library.clone());
+    let (on_exit, tracker_on_exit, settings_on_exit) =
+        (Arc::clone(&player), tracker.clone(), settings.clone());
     let window = geometry.build(WindowBuilder::new()
         .with_title("Music Player")
         .with_min_inner_size(WindowFit::MIN_SIZE));
@@ -152,13 +153,14 @@ pub fn launch(player: Player, mut library: Library, app_dir: &AppDir) -> Result<
         .with_custom_event_handler(move |event, _| {
             if let Event::LoopDestroyed = event {
                 on_exit.shutdown();
-                tracker_on_exit.save_now(&library_on_exit);
+                tracker_on_exit.save_now(&settings_on_exit);
             }
         });
     LaunchBuilder::desktop()
         .with_cfg(config)
         .with_context(Session { player, root, playlists, queries, covers })
         .with_context(library)
+        .with_context(settings)
         .with_context(tracker)
         .with_context(cover_choice)
         .with_context(sorts)
@@ -263,8 +265,9 @@ fn App() -> Element {
     let queue_expanded = fit().queue_expanded(queue_chosen());
     let sidebar_class = if queue_expanded { "sidebar queue-expanded" } else { "sidebar" };
     // Saves the width when the button is released, even if that was outside the window.
-    let finish_resize = move |library: &SharedLibrary| {
-        sidebar_width.finish(fit(), library.clone(), notices);
+    let settings = use_context::<SharedSettings>();
+    let finish_resize = move |settings: &SharedSettings| {
+        sidebar_width.finish(fit(), settings.clone(), notices);
     };
 
     use_hook(|| {
@@ -284,13 +287,13 @@ fn App() -> Element {
             class: if sidebar_width.dragging() { "resizing" },
             style: "--sidebar-width: {fit().sidebar}px",
             onmousemove: {
-                let library = library.clone();
+                let settings = settings.clone();
                 move |event: MouseEvent| {
                     if !sidebar_width.dragging() {
                         return;
                     }
                     if event.held_buttons().is_empty() {
-                        finish_resize(&library);
+                        finish_resize(&settings);
                     } else {
                         sidebar_width.drag_to(event.client_coordinates().x);
                     }
@@ -298,7 +301,7 @@ fn App() -> Element {
             },
             onmouseup: move |_| {
                 if sidebar_width.dragging() {
-                    finish_resize(&library);
+                    finish_resize(&settings);
                 }
             },
             // The queue stops these, so they only arrive from elsewhere.

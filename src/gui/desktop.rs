@@ -11,7 +11,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::{app_request::AppRequest, media_controls::MediaControls, tray::TrayIcon};
 
-use super::{Session, cover_choice::CoverChoice, library::SharedLibrary, notices::NoticeList, quit, window_geometry::WindowTracker};
+use super::{Session, cover_choice::CoverChoice, library::SharedSettings, notices::NoticeList, quit, window_geometry::WindowTracker};
 
 /// Connects the media controls and shows the tray icon, for as long as the component exists, and
 /// acts on what they ask. Closing the window only hides it once the icon is shown, so that it can
@@ -20,7 +20,7 @@ use super::{Session, cover_choice::CoverChoice, library::SharedLibrary, notices:
 pub(super) fn use_desktop_controls(mut notices: NoticeList) {
     let shown = use_hook(|| Rc::new(watch::Sender::new(true)));
     let tracker = use_context::<WindowTracker>();
-    let library = use_context::<SharedLibrary>();
+    let settings = use_context::<SharedSettings>();
     let session = use_context::<Session>();
     let cover_choice = use_context::<CoverChoice>();
     use_hook({
@@ -29,7 +29,7 @@ pub(super) fn use_desktop_controls(mut notices: NoticeList) {
             spawn(async move {
                 while shown.changed().await.is_ok() {
                     if !*shown.borrow_and_update() {
-                        tracker.save(library.clone(), notices);
+                        tracker.save(settings.clone(), notices);
                     }
                 }
             });

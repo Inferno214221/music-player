@@ -4,7 +4,7 @@ use super::{
     grids::{AlbumGrid, ArtistGrid},
     history_tab::HistoryTab,
     layout::SavedLayout,
-    library::SharedLibrary,
+    library::SharedSettings,
     navigation::{Navigator, Tab, View},
     notices::NoticeList,
     pages::{AlbumPage, ArtistPage, ArtistSongsPage},
@@ -18,7 +18,7 @@ use super::{
 pub(super) fn Content() -> Element {
     let navigator = use_context::<Navigator>();
     let playlists_tab = use_context_provider(PlaylistsTab::new);
-    let library = use_context::<SharedLibrary>();
+    let settings = use_context::<SharedSettings>();
     let notices = use_context::<NoticeList>();
     let tab = navigator.tab();
     let view = navigator.current();
@@ -31,13 +31,13 @@ pub(super) fn Content() -> Element {
                         key: "{each.label()}",
                         class: if each == tab { "tab open" } else { "tab" },
                         onclick: {
-                            let library = library.clone();
+                            let settings = settings.clone();
                             move |_| {
                                 if each == Tab::Playlists {
                                     playlists_tab.reset();
                                 }
                                 navigator.open_tab(each);
-                                SavedLayout::save_tab(library.clone(), notices, each);
+                                SavedLayout::save_tab(settings.clone(), notices, each);
                             }
                         },
                         {each.label()}

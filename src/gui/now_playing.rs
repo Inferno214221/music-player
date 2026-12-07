@@ -9,7 +9,7 @@ use super::{
     cover_choice::CoverChoice,
     format_time,
     icons::{Icon, ThemeIcon},
-    library::SharedLibrary,
+    library::SharedSettings,
     notices::NoticeList,
 };
 use crate::{audio::Volume, cover::CoverSource, player::Command};
@@ -188,7 +188,7 @@ fn Settings() -> Element {
     let Live { state, .. } = use_context();
     let cover_choice = use_context::<CoverChoice>();
     let source = cover_choice.use_current();
-    let library = use_context::<SharedLibrary>();
+    let settings = use_context::<SharedSettings>();
     let notices = use_context::<NoticeList>();
     let volume = state.read().volume;
     let percent = (volume.position() * 100.0).round();
@@ -215,7 +215,7 @@ fn Settings() -> Element {
             button {
                 class: if embedded { "setting-toggle open" } else { "setting-toggle" },
                 title: if embedded { "Show Album Cover" } else { "Show Embedded Cover" },
-                onclick: move |_| cover_choice.toggle(library.clone(), notices),
+                onclick: move |_| cover_choice.toggle(settings.clone(), notices),
                 ThemeIcon { icon: Icon::Cover }
             }
         }

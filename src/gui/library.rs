@@ -29,23 +29,21 @@ impl From<io::Error> for QueryError {
     }
 }
 
-/// The library, its history and the interface's settings, shared with the interface. They are only
-/// used on blocking threads, never in a UI task. Cheap to clone.
+/// The library that is open and its history, shared with the interface. They are only used on
+/// blocking threads, never in a UI task. Cheap to clone.
 #[derive(Clone)]
 pub(super) struct SharedLibrary {
     library: Arc<Mutex<Library>>,
     /// A connection of its own, as the player core writes through another. Locked before the
     /// library when both are needed.
     history: Arc<Mutex<History>>,
-    settings: Arc<Mutex<Settings>>,
 }
 
 impl SharedLibrary {
-    pub(super) fn new(library: Library, history: History, settings: Settings) -> Self {
+    pub(super) fn new(library: Library, history: History) -> Self {
         SharedLibrary {
             library: Arc::new(Mutex::new(library)),
             history: Arc::new(Mutex::new(history)),
-            settings: Arc::new(Mutex::new(settings)),
         }
     }
 
@@ -55,7 +53,7 @@ impl SharedLibrary {
         query: impl FnOnce(&mut Library) -> Result<T, E> + Send + 'static,
     ) -> Result<T, QueryError> {
         let library = Arc::clone(&self.library);
-        Self::run(move || query(&mut lock(&library))).await
+        run_blocking(move || query(&mut lock(&library))).await
     }
 
     /// Runs a query of the history, which can also read the library.
@@ -64,39 +62,48 @@ impl SharedLibrary {
         query: impl FnOnce(&mut History, &mut Library) -> QueryResult<T> + Send + 'static,
     ) -> Result<T, QueryError> {
         let (history, library) = (Arc::clone(&self.history), Arc::clone(&self.library));
-        Self::run(move || query(&mut lock(&history), &mut lock(&library))).await
+        run_blocking(move || query(&mut lock(&history), &mut lock(&library))).await
+    }
+}
+
+/// The settings, which are shared between libraries, shared with the interface. They are only used
+/// on blocking threads, never in a UI task, except as the app exits. Cheap to clone.
+#[derive(Clone)]
+pub(super) struct SharedSettings(Arc<Mutex<Settings>>);
+
+impl SharedSettings {
+    pub(super) fn new(settings: Settings) -> Self {
+        SharedSettings(Arc::new(Mutex::new(settings)))
     }
 
     /// Saves a setting.
-    pub(super) async fn save_setting(&self, name: String, value: String) -> Result<(), QueryError> {
-        self.with_settings(move |settings| settings.set(&name, &value)).await
+    pub(super) async fn save(&self, name: String, value: String) -> Result<(), QueryError> {
+        self.with(move |settings| settings.set(&name, &value)).await
     }
 
     /// Reads or saves settings on a blocking thread.
-    pub(super) async fn with_settings<T: Send + 'static>(
+    pub(super) async fn with<T: Send + 'static>(
         &self,
         query: impl FnOnce(&mut Settings) -> QueryResult<T> + Send + 'static,
     ) -> Result<T, QueryError> {
-        let settings = Arc::clone(&self.settings);
-        Self::run(move || query(&mut lock(&settings))).await
+        let settings = Arc::clone(&self.0);
+        run_blocking(move || query(&mut lock(&settings))).await
     }
 
     /// Reads or saves settings on this thread, waiting for any other query of them to finish. Only
     /// for as the app exits, when nothing else would run.
-    pub(super) fn with_settings_now<T>(
-        &self,
-        query: impl FnOnce(&mut Settings) -> QueryResult<T>,
-    ) -> QueryResult<T> {
-        query(&mut lock(&self.settings))
+    pub(super) fn with_now<T>(&self, query: impl FnOnce(&mut Settings) -> QueryResult<T>) -> QueryResult<T> {
+        query(&mut lock(&self.0))
     }
+}
 
-    async fn run<T: Send + 'static, E: Into<QueryError> + Send + 'static>(
-        query: impl FnOnce() -> Result<T, E> + Send + 'static,
-    ) -> Result<T, QueryError> {
-        let result = tokio::task::spawn_blocking(query).await;
-        let rows = result.map_err(|_| QueryError::Stopped)?;
-        rows.map_err(Into::into)
-    }
+/// Runs `query` on a blocking thread.
+async fn run_blocking<T: Send + 'static, E: Into<QueryError> + Send + 'static>(
+    query: impl FnOnce() -> Result<T, E> + Send + 'static,
+) -> Result<T, QueryError> {
+    let result = tokio::task::spawn_blocking(query).await;
+    let rows = result.map_err(|_| QueryError::Stopped)?;
+    rows.map_err(Into::into)
 }
 
 /// Queries return errors rather than panicking, so a poisoned lock means a bug, which could have left

@@ -1,9 +1,9 @@
-//! Which cover is shown for the current track, chosen in the settings and saved in `state.sqlite`.
+//! Which cover is shown for the current track, chosen in the settings and saved in `app.sqlite`.
 
 use dioxus::prelude::*;
 use tokio::sync::watch;
 
-use super::{library::SharedLibrary, notices::NoticeList, use_watch};
+use super::{library::SharedSettings, notices::NoticeList, use_watch};
 use crate::{app_data::Settings, cover::CoverSource};
 
 /// The choice of cover, which whatever shows the current track's cover follows. Cheap to clone.
@@ -32,11 +32,11 @@ impl CoverChoice {
     }
 
     /// Switches to the other cover, and saves the choice in the background.
-    pub(super) fn toggle(&self, library: SharedLibrary, mut notices: NoticeList) {
+    pub(super) fn toggle(&self, settings: SharedSettings, mut notices: NoticeList) {
         self.0.send_modify(|source| *source = source.toggled());
         let name = self.0.borrow().name().to_owned();
         spawn(async move {
-            if let Err(error) = library.save_setting(Self::SETTING.to_owned(), name).await {
+            if let Err(error) = settings.save(Self::SETTING.to_owned(), name).await {
                 notices.error(format!("can't save which cover is shown: {error}"));
             }
         });

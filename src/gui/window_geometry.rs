@@ -22,7 +22,7 @@ use dioxus::{
 
 use crate::app_data::Settings;
 
-use super::{library::SharedLibrary, notices::NoticeList};
+use super::{library::SharedSettings, notices::NoticeList};
 
 /// Where the window is and how big it is when it isn't maximised, and whether it is.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -207,19 +207,19 @@ impl WindowTracker {
     }
 
     /// Saves the geometry in the background.
-    pub(super) fn save(&self, library: SharedLibrary, mut notices: NoticeList) {
+    pub(super) fn save(&self, settings: SharedSettings, mut notices: NoticeList) {
         let geometry = self.current();
         spawn(async move {
-            if let Err(error) = library.with_settings(move |settings| geometry.save(settings)).await {
+            if let Err(error) = settings.with(move |settings| geometry.save(settings)).await {
                 notices.error(format!("can't save the window's size and position: {error}"));
             }
         });
     }
 
     /// Saves the geometry on this thread, as the app exits.
-    pub(super) fn save_now(&self, library: &SharedLibrary) {
+    pub(super) fn save_now(&self, settings: &SharedSettings) {
         let geometry = self.current();
-        if let Err(error) = library.with_settings_now(|settings| geometry.save(settings)) {
+        if let Err(error) = settings.with_now(|settings| geometry.save(settings)) {
             eprintln!("can't save the window's size and position: {error}");
         }
     }

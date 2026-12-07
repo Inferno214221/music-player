@@ -11,7 +11,7 @@ use dioxus::{
     prelude::*,
 };
 
-use super::{library::SharedLibrary, navigation::Tab, notices::NoticeList};
+use super::{library::SharedSettings, navigation::Tab, notices::NoticeList};
 use crate::app_data::Settings;
 
 /// How the window is laid out at its size: which breakpoints it is below, and how wide the sidebar
@@ -114,10 +114,10 @@ impl SidebarWidth {
     }
 
     /// Keeps the width as the window limited it, and saves it in the background.
-    pub(super) fn finish(mut self, fit: WindowFit, library: SharedLibrary, notices: NoticeList) {
+    pub(super) fn finish(mut self, fit: WindowFit, settings: SharedSettings, notices: NoticeList) {
         self.dragging.set(false);
         self.chosen.set(fit.sidebar);
-        SavedLayout::save_sidebar_width(library, notices, fit.sidebar);
+        SavedLayout::save_sidebar_width(settings, notices, fit.sidebar);
     }
 }
 
@@ -151,31 +151,31 @@ impl SavedLayout {
     }
 
     /// Saves the tab that was opened, in the background.
-    pub(super) fn save_tab(library: SharedLibrary, notices: NoticeList, tab: Tab) {
-        Self::save(library, notices, Self::TAB, tab.name().to_owned(), "the open tab");
+    pub(super) fn save_tab(settings: SharedSettings, notices: NoticeList, tab: Tab) {
+        Self::save(settings, notices, Self::TAB, tab.name().to_owned(), "the open tab");
     }
 
     /// Saves whether the queue is expanded, in the background.
-    pub(super) fn save_queue_expanded(library: SharedLibrary, notices: NoticeList, expanded: bool) {
+    pub(super) fn save_queue_expanded(settings: SharedSettings, notices: NoticeList, expanded: bool) {
         let what = "whether the queue is expanded";
-        Self::save(library, notices, Self::QUEUE_EXPANDED, expanded.to_string(), what);
+        Self::save(settings, notices, Self::QUEUE_EXPANDED, expanded.to_string(), what);
     }
 
     /// Saves the sidebar's width, in the background.
-    fn save_sidebar_width(library: SharedLibrary, notices: NoticeList, width: f64) {
+    fn save_sidebar_width(settings: SharedSettings, notices: NoticeList, width: f64) {
         let what = "the sidebar's width";
-        Self::save(library, notices, Self::SIDEBAR_WIDTH, width.to_string(), what);
+        Self::save(settings, notices, Self::SIDEBAR_WIDTH, width.to_string(), what);
     }
 
     fn save(
-        library: SharedLibrary,
+        settings: SharedSettings,
         mut notices: NoticeList,
         name: &'static str,
         value: String,
         what: &'static str,
     ) {
         spawn(async move {
-            if let Err(error) = library.save_setting(name.to_owned(), value).await {
+            if let Err(error) = settings.save(name.to_owned(), value).await {
                 notices.error(format!("can't save {what}: {error}"));
             }
         });
