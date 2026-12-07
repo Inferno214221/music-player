@@ -53,6 +53,15 @@ impl Library {
         Ok(Library { root, data_dir, database, queries: None })
     }
 
+    /// Deletes the files of the library at `root`, which is its `.music-player` directory, leaving
+    /// everything else. A library without one is left as it is.
+    pub fn delete_data(root: &Path) -> io::Result<()> {
+        match fs::remove_dir_all(root.join(Self::DATA_DIR)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
+
     fn database_path(data_dir: &Path) -> PathBuf {
         data_dir.join("library.sqlite")
     }

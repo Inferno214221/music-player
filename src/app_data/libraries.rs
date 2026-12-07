@@ -33,6 +33,13 @@ impl Libraries {
         Ok(root.map(PathBuf::from))
     }
 
+    /// Forgets the library at `root`, leaving its files.
+    pub fn remove(&mut self, root: &Path) -> QueryResult<()> {
+        let root = model::PathBuf::from(root.to_owned());
+        diesel::delete(library::table.find(&root)).execute(&mut self.0)?;
+        Ok(())
+    }
+
     /// Records that no library is open, so that none is reopened at startup.
     pub fn clear_open(&mut self) -> QueryResult<()> {
         diesel::update(library::table).set(library::is_open.eq(false)).execute(&mut self.0)?;
@@ -73,6 +80,18 @@ mod tests {
         let mut libraries = Libraries::open(&fixture.app_dir()).unwrap();
         assert_eq!(libraries.all().unwrap(), [PathBuf::from("/a"), PathBuf::from("/b")]);
         assert_eq!(libraries.last_open().unwrap(), Some(PathBuf::from("/b")));
+    }
+
+    #[test]
+    fn removing_forgets_only_that_library() {
+        let fixture = Fixture::new();
+        let mut libraries = Libraries::open(&fixture.app_dir()).unwrap();
+        libraries.set_open(Path::new("/a")).unwrap();
+        libraries.set_open(Path::new("/b")).unwrap();
+        libraries.remove(Path::new("/b")).unwrap();
+        libraries.remove(Path::new("/c")).unwrap();
+        assert_eq!(libraries.all().unwrap(), [PathBuf::from("/a")]);
+        assert_eq!(libraries.last_open().unwrap(), None);
     }
 
     #[test]

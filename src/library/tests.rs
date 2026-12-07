@@ -364,6 +364,18 @@ fn keeps_its_files_within_the_root_which_it_never_creates() {
 }
 
 #[test]
+fn deleting_its_data_leaves_the_music() {
+    let fixture = Fixture::new();
+    fixture.track("A/X/1.flac", &[]);
+    drop(fixture.scan());
+    Library::delete_data(fixture.music.path()).unwrap();
+    assert!(!fixture.music.path().join(".music-player").exists());
+    assert!(fixture.music.path().join("A/X/1.flac").exists());
+    // There's nothing left to delete.
+    Library::delete_data(fixture.music.path()).unwrap();
+}
+
+#[test]
 fn reopening_keeps_rows_unless_the_version_differs() {
     use diesel::{Connection, SqliteConnection, connection::SimpleConnection};
 
