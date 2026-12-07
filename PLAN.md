@@ -73,7 +73,6 @@ Each library's files are in a `.music-player` directory within it, so they move 
 
 ```
 <library>/.music-player/
-  name              the library's name, as plain text (proposed)
   library.sqlite    rebuildable from files
   history.sqlite    permanent
   state.sqlite      queue and playback position
@@ -81,7 +80,7 @@ Each library's files are in a `.music-player` directory within it, so they move 
   queries/*.sql
 
 $XDG_DATA_HOME/music-player/
-  app.sqlite        known libraries, the last library open, volume and the interface's settings (proposed name)
+  app.sqlite        known libraries and their names, the last library open, volume and the interface's settings
   covers/           the embedded cover given to MPRIS
 ```
 
@@ -214,9 +213,9 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 
 - Shown at startup only when no library is to be reopened: on first launch, or when the app was last closed with no library open.
 - Lists the known libraries, by their name and path **(proposed)**.
-- Each library has a name, which the user can change. It's kept in its `.music-player` directory, so it moves with the library and survives it being removed and added again. Without one, it's the name of the library's directory. Names don't have to be unique, as paths tell libraries apart.
-- A library is renamed from the selection screen and the settings row **(proposed)**, with a popup like a playlist's.
-- The open library's name is shown in the window's title, as "<name> – Music Player" **(proposed)**, and in the settings row.
+- Each library has a name, which the user can change. It's kept in `app.sqlite`, beside the library's root, so it's lost if the library is removed or moved. Without one, it's the name of the library's directory. Names don't have to be unique, as paths tell libraries apart.
+- A library is renamed only from the selection screen, with a popup like a playlist's.
+- The open library's name is shown in the window's title, as "Music Player – <name>", and in the settings row.
 - **Add** picks a directory with the system's file picker and opens it. A directory that already has a `.music-player` directory brings its files with it.
 - **Open** opens a library, rescanning it.
 - **Remove** forgets a library, leaving its `.music-player` directory.
@@ -513,7 +512,7 @@ Not reused:
     2. Each library's files in its `.music-player` directory, and the scanner skipping directories starting with `.`. The list of known libraries and the last one open, in `app.sqlite`, reopened at startup, with `--library`. Tests.
     3. Opening and closing libraries while the app runs: the session built from a library, and the player, MPRIS and tray going without one.
     4. The library selection screen, with Add, Open, Remove and Delete, and Close Library.
-    5. Library names: reading and renaming them, on the selection screen and in the settings row, and the window's title.
+    5. Library names: saving them in `app.sqlite`, renaming them on the selection screen, and showing the open library's in the window's title and the settings row.
     6. Rescan, with the scan's problems shown in the interface.
 
 ### Future, low priority
