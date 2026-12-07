@@ -4,7 +4,7 @@ use std::fs;
 
 use tempfile::TempDir;
 
-use crate::library::{Library, ScanReport};
+use crate::{app_data::AppDir, library::{Library, ScanReport}};
 
 /// A FLAC with only STREAMINFO and Vorbis comments, which is enough for the scanner.
 struct Flac<'a>(&'a [(&'a str, &'a str)]);
@@ -38,11 +38,21 @@ impl Flac<'_> {
 pub struct Fixture {
     pub music: TempDir,
     pub data: TempDir,
+    pub app: TempDir,
 }
 
 impl Fixture {
     pub fn new() -> Self {
-        Fixture { music: TempDir::new().unwrap(), data: TempDir::new().unwrap() }
+        Fixture {
+            music: TempDir::new().unwrap(),
+            data: TempDir::new().unwrap(),
+            app: TempDir::new().unwrap(),
+        }
+    }
+
+    /// The app's own directory, shared between libraries.
+    pub fn app_dir(&self) -> AppDir {
+        AppDir::new(self.app.path()).unwrap()
     }
 
     pub fn write(&self, path: &str, contents: impl AsRef<[u8]>) -> &Self {

@@ -12,7 +12,7 @@ use dioxus::{
 };
 
 use super::{library::SharedLibrary, navigation::Tab, notices::NoticeList};
-use crate::state::Settings;
+use crate::app_data::Settings;
 
 /// How the window is laid out at its size: which breakpoints it is below, and how wide the sidebar
 /// is. Each region is hidden rather than removed, so that it keeps its state, such as the pages
@@ -187,7 +187,7 @@ mod tests {
     use dioxus::desktop::LogicalSize;
 
     use super::{SavedLayout, Tab, WindowFit};
-    use crate::{fixture::Fixture, state::Settings};
+    use crate::{app_data::Settings, fixture::Fixture};
 
     fn fit(width: f64, height: f64, sidebar: f64) -> (bool, bool, f64) {
         let fit = WindowFit::of(LogicalSize::new(width, height), sidebar);
@@ -232,8 +232,7 @@ mod tests {
 
     fn load(values: &[(&str, &str)]) -> SavedLayout {
         let fixture = Fixture::new();
-        let library = fixture.open();
-        let mut settings = Settings::open(library.data_dir()).unwrap();
+        let mut settings = Settings::open(&fixture.app_dir()).unwrap();
         for (name, value) in values {
             settings.set(name, value).unwrap();
         }

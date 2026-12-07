@@ -23,6 +23,8 @@ pub enum Error {
     Unknown { what: &'static str, value: String },
     #[display("the library's directory has no name")]
     NoName,
+    #[display("neither XDG_DATA_HOME nor the home directory is set")]
+    NoDataHome,
     #[display("{_0}")]
     Query(QueryError),
 }

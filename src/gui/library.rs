@@ -5,7 +5,7 @@ use diesel::QueryResult;
 use dioxus::prelude::*;
 
 use super::notices::sentence_case;
-use crate::{history::History, library::Library, playlist::PlaylistError, state::Settings, storage};
+use crate::{app_data::Settings, history::History, library::Library, playlist::PlaylistError, storage};
 
 #[derive(Debug, Display, Error, From)]
 pub(super) enum QueryError {

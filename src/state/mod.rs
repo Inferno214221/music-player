@@ -1,5 +1,4 @@
 mod schema;
-mod settings;
 
 use std::{path::{Path, PathBuf}, time};
 
@@ -7,8 +6,6 @@ use diesel::prelude::*;
 use diesel_migrations::{EmbeddedMigrations, embed_migrations};
 
 use crate::{audio::Volume, library::Database, model::{ArcStr, Duration, TrackPath}, playlist::{PlaylistFile, PlaylistName}, query::QueryFile, queue::{Enqueue, Entry, Modifier, PlayReader, Queue, Slot}, storage::{self, Error}};
-
-pub use settings::Settings;
 
 /// How far playback is through the current track.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

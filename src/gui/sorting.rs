@@ -4,8 +4,8 @@ use dioxus::prelude::*;
 
 use super::{icons::{Icon, ThemeIcon}, library::SharedLibrary, notices::NoticeList};
 use crate::{
+    app_data::Settings,
     library::{AlbumKey, ArtistKey, SortBy, SortKey, Sorting},
-    state::Settings,
 };
 
 /// A key's name in the interface.

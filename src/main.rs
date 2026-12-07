@@ -6,7 +6,7 @@
 
 use std::{env, error::Error, path::Path};
 
-use music_player::{audio::{RodioOutput, Volume}, gui, history::History, library::Library, player::{Command, Config, Player}, queue::{Enqueue, Entry}, state::State};
+use music_player::{app_data::AppDir, audio::{RodioOutput, Volume}, gui, history::History, library::Library, player::{Command, Config, Player}, queue::{Enqueue, Entry}, state::State};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -71,6 +71,7 @@ impl Args {
 
 fn main() -> Result<()> {
     let args = Args::parse(env::args().skip(1))?;
+    let app_dir = AppDir::locate()?;
     let mut library = Library::open("./music", Path::new("./data"))?;
     print!("{}", library.rescan()?);
 
@@ -81,5 +82,5 @@ fn main() -> Result<()> {
     let config = Config { volume: args.volume, ..Config::default() };
     let player = Player::spawn(root, config, history, state, saved, RodioOutput::open)?;
     args.apply(&player, &mut library)?;
-    Ok(gui::launch(player, library)?)
+    Ok(gui::launch(player, library, &app_dir)?)
 }

@@ -20,7 +20,7 @@ use dioxus::{
     prelude::*,
 };
 
-use crate::state::Settings;
+use crate::app_data::Settings;
 
 use super::{library::SharedLibrary, notices::NoticeList};
 
@@ -230,7 +230,7 @@ mod tests {
     use dioxus::desktop::{LogicalSize, tao::dpi::PhysicalPosition};
 
     use super::{Seen, WindowGeometry};
-    use crate::{fixture::Fixture, state::Settings};
+    use crate::{app_data::Settings, fixture::Fixture};
 
     fn geometry(x: i32, y: i32, width: f64, height: f64, maximised: bool) -> WindowGeometry {
         WindowGeometry {
@@ -275,8 +275,7 @@ mod tests {
 
     fn load(values: &[(&str, &str)]) -> WindowGeometry {
         let fixture = Fixture::new();
-        let library = fixture.open();
-        let mut settings = Settings::open(library.data_dir()).unwrap();
+        let mut settings = Settings::open(&fixture.app_dir()).unwrap();
         for (name, value) in values {
             settings.set(name, value).unwrap();
         }
@@ -291,8 +290,7 @@ mod tests {
     #[test]
     fn restores_what_was_saved() {
         let fixture = Fixture::new();
-        let library = fixture.open();
-        let mut settings = Settings::open(library.data_dir()).unwrap();
+        let mut settings = Settings::open(&fixture.app_dir()).unwrap();
         let saved = geometry(-30, 40, 900.5, 700.0, true);
         saved.save(&mut settings).unwrap();
         assert_eq!(WindowGeometry::load(&mut settings), saved);

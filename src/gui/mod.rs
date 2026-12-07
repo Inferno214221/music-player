@@ -33,13 +33,13 @@ use dioxus::{
 use tokio::sync::watch;
 
 use crate::{
+    app_data::{AppDir, Settings},
     cover::CoverCache,
     history::History,
     library::Library,
     player::{Command, Commands, Player, PlayerState},
     playlist::PlaylistFile,
     query::QueryFile,
-    state::Settings,
     storage,
 };
 
@@ -118,9 +118,9 @@ struct Session {
 ///
 /// The interface reads the history and its settings through connections other than the player's.
 /// The history is also attached to the library, to sort by recent plays.
-pub fn launch(player: Player, mut library: Library) -> Result<(), storage::Error> {
+pub fn launch(player: Player, mut library: Library, app_dir: &AppDir) -> Result<(), storage::Error> {
     let history = History::open(library.data_dir())?;
-    let mut settings = Settings::open(library.data_dir())?;
+    let mut settings = Settings::open(app_dir)?;
     library.attach_history()?;
     // Read before the window opens, so that the grids start in the right order, and the window in
     // the right layout.
