@@ -43,7 +43,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedSettings, library_drag::LibraryDrag, library_selection::LibrarySelection, library_switch::{LibrarySession, LibrarySwitch}, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}, window_geometry::{WindowGeometry, WindowTracker}};
+use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedSettings, library_drag::LibraryDrag, library_selection::LibrarySelection, library_switch::{LibrarySession, LibrarySwitch}, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::Sorts, window_geometry::{WindowGeometry, WindowTracker}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -134,14 +134,13 @@ pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), 
     let library = match library {
         Some((library, history)) => {
             let known = libraries.get(library.root())?;
-            Some(LibrarySession::new(library, history, known))
+            Some(LibrarySession::open(library, history, known)?)
         },
         None => None,
     };
     let libraries = Arc::new(Mutex::new(libraries));
-    // Read before the window opens, so that the grids start in the right order, and the window in
-    // the right layout.
-    let sorts = SavedSorts::load(&mut settings);
+    // Read before the window opens, so that the window starts in the right layout. The library's own,
+    // such as how its grids are sorted, are read as it opens.
     let layout = SavedLayout::load(&mut settings);
     let geometry = WindowGeometry::load(&mut settings);
     let cover_choice = CoverChoice::load(&mut settings);
@@ -175,7 +174,6 @@ pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), 
         .with_context(settings)
         .with_context(tracker)
         .with_context(cover_choice)
-        .with_context(sorts)
         .with_context(layout)
         .launch(App);
     Ok(())
@@ -263,8 +261,6 @@ fn App() -> Element {
     });
     use_effect(move || window().set_title(&window_title(switch.current().as_ref())));
     let library_drag = use_context_provider(LibraryDrag::new);
-    let saved = use_context::<SavedSorts>();
-    use_context_provider(|| Sorts::new(saved));
     let layout = use_context::<SavedLayout>();
     // Whether the user chose to expand the queue, taking space from the now-playing panel. Its toggle
     // is in the queue's header. A short window can override the choice without changing it.
@@ -354,9 +350,10 @@ fn LibraryView(
         changes.track();
         sidebar_playlist.refresh();
     });
-    let layout = use_context::<SavedLayout>();
+    use_context_provider(|| library.settings.clone());
+    use_context_provider(|| Sorts::new(library.sorts));
     // Provided here rather than in the content area, so that the menu can open and leave pages.
-    use_context_provider(|| Navigator::new(layout.tab));
+    use_context_provider(|| Navigator::new(library.tab));
     let sidebar_class = if queue_expanded { "sidebar queue-expanded" } else { "sidebar" };
 
     rsx! {

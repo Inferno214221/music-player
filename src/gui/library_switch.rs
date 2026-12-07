@@ -4,8 +4,8 @@ use std::{path::{self, Path, PathBuf}, sync::{Arc, Mutex}};
 
 use dioxus::{core::spawn_forever, prelude::*};
 
-use super::{Remote, library::{SharedLibrary, lock}, notices::NoticeList};
-use crate::{app_data::{KnownLibrary, Libraries}, history::History, library::Library, player::Command, playlist::PlaylistFile, query::QueryFile, scanned_library::ScannedLibrary, storage};
+use super::{Remote, library::{LibrarySettings, SharedLibrary, lock}, navigation::Tab, notices::NoticeList, sorting::SavedSorts};
+use crate::{app_data::{KnownLibrary, Libraries, Settings}, history::History, library::Library, player::Command, playlist::PlaylistFile, query::QueryFile, scanned_library::ScannedLibrary, storage};
 
 /// The library that is open, as the interface has it. Cheap to clone.
 #[derive(Clone)]
@@ -18,12 +18,21 @@ pub(super) struct LibrarySession {
     pub(super) playlists: Arc<Path>,
     /// The directory of the library's queries, which also has their images.
     pub(super) queries: Arc<Path>,
+    /// The library's own settings, rather than those shared between libraries.
+    pub(super) settings: LibrarySettings,
+    /// The tab that was open last, which the library opens on.
+    pub(super) tab: Tab,
+    pub(super) sorts: SavedSorts,
 }
 
 impl LibrarySession {
     /// The library, with the interface's own connection to its history, which should be attached,
-    /// and its name, if the app knows it.
-    pub(super) fn new(library: Library, history: History, known: Option<KnownLibrary>) -> Self {
+    /// and its name, if the app knows it. Its settings are read, so this never runs in a UI task.
+    pub(super) fn open(
+        library: Library,
+        history: History,
+        known: Option<KnownLibrary>,
+    ) -> Result<Self, storage::Error> {
         let root: Arc<Path> = library.root().into();
         let name = match known {
             Some(known) => known.name().into(),
@@ -31,7 +40,18 @@ impl LibrarySession {
         };
         let playlists = PlaylistFile::dir(library.data_dir()).into();
         let queries = QueryFile::dir(library.data_dir()).into();
-        LibrarySession { library: SharedLibrary::new(library, history), root, name, playlists, queries }
+        let mut settings = Settings::open_library(library.data_dir())?;
+        let (tab, sorts) = (Tab::load(&mut settings), SavedSorts::load(&mut settings));
+        Ok(LibrarySession {
+            library: SharedLibrary::new(library, history),
+            root,
+            name,
+            playlists,
+            queries,
+            settings: LibrarySettings::new(settings),
+            tab,
+            sorts,
+        })
     }
 }
 
@@ -172,17 +192,20 @@ impl LibrarySwitch {
                     lock(&libraries).clear_open()?;
                 }
                 // Not locked while scanning, so that the libraries can still be read.
-                let scanned = ScannedLibrary::open(&root)?;
-                let mut libraries = lock(&libraries);
-                libraries.set_open(&root)?;
-                Ok((scanned, libraries.get(&root)?))
+                let ScannedLibrary { library, history, player, report } = ScannedLibrary::open(&root)?;
+                let known = {
+                    let mut libraries = lock(&libraries);
+                    libraries.set_open(&root)?;
+                    libraries.get(&root)?
+                };
+                Ok((LibrarySession::open(library, history, known)?, player, report))
             }).await;
             self.opening.set(None);
             match opened {
-                Ok(Ok((ScannedLibrary { library, history, player, report }, known))) => {
+                Ok(Ok((session, player, report))) => {
                     print!("{report}");
                     self.remote.send(Command::OpenLibrary(Box::new(player)));
-                    self.open.set(Some(LibrarySession::new(library, history, known)));
+                    self.open.set(Some(session));
                     // It may have been added.
                     self.revision += 1;
                 },

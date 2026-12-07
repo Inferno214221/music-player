@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use super::{icons::{Icon, ThemeIcon}, library::SharedSettings, notices::NoticeList};
+use super::{icons::{Icon, ThemeIcon}, library::LibrarySettings, notices::NoticeList};
 use crate::{
     app_data::Settings,
     library::{AlbumKey, ArtistKey, SortBy, SortKey, Sorting},
@@ -55,7 +55,7 @@ impl Part {
     }
 }
 
-/// The sorts chosen for each grid.
+/// The sorts chosen for each grid, which belong to the library.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct SavedSorts {
     pub(super) artists: Sorting<ArtistKey>,
@@ -153,7 +153,7 @@ fn SortControls<K: Label + std::fmt::Debug>(
     grid: &'static str,
     keys: &'static [K],
 ) -> Element {
-    let settings = use_context::<SharedSettings>();
+    let settings = use_context::<LibrarySettings>();
     let mut notices = use_context::<NoticeList>();
     let current = sorting();
 

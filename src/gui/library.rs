@@ -1,10 +1,10 @@
 use std::{io, sync::{Arc, Mutex}};
 
-use derive_more::{Display, Error, From};
+use derive_more::{Deref, Display, Error, From};
 use diesel::QueryResult;
 use dioxus::prelude::*;
 
-use super::notices::sentence_case;
+use super::notices::{NoticeList, sentence_case};
 use crate::{app_data::Settings, history::History, library::Library, playlist::PlaylistError, storage};
 
 #[derive(Debug, Display, Error, From)]
@@ -81,6 +81,23 @@ impl SharedSettings {
         self.with(move |settings| settings.set(&name, &value)).await
     }
 
+    /// Saves a setting in the background, telling the user if it fails. `what` names it in the
+    /// notice.
+    pub(super) fn save_later(
+        &self,
+        mut notices: NoticeList,
+        name: impl Into<String>,
+        value: String,
+        what: &'static str,
+    ) {
+        let (settings, name) = (self.clone(), name.into());
+        spawn(async move {
+            if let Err(error) = settings.save(name, value).await {
+                notices.error(format!("can't save {what}: {error}"));
+            }
+        });
+    }
+
     /// Reads or saves settings on a blocking thread.
     pub(super) async fn with<T: Send + 'static>(
         &self,
@@ -94,6 +111,17 @@ impl SharedSettings {
     /// for as the app exits, when nothing else would run.
     pub(super) fn with_now<T>(&self, query: impl FnOnce(&mut Settings) -> QueryResult<T>) -> QueryResult<T> {
         query(&mut lock(&self.0))
+    }
+}
+
+/// The settings of the library that is open, such as its open tab, as opposed to those shared
+/// between libraries. Cheap to clone.
+#[derive(Clone, Deref)]
+pub(super) struct LibrarySettings(SharedSettings);
+
+impl LibrarySettings {
+    pub(super) fn new(settings: Settings) -> Self {
+        LibrarySettings(SharedSettings::new(settings))
     }
 }
 

@@ -1,6 +1,7 @@
 use dioxus::prelude::*;
 
-use crate::{model::{AlbumDir, ArtistDir}, playlist::PlaylistFile, query::QueryFile};
+use super::{library::LibrarySettings, notices::NoticeList};
+use crate::{app_data::Settings, model::{AlbumDir, ArtistDir}, playlist::PlaylistFile, query::QueryFile};
 
 /// A top-level page, chosen from the tabs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -37,6 +38,21 @@ impl Tab {
 
     pub(super) fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|tab| tab.name() == name)
+    }
+
+    /// The library's setting that the last open tab is saved as.
+    const SETTING: &str = "tab";
+
+    /// The library's last open tab, or the first if none was saved or it can't be read.
+    pub(super) fn load(settings: &mut Settings) -> Self {
+        settings.get(Self::SETTING).ok().flatten()
+            .and_then(|name| Self::from_name(&name))
+            .unwrap_or_default()
+    }
+
+    /// Saves this as the library's last open tab, in the background.
+    pub(super) fn save(self, settings: &LibrarySettings, notices: NoticeList) {
+        settings.save_later(notices, Self::SETTING, self.name().to_owned(), "the open tab");
     }
 }
 
@@ -101,5 +117,29 @@ impl Navigator {
         if history.len() > 1 {
             history.pop();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Tab;
+    use crate::{app_data::Settings, fixture::Fixture};
+
+    fn load(saved: Option<&str>) -> Tab {
+        let fixture = Fixture::new();
+        let mut settings = Settings::open_library(fixture.open().data_dir()).unwrap();
+        if let Some(saved) = saved {
+            settings.set(Tab::SETTING, saved).unwrap();
+        }
+        Tab::load(&mut settings)
+    }
+
+    #[test]
+    fn restores_the_last_tab_or_the_first() {
+        for tab in Tab::ALL {
+            assert_eq!(load(Some(tab.name())), tab);
+        }
+        assert_eq!(load(None), Tab::Artists);
+        assert_eq!(load(Some("Albums")), Tab::Artists);
     }
 }

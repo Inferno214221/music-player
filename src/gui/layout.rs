@@ -1,5 +1,5 @@
-//! How the window is laid out: the last open tab, whether the queue is expanded and the sidebar's
-//! width, which are saved and restored at the next launch, and which regions fit in the window.
+//! How the window is laid out: whether the queue is expanded and the sidebar's width, which are
+//! saved and restored at the next launch, and which regions fit in the window.
 
 use dioxus::{
     desktop::{
@@ -11,7 +11,7 @@ use dioxus::{
     prelude::*,
 };
 
-use super::{library::SharedSettings, navigation::Tab, notices::NoticeList};
+use super::{library::SharedSettings, notices::NoticeList};
 use crate::app_data::Settings;
 
 /// How the window is laid out at its size: which breakpoints it is below, and how wide the sidebar
@@ -121,16 +121,14 @@ impl SidebarWidth {
     }
 }
 
-/// The layout that was saved, read before the window opens.
+/// The layout that was saved, which is shared between libraries, read before the window opens.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct SavedLayout {
-    pub(super) tab: Tab,
     pub(super) queue_expanded: bool,
     pub(super) sidebar_width: f64,
 }
 
 impl SavedLayout {
-    const TAB: &str = "tab";
     const QUEUE_EXPANDED: &str = "queue.expanded";
     const SIDEBAR_WIDTH: &str = "sidebar.width";
 
@@ -139,7 +137,6 @@ impl SavedLayout {
     pub(super) fn load(settings: &mut Settings) -> Self {
         let mut read = |name| settings.get(name).ok().flatten();
         SavedLayout {
-            tab: read(Self::TAB).and_then(|name| Tab::from_name(&name)).unwrap_or_default(),
             queue_expanded: read(Self::QUEUE_EXPANDED)
                 .and_then(|value| value.parse().ok())
                 .unwrap_or_default(),
@@ -150,35 +147,15 @@ impl SavedLayout {
         }
     }
 
-    /// Saves the tab that was opened, in the background.
-    pub(super) fn save_tab(settings: SharedSettings, notices: NoticeList, tab: Tab) {
-        Self::save(settings, notices, Self::TAB, tab.name().to_owned(), "the open tab");
-    }
-
     /// Saves whether the queue is expanded, in the background.
     pub(super) fn save_queue_expanded(settings: SharedSettings, notices: NoticeList, expanded: bool) {
         let what = "whether the queue is expanded";
-        Self::save(settings, notices, Self::QUEUE_EXPANDED, expanded.to_string(), what);
+        settings.save_later(notices, Self::QUEUE_EXPANDED, expanded.to_string(), what);
     }
 
     /// Saves the sidebar's width, in the background.
     fn save_sidebar_width(settings: SharedSettings, notices: NoticeList, width: f64) {
-        let what = "the sidebar's width";
-        Self::save(settings, notices, Self::SIDEBAR_WIDTH, width.to_string(), what);
-    }
-
-    fn save(
-        settings: SharedSettings,
-        mut notices: NoticeList,
-        name: &'static str,
-        value: String,
-        what: &'static str,
-    ) {
-        spawn(async move {
-            if let Err(error) = settings.save(name.to_owned(), value).await {
-                notices.error(format!("can't save {what}: {error}"));
-            }
-        });
+        settings.save_later(notices, Self::SIDEBAR_WIDTH, width.to_string(), "the sidebar's width");
     }
 }
 
@@ -186,7 +163,7 @@ impl SavedLayout {
 mod tests {
     use dioxus::desktop::LogicalSize;
 
-    use super::{SavedLayout, Tab, WindowFit};
+    use super::{SavedLayout, WindowFit};
     use crate::{app_data::Settings, fixture::Fixture};
 
     fn fit(width: f64, height: f64, sidebar: f64) -> (bool, bool, f64) {
@@ -239,35 +216,25 @@ mod tests {
         SavedLayout::load(&mut settings)
     }
 
-    fn parts(layout: SavedLayout) -> (Tab, bool, f64) {
-        (layout.tab, layout.queue_expanded, layout.sidebar_width)
+    fn parts(layout: SavedLayout) -> (bool, f64) {
+        (layout.queue_expanded, layout.sidebar_width)
     }
 
     #[test]
     fn defaults_when_nothing_is_saved() {
-        assert_eq!(parts(load(&[])), (Tab::Artists, false, 360.0));
+        assert_eq!(parts(load(&[])), (false, 360.0));
     }
 
     #[test]
     fn restores_what_was_saved() {
-        for tab in Tab::ALL {
-            let layout = load(&[
-                (SavedLayout::TAB, tab.name()),
-                (SavedLayout::QUEUE_EXPANDED, "true"),
-                (SavedLayout::SIDEBAR_WIDTH, "480"),
-            ]);
-            assert_eq!(parts(layout), (tab, true, 480.0));
-        }
+        let layout = load(&[(SavedLayout::QUEUE_EXPANDED, "true"), (SavedLayout::SIDEBAR_WIDTH, "480")]);
+        assert_eq!(parts(layout), (true, 480.0));
     }
 
     #[test]
     fn defaults_when_values_can_not_be_read() {
-        let layout = load(&[
-            (SavedLayout::TAB, "Artists"),
-            (SavedLayout::QUEUE_EXPANDED, "1"),
-            (SavedLayout::SIDEBAR_WIDTH, "wide"),
-        ]);
-        assert_eq!(parts(layout), (Tab::Artists, false, 360.0));
+        let layout = load(&[(SavedLayout::QUEUE_EXPANDED, "1"), (SavedLayout::SIDEBAR_WIDTH, "wide")]);
+        assert_eq!(parts(layout), (false, 360.0));
         let layout = load(&[(SavedLayout::SIDEBAR_WIDTH, "inf")]);
         assert_eq!(layout.sidebar_width, 360.0);
     }

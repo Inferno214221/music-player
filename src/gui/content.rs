@@ -3,8 +3,7 @@ use dioxus::prelude::*;
 use super::{
     grids::{AlbumGrid, ArtistGrid},
     history_tab::HistoryTab,
-    layout::SavedLayout,
-    library::SharedSettings,
+    library::LibrarySettings,
     navigation::{Navigator, Tab, View},
     notices::NoticeList,
     pages::{AlbumPage, ArtistPage, ArtistSongsPage},
@@ -18,7 +17,7 @@ use super::{
 pub(super) fn Content() -> Element {
     let navigator = use_context::<Navigator>();
     let playlists_tab = use_context_provider(PlaylistsTab::new);
-    let settings = use_context::<SharedSettings>();
+    let settings = use_context::<LibrarySettings>();
     let notices = use_context::<NoticeList>();
     let tab = navigator.tab();
     let view = navigator.current();
@@ -37,7 +36,7 @@ pub(super) fn Content() -> Element {
                                     playlists_tab.reset();
                                 }
                                 navigator.open_tab(each);
-                                SavedLayout::save_tab(settings.clone(), notices, each);
+                                each.save(&settings, notices);
                             }
                         },
                         {each.label()}
