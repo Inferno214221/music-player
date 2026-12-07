@@ -19,7 +19,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 - Rescans happen when a library is opened and on request. Each is a full rebuild, with no incremental scanning.
 - Only one library is open at a time.
 - The app knows a list of libraries, which the user manages on the library selection screen (see [Library selection](#library-selection)). The last library open is reopened at startup. Until milestone 11, the library is hardcoded as `./music`.
-- The scanner skips the library's `.music-player` directory, and doesn't report it.
+- The scanner skips every directory whose name starts with `.`, including the library's `.music-player` directory, and doesn't report them.
 
 ### Identity and metadata
 
@@ -501,7 +501,7 @@ Not reused:
 
 11. **Library management**: a library selection screen, reopening the last library, closing a library, a manual rescan, and splitting what is shared between libraries from what belongs to one. Done in steps, checking in after each **(proposed)**:
     1. The shared data directory, `$XDG_DATA_HOME/music-player`, with `app.sqlite` holding the settings and volume, which move out of `state.sqlite`, and `covers`. Tests.
-    2. Each library's files in its `.music-player` directory, which the scanner skips. The list of known libraries and the last one open, in `app.sqlite`, reopened at startup, with `--library`. Tests.
+    2. Each library's files in its `.music-player` directory, and the scanner skipping directories starting with `.`. The list of known libraries and the last one open, in `app.sqlite`, reopened at startup, with `--library`. Tests.
     3. Opening and closing libraries while the app runs: the session built from a library, and the player, MPRIS and tray going without one.
     4. The library selection screen, with Add, Open, Remove and Delete, and Close Library.
     5. Rescan, with the scan's problems shown in the interface.
