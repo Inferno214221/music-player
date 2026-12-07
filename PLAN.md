@@ -232,8 +232,9 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 
 ### Rescanning
 
-- A Rescan button in the settings row **(proposed)** rebuilds `library.sqlite` from the library's files, as opening it does.
-- The scan's problems are shown in the interface, rather than only printed **(proposed)**.
+- A Rescan button in the settings row, just right of Close Library, rebuilds `library.sqlite` from the library's files, as opening it does. It's icon-only, using `view-refresh`, like a query's Reload, and is disabled while a rescan runs. An information notice says when it's done.
+- Playback carries on, as the queue holds what it read. Afterwards, the content area is made again, so every page reads the library again, staying on the same page, and a playlist open in the sidebar is read again.
+- Every scan's problems, whether from Rescan or opening a library, including at startup, are shown as a warning notice each, starting "Scan:", as well as printed.
 
 ### Layout
 
