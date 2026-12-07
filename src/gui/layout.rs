@@ -87,7 +87,7 @@ impl WindowFit {
 }
 
 /// The sidebar's width, which is chosen by dragging its edge. Cheap to copy.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(super) struct SidebarWidth {
     /// The width chosen, which the window can limit.
     pub(super) chosen: Signal<f64>,

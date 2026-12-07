@@ -100,5 +100,5 @@ fn main() -> Result<()> {
     let player = Player::spawn(config, Settings::open(&app_dir)?, RodioOutput::open)?;
     player.commands().send(Command::OpenLibrary(Box::new(open)))?;
     args.apply(&player, &mut library)?;
-    Ok(gui::launch(player, library, history, &app_dir)?)
+    Ok(gui::launch(player, Some((library, history)), &app_dir)?)
 }

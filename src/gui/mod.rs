@@ -12,6 +12,7 @@ mod item_menu;
 mod layout;
 mod library;
 mod library_drag;
+mod library_switch;
 mod navigation;
 mod notices;
 mod now_playing;
@@ -24,7 +25,7 @@ mod sidebar_playlist;
 mod sorting;
 mod window_geometry;
 
-use std::{fmt, path::Path, sync::Arc, time::Duration};
+use std::{fmt, sync::{Arc, Mutex}, time::Duration};
 
 use dioxus::{
     desktop::{Config, WindowBuilder, WindowCloseBehaviour, tao::event::Event, window},
@@ -33,17 +34,15 @@ use dioxus::{
 use tokio::sync::watch;
 
 use crate::{
-    app_data::{AppDir, Settings},
+    app_data::{AppDir, Libraries, Settings},
     cover::CoverCache,
     history::History,
     library::Library,
     player::{Command, Commands, Player, PlayerState},
-    playlist::PlaylistFile,
-    query::QueryFile,
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::{SharedLibrary, SharedSettings}, library_drag::LibraryDrag, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}, window_geometry::{WindowGeometry, WindowTracker}};
+use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedSettings, library_drag::LibraryDrag, library_switch::{LibrarySession, LibrarySwitch}, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::{SavedSorts, Sorts}, window_geometry::{WindowGeometry, WindowTracker}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -104,38 +103,34 @@ impl WindowFocus {
 #[derive(Clone)]
 struct Session {
     player: Arc<Player>,
-    /// The library's root.
-    root: Arc<Path>,
-    /// The directory of the library's playlists, which also has their images.
-    playlists: Arc<Path>,
-    /// The directory of the library's queries, which also has their images.
-    queries: Arc<Path>,
     /// Where the media controls' covers are kept, in the app's directory.
     covers: CoverCache,
+    /// The libraries that the app knows. Only used on blocking threads.
+    libraries: Arc<Mutex<Libraries>>,
+    /// The library open at startup, if any.
+    library: Option<LibrarySession>,
 }
 
 /// Opens the window, which runs until it is closed. The player is shut down as the app exits.
 ///
-/// The interface reads the history and its settings through connections other than the player's.
-/// The history should also be attached to the library, to sort by recent plays.
+/// `library`, if any, must be open in the player too. The interface reads its history and the
+/// settings through connections other than the player's. The history should be attached to the
+/// library, to sort by recent plays.
 pub fn launch(
     player: Player,
-    library: Library,
-    history: History,
+    library: Option<(Library, History)>,
     app_dir: &AppDir,
 ) -> Result<(), storage::Error> {
     let mut settings = Settings::open(app_dir)?;
+    let libraries = Arc::new(Mutex::new(Libraries::open(app_dir)?));
     // Read before the window opens, so that the grids start in the right order, and the window in
     // the right layout.
     let sorts = SavedSorts::load(&mut settings);
     let layout = SavedLayout::load(&mut settings);
     let geometry = WindowGeometry::load(&mut settings);
     let cover_choice = CoverChoice::load(&mut settings);
-    let root = library.root().into();
-    let playlists = PlaylistFile::dir(library.data_dir()).into();
-    let queries = QueryFile::dir(library.data_dir()).into();
     let covers = CoverCache::new(app_dir);
-    let library = SharedLibrary::new(library, history);
+    let library = library.map(|(library, history)| LibrarySession::new(library, history));
     let settings = SharedSettings::new(settings);
     let player = Arc::new(player);
     let tracker = WindowTracker::new(geometry);
@@ -161,8 +156,7 @@ pub fn launch(
         });
     LaunchBuilder::desktop()
         .with_cfg(config)
-        .with_context(Session { player, root, playlists, queries, covers })
-        .with_context(library)
+        .with_context(Session { player, covers, libraries, library })
         .with_context(settings)
         .with_context(tracker)
         .with_context(cover_choice)
@@ -226,13 +220,10 @@ fn use_watch<T: Clone + 'static>(receiver: impl FnOnce() -> watch::Receiver<T>) 
     })
 }
 
+/// What is shared between libraries, and the library that is open, if any.
 #[component]
 fn App() -> Element {
     let session = use_context::<Session>();
-    Artwork::use_handler(Source::Library, Arc::clone(&session.root));
-    Artwork::use_handler(Source::Playlists, Arc::clone(&session.playlists));
-    Artwork::use_handler(Source::Queries, Arc::clone(&session.queries));
-    Artwork::use_handler(Source::Embedded, Arc::clone(&session.root));
     icons::Icon::use_handler();
     use_devtools_shortcut();
     use_context::<WindowTracker>().use_following();
@@ -243,30 +234,20 @@ fn App() -> Element {
     let position = use_watch(|| session.player.position());
     use_context_provider(|| Live { state, position });
     let mut notices = use_context_provider(NoticeList::default);
-    let library = use_context::<SharedLibrary>();
-    use_context_provider(ItemMenu::new);
-    let changes = use_context_provider(PlaylistChanges::new);
-    let sidebar_playlist =
-        use_context_provider(|| SidebarPlaylist::new(library.clone(), remote, notices));
-    use_context_provider(|| Enqueuer::new(library.clone(), remote, notices, sidebar_playlist, changes));
-    let library_drag = use_context_provider(LibraryDrag::new);
-    // The playlist open in the sidebar follows changes to it, wherever they were made.
-    use_effect(move || {
-        changes.track();
-        sidebar_playlist.refresh();
+    let switch = use_context_provider(|| {
+        let libraries = Arc::clone(&session.libraries);
+        LibrarySwitch::new(session.library.clone(), libraries, remote, notices)
     });
+    let library_drag = use_context_provider(LibraryDrag::new);
     let saved = use_context::<SavedSorts>();
     use_context_provider(|| Sorts::new(saved));
     let layout = use_context::<SavedLayout>();
-    // Provided here rather than in the content area, so that the menu can open and leave pages.
-    use_context_provider(|| Navigator::new(layout.tab));
     // Whether the user chose to expand the queue, taking space from the now-playing panel. Its toggle
     // is in the queue's header. A short window can override the choice without changing it.
     let queue_chosen = use_signal(|| layout.queue_expanded);
     let sidebar_width = SidebarWidth::use_new(layout.sidebar_width);
     let fit = WindowFit::use_current(sidebar_width.chosen.into());
     let queue_expanded = fit().queue_expanded(queue_chosen());
-    let sidebar_class = if queue_expanded { "sidebar queue-expanded" } else { "sidebar" };
     // Saves the width when the button is released, even if that was outside the window.
     let settings = use_context::<SharedSettings>();
     let finish_resize = move |settings: &SharedSettings| {
@@ -309,18 +290,73 @@ fn App() -> Element {
             },
             // The queue stops these, so they only arrive from elsewhere.
             ondragover: move |_| library_drag.leave(),
-            aside { class: sidebar_class,
-                div {
-                    class: "sidebar-edge",
-                    title: "Resize",
-                    onmousedown: move |_| sidebar_width.start(),
-                }
-                NowPlaying { queue_expanded }
-                QueueList { expanded: queue_chosen }
+            match switch.current() {
+                Some(library) => rsx! {
+                    LibraryView { library, queue_expanded, queue_chosen, sidebar_width }
+                },
+                None => rsx! { NoLibrary {} },
             }
-            Content {}
             Notices {}
-            ItemMenus {}
+        }
+    }
+}
+
+/// The sidebar and the content area, for the library that is open. Everything here belongs to the
+/// library, so it starts again whenever another is opened.
+#[component]
+fn LibraryView(
+    library: LibrarySession,
+    queue_expanded: bool,
+    queue_chosen: Signal<bool>,
+    sidebar_width: SidebarWidth,
+) -> Element {
+    Artwork::use_handler(Source::Library, Arc::clone(&library.root));
+    Artwork::use_handler(Source::Playlists, Arc::clone(&library.playlists));
+    Artwork::use_handler(Source::Queries, Arc::clone(&library.queries));
+    Artwork::use_handler(Source::Embedded, Arc::clone(&library.root));
+    let shared = use_context_provider(|| library.library.clone());
+    let remote = use_context::<Remote>();
+    let notices = use_context::<NoticeList>();
+    use_context_provider(ItemMenu::new);
+    let changes = use_context_provider(PlaylistChanges::new);
+    let sidebar_playlist =
+        use_context_provider(|| SidebarPlaylist::new(shared.clone(), remote, notices));
+    use_context_provider(|| Enqueuer::new(shared.clone(), remote, notices, sidebar_playlist, changes));
+    // The playlist open in the sidebar follows changes to it, wherever they were made.
+    use_effect(move || {
+        changes.track();
+        sidebar_playlist.refresh();
+    });
+    let layout = use_context::<SavedLayout>();
+    // Provided here rather than in the content area, so that the menu can open and leave pages.
+    use_context_provider(|| Navigator::new(layout.tab));
+    let sidebar_class = if queue_expanded { "sidebar queue-expanded" } else { "sidebar" };
+
+    rsx! {
+        aside { class: sidebar_class,
+            div {
+                class: "sidebar-edge",
+                title: "Resize",
+                onmousedown: move |_| sidebar_width.start(),
+            }
+            NowPlaying { queue_expanded }
+            QueueList { expanded: queue_chosen }
+        }
+        Content {}
+        ItemMenus {}
+    }
+}
+
+/// Shown in place of the sidebar and the content area while no library is open.
+#[component]
+fn NoLibrary() -> Element {
+    let switch = use_context::<LibrarySwitch>();
+    rsx! {
+        div { class: "status",
+            match switch.opening() {
+                Some(root) => rsx! { "Opening {root.display()}..." },
+                None => rsx! { "No library is open." },
+            }
         }
     }
 }
