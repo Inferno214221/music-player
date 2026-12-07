@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory, except in its `.music-player` directory (see [Storage](#storage)). Only the application itself changes that directory.
-- Milestones 1 to 8, 10 and 11 have been approved so far, and 1 to 8 and 10 are done. Milestone 9 was discarded. Later ones haven't been approved.
+- Milestones 1 to 8, 10 and 11 have been approved so far, and all of them are done. Milestone 9 was discarded. Later ones haven't been approved.
 
 ## Library
 
@@ -513,13 +513,13 @@ Not reused:
 
     Icons (approved 2026-12-06), by their freedesktop names, each with `-symbolic`: `media-skip-backward`, `media-playback-start`, `media-playback-pause`, `media-skip-forward`, `media-playback-stop`, `audio-volume-muted`, `-low`, `-medium` and `-high`, `media-playlist-shuffle`, `list-add` (Enqueue), `sidebar-show` (Edit in Sidebar), `document-edit` (Rename), `edit-delete`, `document-save`, `document-revert`, `text-editor` (Open in Editor), `view-refresh` (Reload), `window-close` (Close, closing a notice and removing a playlist's or query's image), `edit-clear-all` (Clear), `pan-up` and `pan-down` (the queue's toggle), `go-previous` (Back), `view-sort-ascending` and `-descending`, `view-list` (Decompose), `list-remove` (removing an entry) and `audio-x-generic` (the artwork placeholder). The queue's Save uses `document-save`, like the query editor's. Also `open-menu` (settings) and `image-x-generic` (the cover toggle), for steps 7 and 8.
 
-11. **Library management**: a library selection screen, reopening the last library, closing a library, library names, a manual rescan, and splitting what is shared between libraries from what belongs to one. Done in steps, checking in after each:
+11. **Library management** (done 2026-12-07): a library selection screen, reopening the last library, closing a library, library names, a manual rescan, and splitting what is shared between libraries from what belongs to one. Done in steps, checking in after each:
     1. The shared data directory, `$XDG_DATA_HOME/music-player`, with `app.sqlite` holding the settings and volume, which move out of `state.sqlite`, and `covers`. Tests. (done 2026-12-07)
     2. Each library's files in its `.music-player` directory, and the scanner skipping directories starting with `.`. The list of known libraries and the last one open, in `app.sqlite`, reopened at startup, with `--library`. Tests. (done 2026-12-07)
     3. Opening and closing libraries while the app runs: the session built from a library, and the player, MPRIS and tray going without one. Tested only, as nothing in the interface opens or closes a library until step 4. (done 2026-12-07)
     4. The library selection screen, with Add, Open, Remove and Delete, and Close Library. Each database connection also waits for another's write, rather than failing as locked, now that several write to `app.sqlite`. (done 2026-12-07)
     5. Library names: saving them in `app.sqlite`, renaming them on the selection screen, and showing the open library's in the window's title. The last tab and the grids' sorts were also made to belong to each library. (done 2026-12-07)
-    6. Rescan, with the scan's problems shown in the interface.
+    6. Rescan, with the scan's problems shown in the interface. (done 2026-12-07)
 12. **Thumbnails**: images resized in Rust with a high-quality filter, rather than scaled down by the webview. The webview's scaling samples too few pixels, so covers with thin lines, such as AM, Tranquility Base Hotel + Casino, Greatest Hits and In Utero, break up at 240 px and worse at 40 px. Each image is resized with `image`, using `Lanczos3` or `CatmullRom`, to the size it's shown at times the device pixel ratio, and served by the asset handlers in place of the original. Open questions:
     - Where thumbnails are cached, such as a `thumbnails` directory in the library's `.music-player` directory, and how they are invalidated, such as by the file's modification time.
     - Which sizes are made: fixed sizes, such as 40 px and 240 px, or the size in the URL.
