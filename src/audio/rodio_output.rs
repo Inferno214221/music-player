@@ -1,16 +1,12 @@
 use std::{error::Error, io::Cursor, mem, sync::{Arc, atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering}}, time::Duration};
 
-use rodio::{ChannelCount, Decoder, DeviceSinkBuilder, DeviceSinkError, cpal::{self, BufferSize, SupportedBufferSize, traits::{DeviceTrait, HostTrait}}, MixerDeviceSink, Sample, SampleRate, Source, mixer::Mixer, nz, queue::{self, SourcesQueueInput, SourcesQueueOutput}, source::{SeekError, UniformSourceIterator}};
+use rodio::{ChannelCount, Decoder, DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, Sample, SampleRate, Source, mixer::Mixer, nz, queue::{self, SourcesQueueInput, SourcesQueueOutput}, source::{SeekError, UniformSourceIterator}};
 
 use super::{Audio, AudioEvent, AudioEvents, Output, OutputError, SourceId, Volume};
 
 const CHANNELS: ChannelCount = nz!(2);
 /// The CD rate. Audio at other rates is resampled.
 const RATE: SampleRate = nz!(44100);
-/// About 93 ms at the CD rate, if the device allows it. A larger buffer gives the audio thread more
-/// time when the system is busy, at the cost of pausing, volume and seeking taking effect later.
-/// rodio's default is about 50 ms, which allowed occasional underruns.
-const BUFFER_FRAMES: u32 = 4096;
 
 /// An output that uses rodio.
 pub struct RodioOutput {
@@ -61,19 +57,15 @@ impl Drop for Session {
 }
 
 impl RodioOutput {
-    /// Opens the default device, which is PipeWire's while it's running.
+    /// Opens the default device, which is PipeWire's while it's running, with rodio's default
+    /// buffer of about 50 ms.
     pub fn open(events: AudioEvents) -> Result<Self, OutputError> {
-        let device = cpal::default_host()
-            .default_output_device()
-            .ok_or_else(|| OutputError::Device("there is no output device".to_owned()))?;
-        let buffer_size = Self::buffer_size(&device);
         let on_error = Arc::clone(&events);
         let device_error = |error: DeviceSinkError| OutputError::Device(describe(&error));
-        let mut sink = DeviceSinkBuilder::from_device(device)
+        let mut sink = DeviceSinkBuilder::from_default_device()
             .map_err(device_error)?
             .with_channels(CHANNELS)
             .with_sample_rate(RATE)
-            .with_buffer_size(buffer_size)
             .with_error_callback(move |error| on_error(AudioEvent::Failed(describe(&error))))
             .open_stream()
             .map_err(device_error)?;
@@ -81,20 +73,6 @@ impl RodioOutput {
         let mut output = Self::with_mixer(sink.mixer().clone(), events);
         output._device = Some(sink);
         Ok(output)
-    }
-
-    /// `BUFFER_FRAMES`, within the range that the device allows. PipeWire refuses a buffer outside
-    /// its quantum range, which is often at most 2048 frames.
-    fn buffer_size(device: &cpal::Device) -> BufferSize {
-        let range = device.default_output_config().ok().map(|config| *config.buffer_size());
-        let frames = match range {
-            // PipeWire gives a maximum of 0 until it has heard the server's, and then doesn't check.
-            Some(SupportedBufferSize::Range { min, max }) if 0 < max && min <= max => {
-                BUFFER_FRAMES.clamp(min, max)
-            },
-            _ => BUFFER_FRAMES,
-        };
-        BufferSize::Fixed(frames)
     }
 
     fn with_mixer(mixer: Mixer, events: AudioEvents) -> Self {
