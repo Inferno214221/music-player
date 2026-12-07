@@ -516,7 +516,7 @@ Not reused:
     1. The shared data directory, `$XDG_DATA_HOME/music-player`, with `app.sqlite` holding the settings and volume, which move out of `state.sqlite`, and `covers`. Tests. (done 2026-12-07)
     2. Each library's files in its `.music-player` directory, and the scanner skipping directories starting with `.`. The list of known libraries and the last one open, in `app.sqlite`, reopened at startup, with `--library`. Tests. (done 2026-12-07)
     3. Opening and closing libraries while the app runs: the session built from a library, and the player, MPRIS and tray going without one. Tested only, as nothing in the interface opens or closes a library until step 4. (done 2026-12-07)
-    4. The library selection screen, with Add, Open, Remove and Delete, and Close Library.
+    4. The library selection screen, with Add, Open, Remove and Delete, and Close Library. Each database connection also waits for another's write, rather than failing as locked, now that several write to `app.sqlite`. (done 2026-12-07)
     5. Library names: saving them in `app.sqlite`, renaming them on the selection screen, and showing the open library's in the window's title and the settings row.
     6. Rescan, with the scan's problems shown in the interface.
 12. **Thumbnails**: images resized in Rust with a high-quality filter, rather than scaled down by the webview. The webview's scaling samples too few pixels, so covers with thin lines, such as AM, Tranquility Base Hotel + Casino, Greatest Hits and In Utero, break up at 240 px and worse at 40 px. Each image is resized with `image`, using `Lanczos3` or `CatmullRom`, to the size it's shown at times the device pixel ratio, and served by the asset handlers in place of the original. Open questions:
