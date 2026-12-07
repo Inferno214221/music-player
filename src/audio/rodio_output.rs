@@ -1,12 +1,16 @@
 use std::{io::Cursor, mem, sync::{Arc, atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering}}, time::Duration};
 
-use rodio::{ChannelCount, Decoder, DeviceSinkBuilder, MixerDeviceSink, Sample, SampleRate, Source, mixer::Mixer, nz, queue::{self, SourcesQueueInput, SourcesQueueOutput}, source::{SeekError, UniformSourceIterator}};
+use rodio::{ChannelCount, Decoder, cpal::BufferSize, DeviceSinkBuilder, MixerDeviceSink, Sample, SampleRate, Source, mixer::Mixer, nz, queue::{self, SourcesQueueInput, SourcesQueueOutput}, source::{SeekError, UniformSourceIterator}};
 
 use super::{Audio, AudioEvent, AudioEvents, Output, OutputError, SourceId, Volume};
 
 const CHANNELS: ChannelCount = nz!(2);
 /// The CD rate. Audio at other rates is resampled.
 const RATE: SampleRate = nz!(44100);
+/// About 93 ms at the CD rate. A larger buffer gives the audio thread more time when the system is
+/// busy, at the cost of pausing, volume and seeking taking effect later. rodio's default is about
+/// 50 ms, which allowed occasional underruns.
+const BUFFER_FRAMES: u32 = 4096;
 
 /// An output that uses rodio.
 pub struct RodioOutput {
@@ -64,6 +68,7 @@ impl RodioOutput {
             .map_err(|error| OutputError::Device(error.to_string()))?
             .with_channels(CHANNELS)
             .with_sample_rate(RATE)
+            .with_buffer_size(BufferSize::Fixed(BUFFER_FRAMES))
             .with_error_callback(move |error| on_error(AudioEvent::Failed(error.to_string())))
             .open_stream()
             .map_err(|error| OutputError::Device(error.to_string()))?;
