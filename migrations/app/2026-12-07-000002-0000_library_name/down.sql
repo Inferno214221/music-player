@@ -1,1 +1,0 @@
-ALTER TABLE library DROP COLUMN name;
