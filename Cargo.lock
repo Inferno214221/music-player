@@ -3125,7 +3125,6 @@ dependencies = [
  "rodio",
  "tempfile",
  "tokio",
- "toml_writer",
 ]
 
 [[package]]
