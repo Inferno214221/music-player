@@ -399,6 +399,9 @@ The layout drops regions as the window gets smaller:
 
 - **UI**: sends commands and displays state.
 - **Player core**: its own thread. Owns the queue and history, and drives audio. Items are resolved before they are sent to it, so it doesn't use the library.
+  - It runs for the whole app, and is told to open and close libraries. Opening one gives it the library's root, history and `state.sqlite`, and closing it saves the queue, stops playback and empties the queue. The volume is shared, so it stays.
+  - The player's state has the open library's root, so that the media controls and the tray find covers in whichever library is open, and show nothing playing without one.
+- **Interface**: what is shared between libraries, such as the settings, notices and window, is kept for the whole app. Everything that belongs to a library, such as its connections, artwork handlers, pages and navigation, is rebuilt whenever one is opened. Opening a library always closes the interface's view of the last one first, so that their artwork handlers, which share names, don't clash.
 - **Audio**: its own thread behind a thin layer, the `Output` trait, so the crate can be replaced and the core can be tested without it.
 - **Library**: scanner, SQLite and ordering.
 
