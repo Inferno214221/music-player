@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory, except in its `.music-player` directory (see [Storage](#storage)). Only the application itself changes that directory.
-- Milestones 1 to 8 and 10 have been approved so far, and all of them are done. Milestone 9 was discarded. Later ones haven't been approved.
+- Milestones 1 to 8, 10 and 11 have been approved so far, and 1 to 8 and 10 are done. Milestone 9 was discarded. Later ones haven't been approved.
 
 ## Library
 
@@ -503,7 +503,7 @@ Not reused:
 
     Icons (approved 2026-12-06), by their freedesktop names, each with `-symbolic`: `media-skip-backward`, `media-playback-start`, `media-playback-pause`, `media-skip-forward`, `media-playback-stop`, `audio-volume-muted`, `-low`, `-medium` and `-high`, `media-playlist-shuffle`, `list-add` (Enqueue), `sidebar-show` (Edit in Sidebar), `document-edit` (Rename), `edit-delete`, `document-save`, `document-revert`, `text-editor` (Open in Editor), `view-refresh` (Reload), `window-close` (Close, closing a notice and removing a playlist's or query's image), `edit-clear-all` (Clear), `pan-up` and `pan-down` (the queue's toggle), `go-previous` (Back), `view-sort-ascending` and `-descending`, `view-list` (Decompose), `list-remove` (removing an entry) and `audio-x-generic` (the artwork placeholder). The queue's Save uses `document-save`, like the query editor's. Also `open-menu` (settings) and `image-x-generic` (the cover toggle), for steps 7 and 8.
 
-11. **Library management**: a library selection screen, reopening the last library, closing a library, a manual rescan, and splitting what is shared between libraries from what belongs to one. Done in steps, checking in after each **(proposed)**:
+11. **Library management**: a library selection screen, reopening the last library, closing a library, a manual rescan, and splitting what is shared between libraries from what belongs to one. Done in steps, checking in after each:
     1. The shared data directory, `$XDG_DATA_HOME/music-player`, with `app.sqlite` holding the settings and volume, which move out of `state.sqlite`, and `covers`. Tests.
     2. Each library's files in its `.music-player` directory, and the scanner skipping directories starting with `.`. The list of known libraries and the last one open, in `app.sqlite`, reopened at startup, with `--library`. Tests.
     3. Opening and closing libraries while the app runs: the session built from a library, and the player, MPRIS and tray going without one.
