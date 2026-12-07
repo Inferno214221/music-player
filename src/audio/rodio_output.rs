@@ -1,15 +1,15 @@
-use std::{io::Cursor, mem, sync::{Arc, atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering}}, time::Duration};
+use std::{error::Error, io::Cursor, mem, sync::{Arc, atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering}}, time::Duration};
 
-use rodio::{ChannelCount, Decoder, cpal::BufferSize, DeviceSinkBuilder, MixerDeviceSink, Sample, SampleRate, Source, mixer::Mixer, nz, queue::{self, SourcesQueueInput, SourcesQueueOutput}, source::{SeekError, UniformSourceIterator}};
+use rodio::{ChannelCount, Decoder, DeviceSinkBuilder, DeviceSinkError, cpal::{self, BufferSize, SupportedBufferSize, traits::{DeviceTrait, HostTrait}}, MixerDeviceSink, Sample, SampleRate, Source, mixer::Mixer, nz, queue::{self, SourcesQueueInput, SourcesQueueOutput}, source::{SeekError, UniformSourceIterator}};
 
 use super::{Audio, AudioEvent, AudioEvents, Output, OutputError, SourceId, Volume};
 
 const CHANNELS: ChannelCount = nz!(2);
 /// The CD rate. Audio at other rates is resampled.
 const RATE: SampleRate = nz!(44100);
-/// About 93 ms at the CD rate. A larger buffer gives the audio thread more time when the system is
-/// busy, at the cost of pausing, volume and seeking taking effect later. rodio's default is about
-/// 50 ms, which allowed occasional underruns.
+/// About 93 ms at the CD rate, if the device allows it. A larger buffer gives the audio thread more
+/// time when the system is busy, at the cost of pausing, volume and seeking taking effect later.
+/// rodio's default is about 50 ms, which allowed occasional underruns.
 const BUFFER_FRAMES: u32 = 4096;
 
 /// An output that uses rodio.
@@ -61,21 +61,40 @@ impl Drop for Session {
 }
 
 impl RodioOutput {
-    /// Opens the default device.
+    /// Opens the default device, which is PipeWire's while it's running.
     pub fn open(events: AudioEvents) -> Result<Self, OutputError> {
+        let device = cpal::default_host()
+            .default_output_device()
+            .ok_or_else(|| OutputError::Device("there is no output device".to_owned()))?;
+        let buffer_size = Self::buffer_size(&device);
         let on_error = Arc::clone(&events);
-        let mut device = DeviceSinkBuilder::from_default_device()
-            .map_err(|error| OutputError::Device(error.to_string()))?
+        let device_error = |error: DeviceSinkError| OutputError::Device(describe(&error));
+        let mut sink = DeviceSinkBuilder::from_device(device)
+            .map_err(device_error)?
             .with_channels(CHANNELS)
             .with_sample_rate(RATE)
-            .with_buffer_size(BufferSize::Fixed(BUFFER_FRAMES))
-            .with_error_callback(move |error| on_error(AudioEvent::Failed(error.to_string())))
+            .with_buffer_size(buffer_size)
+            .with_error_callback(move |error| on_error(AudioEvent::Failed(describe(&error))))
             .open_stream()
-            .map_err(|error| OutputError::Device(error.to_string()))?;
-        device.log_on_drop(false);
-        let mut output = Self::with_mixer(device.mixer().clone(), events);
-        output._device = Some(device);
+            .map_err(device_error)?;
+        sink.log_on_drop(false);
+        let mut output = Self::with_mixer(sink.mixer().clone(), events);
+        output._device = Some(sink);
         Ok(output)
+    }
+
+    /// `BUFFER_FRAMES`, within the range that the device allows. PipeWire refuses a buffer outside
+    /// its quantum range, which is often at most 2048 frames.
+    fn buffer_size(device: &cpal::Device) -> BufferSize {
+        let range = device.default_output_config().ok().map(|config| *config.buffer_size());
+        let frames = match range {
+            // PipeWire gives a maximum of 0 until it has heard the server's, and then doesn't check.
+            Some(SupportedBufferSize::Range { min, max }) if 0 < max && min <= max => {
+                BUFFER_FRAMES.clamp(min, max)
+            },
+            _ => BUFFER_FRAMES,
+        };
+        BufferSize::Fixed(frames)
     }
 
     fn with_mixer(mixer: Mixer, events: AudioEvents) -> Self {
@@ -186,6 +205,19 @@ impl Output for RodioOutput {
             Duration::from_secs_f64(frames as f64 / f64::from(RATE.get()))
         })
     }
+}
+
+/// An error, followed by each of its causes. rodio's errors only say what failed, and keep why as
+/// their source.
+fn describe(error: &dyn Error) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        text.push_str(": ");
+        text.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    text
 }
 
 /// A decoder as a single span, because its format doesn't change. Otherwise, the resampler starts
@@ -405,6 +437,17 @@ mod tests {
 
     fn ended(id: SourceId) -> AudioEvent {
         AudioEvent::Ended(id)
+    }
+
+    /// Opens the system's real default device, without playing anything, so it's only run when asked
+    /// for, with `cargo test -- --ignored`.
+    #[test]
+    #[ignore = "needs an audio device"]
+    fn opens_the_default_device() {
+        let events: AudioEvents = Arc::new(|event| panic!("{event:?}"));
+        if let Err(error) = RodioOutput::open(events) {
+            panic!("{error}");
+        }
     }
 
     #[test]
