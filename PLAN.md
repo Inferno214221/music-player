@@ -116,6 +116,7 @@ The library's schema is `schema/library.sql`. Those of `history.sqlite` and `sta
 ### Database creation
 
 - `library.sqlite` has no migrations. It is created from `library.sql`, included at compile time, and recreated if its `PRAGMA user_version` differs. The version is a hash of `library.sql`, calculated at compile time, so any edit to it counts. A rescan deletes and reinserts every row in one transaction.
+- Before the first release, each database's migrations were squashed into one (2026-12-07), which kept the version of the first, so databases that had run the old ones have nothing to run.
 - `history.sqlite`, `state.sqlite` and `app.sqlite` use Diesel migrations, embedded at compile time and run at startup. A saved queue therefore survives changes to its schema.
 - The `table!` definitions come from the Diesel CLI, run on each database. Patch files override the types of some columns, such as `duration_ms` as `BigInt` and `is_default` as `Bool`. Each database has its own `diesel.toml`, which has its command, so that migrating one can't overwrite another's definitions. Joins between databases are declared by hand.
 - `state.sqlite` doesn't check its kinds of item or modifier, because SQLite would need the table rebuilt to add one.
