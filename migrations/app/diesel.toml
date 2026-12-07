@@ -4,6 +4,7 @@
 
 [print_schema]
 file = "../../src/app_data/schema.rs"
+patch_file = "schema.patch"
 custom_type_derives = ["diesel::query_builder::QueryId", "Clone"]
 
 [migrations_directory]

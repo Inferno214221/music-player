@@ -1,5 +1,6 @@
 //! The app's own files, which are shared between libraries.
 
+mod libraries;
 mod schema;
 mod settings;
 
@@ -10,10 +11,11 @@ use diesel_migrations::{EmbeddedMigrations, embed_migrations};
 
 use crate::storage::{self, Error};
 
+pub use libraries::Libraries;
 pub use settings::Settings;
 
-/// The app's own directory, shared between libraries. It has `app.sqlite`, with the settings and
-/// volume, and the covers given to MPRIS.
+/// The app's own directory, shared between libraries. It has `app.sqlite`, with the known
+/// libraries, the settings and the volume, and the covers given to MPRIS.
 #[derive(Debug, Clone)]
 pub struct AppDir(PathBuf);
 
