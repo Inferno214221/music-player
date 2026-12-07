@@ -111,14 +111,14 @@ fn main() -> Result<()> {
 
     let config = Config { volume: args.volume, ..Config::default() };
     let player = Player::spawn(config, Settings::open(&app_dir)?, RodioOutput::open)?;
-    let library = match scanned {
+    let (library, problems) = match scanned {
         Some(ScannedLibrary { mut library, history, player: open, report }) => {
             print!("{report}");
             player.commands().send(Command::OpenLibrary(Box::new(open)))?;
             args.apply(&player, &mut library)?;
-            Some((library, history))
+            (Some((library, history)), report.problems)
         },
-        None => None,
+        None => (None, Vec::new()),
     };
-    Ok(gui::launch(player, Startup { library, error, libraries }, &app_dir)?)
+    Ok(gui::launch(player, Startup { library, problems, error, libraries }, &app_dir)?)
 }

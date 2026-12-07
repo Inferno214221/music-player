@@ -416,7 +416,8 @@ input[type="range"] {
     font-size: 1.1em;
 }
 
-/* A setting that is on or off, such as showing the embedded cover. */
+/* A setting that is on or off, such as showing the embedded cover, or an action beside them, such
+   as Close Library. */
 .setting-toggle,
 .setting-action {
     display: flex;
@@ -427,6 +428,13 @@ input[type="range"] {
 
 .setting-toggle.open {
     background-color: var(--inf-grey4);
+}
+
+/* Such as Rescan, while one is running. */
+.setting-action:disabled {
+    color: var(--inf-white1);
+    background: none;
+    cursor: default;
 }
 
 .time,

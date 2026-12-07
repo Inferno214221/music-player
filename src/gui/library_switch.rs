@@ -75,6 +75,11 @@ pub(super) struct LibrarySwitch {
     /// Increases whenever a library is added, renamed or forgotten, so that what lists them reads
     /// them again.
     revision: Signal<u64>,
+    /// Whether the library that is open is being rescanned.
+    rescanning: Signal<bool>,
+    /// Increases whenever the library that is open has been rescanned, so that what shows it reads
+    /// it again.
+    rescans: Signal<u64>,
     remote: Remote,
     notices: NoticeList,
 }
@@ -92,9 +97,47 @@ impl LibrarySwitch {
             opening: Signal::new(None),
             libraries: CopyValue::new(libraries),
             revision: Signal::new(0),
+            rescanning: Signal::new(false),
+            rescans: Signal::new(0),
             remote,
             notices,
         }
+    }
+
+    /// Whether the library that is open is being rescanned.
+    pub(super) fn rescanning(self) -> bool {
+        (self.rescanning)()
+    }
+
+    /// How many times the library that is open has been rescanned, which changes whenever it has.
+    pub(super) fn rescans(self) -> u64 {
+        (self.rescans)()
+    }
+
+    /// Rebuilds the database of the library that is open from its files, in the background, as
+    /// opening it does, and tells the user of any problems. The player core is unaffected, as the
+    /// queue holds what it read.
+    pub(super) fn rescan(mut self) {
+        let Some(session) = self.open.peek().clone() else { return };
+        if *self.rescanning.peek() {
+            return;
+        }
+        self.rescanning.set(true);
+        let mut notices = self.notices;
+        // Not in the caller's scope, in case the library is closed meanwhile.
+        spawn_forever(async move {
+            let rescanned = session.library.query(Library::rescan).await;
+            self.rescanning.set(false);
+            match rescanned {
+                Ok(report) => {
+                    print!("{report}");
+                    notices.info("rescanned the library".to_owned());
+                    notices.scan_problems(&report.problems);
+                    self.rescans += 1;
+                },
+                Err(error) => notices.error(format!("can't rescan the library: {error}")),
+            }
+        });
     }
 
     /// Reads whether libraries have been added, renamed or forgotten, so that the caller, such as a
@@ -204,6 +247,7 @@ impl LibrarySwitch {
             match opened {
                 Ok(Ok((session, player, report))) => {
                     print!("{report}");
+                    notices.scan_problems(&report.problems);
                     self.remote.send(Command::OpenLibrary(Box::new(player)));
                     self.open.set(Some(session));
                     // It may have been added.

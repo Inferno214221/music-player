@@ -182,8 +182,8 @@ fn SeekBar() -> Element {
     }
 }
 
-/// The volume slider, labelled by an icon that reflects the volume, the cover toggle and Close
-/// Library.
+/// Close Library, Rescan, the cover toggle, and the volume slider, labelled by an icon that reflects
+/// the volume.
 #[component]
 fn Settings() -> Element {
     let remote = use_context::<Remote>();
@@ -199,13 +199,21 @@ fn Settings() -> Element {
 
     rsx! {
         div { class: "settings",
-            // Highlighted while the embedded cover is chosen.
             button {
                 class: "setting-action",
                 title: "Close Library: save the queue, stop playing and choose another library",
                 onclick: move |_| switch.close(),
                 ThemeIcon { icon: Icon::CloseLibrary }
             }
+            // Disabled while a rescan is running.
+            button {
+                class: "setting-action",
+                title: if switch.rescanning() { "Rescanning..." } else { "Rescan: read the library's files again" },
+                disabled: switch.rescanning(),
+                onclick: move |_| switch.rescan(),
+                ThemeIcon { icon: Icon::Reload }
+            }
+            // Highlighted while the embedded cover is chosen.
             button {
                 class: if embedded { "setting-toggle open" } else { "setting-toggle" },
                 title: if embedded { "Show Album Cover" } else { "Show Embedded Cover" },

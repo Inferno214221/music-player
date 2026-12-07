@@ -47,6 +47,7 @@ pub(super) enum Icon {
     Save,
     Revert,
     OpenInEditor,
+    /// Reloading a query, and rescanning the library.
     Reload,
     Clear,
     /// Showing or hiding the settings.

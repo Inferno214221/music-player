@@ -38,7 +38,7 @@ use crate::{
     app_data::{AppDir, Libraries, Settings},
     cover::CoverCache,
     history::History,
-    library::Library,
+    library::{Library, Problem},
     player::{Command, Commands, Player, PlayerState},
     storage,
 };
@@ -105,6 +105,8 @@ pub struct Startup {
     /// The library open in the player, if any, with the interface's own connection to its history,
     /// which should be attached to the library, to sort by recent plays.
     pub library: Option<(Library, History)>,
+    /// What the library's scan found, if one was opened.
+    pub problems: Vec<Problem>,
     /// Why the last library open couldn't be reopened, if it couldn't.
     pub error: Option<String>,
     /// The libraries that the app knows.
@@ -121,6 +123,8 @@ struct Session {
     libraries: Arc<Mutex<Libraries>>,
     /// The library open at startup, if any.
     library: Option<LibrarySession>,
+    /// What the scan of the library open at startup found.
+    problems: Arc<[String]>,
     /// Why the last library open couldn't be reopened, if it couldn't.
     error: Option<String>,
 }
@@ -129,7 +133,8 @@ struct Session {
 ///
 /// The interface reads the settings through a connection other than the player's.
 pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), storage::Error> {
-    let Startup { library, error, mut libraries } = startup;
+    let Startup { library, problems, error, mut libraries } = startup;
+    let problems = problems.iter().map(ToString::to_string).collect();
     let mut settings = Settings::open(app_dir)?;
     let library = match library {
         Some((library, history)) => {
@@ -170,7 +175,7 @@ pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), 
         });
     LaunchBuilder::desktop()
         .with_cfg(config)
-        .with_context(Session { player, covers, libraries, library, error })
+        .with_context(Session { player, covers, libraries, library, problems, error })
         .with_context(settings)
         .with_context(tracker)
         .with_context(cover_choice)
@@ -275,6 +280,7 @@ fn App() -> Element {
     };
 
     use_hook(|| {
+        notices.scan_problems(session.problems.iter());
         if let Some(error) = session.error.clone() {
             notices.error(error);
         }
@@ -345,9 +351,12 @@ fn LibraryView(
     let sidebar_playlist =
         use_context_provider(|| SidebarPlaylist::new(shared.clone(), remote, notices));
     use_context_provider(|| Enqueuer::new(shared.clone(), remote, notices, sidebar_playlist, changes));
-    // The playlist open in the sidebar follows changes to it, wherever they were made.
+    let switch = use_context::<LibrarySwitch>();
+    // The playlist open in the sidebar follows changes to it, wherever they were made, and rescans,
+    // which can change which of its tracks are in the library.
     use_effect(move || {
         changes.track();
+        switch.rescans();
         sidebar_playlist.refresh();
     });
     use_context_provider(|| library.settings.clone());
@@ -366,7 +375,12 @@ fn LibraryView(
             NowPlaying { queue_expanded }
             QueueList { expanded: queue_chosen }
         }
-        Content {}
+        // Made again after a rescan, so that every page reads the library again. The pages that led
+        // to the current one are kept, by the navigator. It's a list of one, as only a list's keys
+        // replace what they key.
+        for rescans in [switch.rescans()] {
+            Content { key: "{rescans}" }
+        }
         ItemMenus {}
     }
 }

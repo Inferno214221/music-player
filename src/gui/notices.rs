@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use dioxus::prelude::*;
 
 use super::icons::{Icon, ThemeIcon};
@@ -85,6 +87,14 @@ impl NoticeList {
 
     pub(super) fn error(&mut self, text: String) {
         self.push(Level::Error, text);
+    }
+
+    /// A warning for each problem that a scan found. Most start with a path, which keeps its case
+    /// after the prefix.
+    pub(super) fn scan_problems(&mut self, problems: impl IntoIterator<Item = impl Display>) {
+        for problem in problems {
+            self.warn(format!("scan: {problem}"));
+        }
     }
 
     fn dismiss(&mut self, id: u64) {
