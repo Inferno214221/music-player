@@ -7,7 +7,7 @@
 
 use std::{env, error::Error, path::{self, PathBuf}};
 
-use music_player::{app_data::{AppDir, Libraries, Settings}, audio::{RodioOutput, Volume}, gui, history::History, library::Library, player::{Command, Config, OpenLibrary, Player}, queue::{Enqueue, Entry}, state::State};
+use music_player::{app_data::{AppDir, Libraries, Settings}, audio::{RodioOutput, Volume}, gui, library::Library, player::{Command, Config, Player}, queue::{Enqueue, Entry}, scanned_library::ScannedLibrary};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -54,19 +54,19 @@ impl Args {
         }
     }
 
-    /// Opens the library given with `--library`, adding it if it's new, or else the last one open,
-    /// and records it as open.
-    fn open_library(&self, libraries: &mut Libraries) -> Result<Library> {
+    /// Opens and scans the library given with `--library`, adding it if it's new, or else the last
+    /// one open, and records it as open.
+    fn open_library(&self, libraries: &mut Libraries) -> Result<ScannedLibrary> {
         let root = match &self.library {
             // Absolute, so that it can be reopened from anywhere, but not canonicalised.
             Some(dir) => path::absolute(dir)?,
             None => libraries.last_open()?
                 .ok_or("no library to open: give one with --library <dir>")?,
         };
-        let library = Library::open(root.as_path())
+        let scanned = ScannedLibrary::open(&root)
             .map_err(|error| format!("can't open the library at {}: {error}", root.display()))?;
         libraries.set_open(&root)?;
-        Ok(library)
+        Ok(scanned)
     }
 
     /// Changes the queue as the arguments describe.
@@ -92,16 +92,13 @@ impl Args {
 fn main() -> Result<()> {
     let args = Args::parse(env::args().skip(1))?;
     let app_dir = AppDir::locate()?;
-    let mut library = args.open_library(&mut Libraries::open(&app_dir)?)?;
-    print!("{}", library.rescan()?);
+    let scanned = args.open_library(&mut Libraries::open(&app_dir)?)?;
+    let ScannedLibrary { mut library, history, player: open, report } = scanned;
+    print!("{report}");
 
-    let mut state = State::open(library.data_dir())?;
-    let saved = state.load(&mut library)?;
-    let history = History::open(library.data_dir())?;
     let config = Config { volume: args.volume, ..Config::default() };
     let player = Player::spawn(config, Settings::open(&app_dir)?, RodioOutput::open)?;
-    let open = OpenLibrary { root: library.root().into(), history, state, saved };
     player.commands().send(Command::OpenLibrary(Box::new(open)))?;
     args.apply(&player, &mut library)?;
-    Ok(gui::launch(player, library, &app_dir)?)
+    Ok(gui::launch(player, library, history, &app_dir)?)
 }

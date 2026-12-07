@@ -33,6 +33,12 @@ impl Libraries {
         Ok(root.map(PathBuf::from))
     }
 
+    /// Records that no library is open, so that none is reopened at startup.
+    pub fn clear_open(&mut self) -> QueryResult<()> {
+        diesel::update(library::table).set(library::is_open.eq(false)).execute(&mut self.0)?;
+        Ok(())
+    }
+
     /// Records the library at `root` as the one open, adding it if it's new.
     pub fn set_open(&mut self, root: &Path) -> QueryResult<()> {
         let root = model::PathBuf::from(root.to_owned());
@@ -67,5 +73,15 @@ mod tests {
         let mut libraries = Libraries::open(&fixture.app_dir()).unwrap();
         assert_eq!(libraries.all().unwrap(), [PathBuf::from("/a"), PathBuf::from("/b")]);
         assert_eq!(libraries.last_open().unwrap(), Some(PathBuf::from("/b")));
+    }
+
+    #[test]
+    fn closing_leaves_no_library_to_reopen_but_keeps_it() {
+        let fixture = Fixture::new();
+        let mut libraries = Libraries::open(&fixture.app_dir()).unwrap();
+        libraries.set_open(Path::new("/a")).unwrap();
+        libraries.clear_open().unwrap();
+        assert_eq!(libraries.last_open().unwrap(), None);
+        assert_eq!(libraries.all().unwrap(), [PathBuf::from("/a")]);
     }
 }

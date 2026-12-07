@@ -13,6 +13,7 @@ pub mod player;
 pub mod playlist;
 pub mod query;
 pub mod queue;
+pub mod scanned_library;
 pub mod state;
 pub mod storage;
 pub mod tray;
