@@ -9,6 +9,7 @@ use crate::{
     cover::{CoverCandidates, CoverSource},
     model::ArcStr,
     player::{Command, Commands, Player, PlayerState},
+    util,
 };
 
 /// The tray icon, which follows the player, the choice of cover and whether the window is shown.
@@ -209,7 +210,7 @@ impl ksni::Tray for Item {
 
     fn tool_tip(&self) -> ToolTip {
         let (title, description) = match &self.playing.track {
-            Some(track) => (track.title.to_string(), escape_markup(&track.artist)),
+            Some(track) => (track.title.to_string(), util::escape_markup(&track.artist)),
             None => (self.title(), String::new()),
         };
         ToolTip { title, description, ..ToolTip::default() }
@@ -235,16 +236,11 @@ impl ksni::Tray for Item {
     }
 }
 
-/// Escapes text for the subset of HTML that a tooltip's description can contain.
-fn escape_markup(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
-}
-
 #[cfg(test)]
 mod tests {
     use image::{Rgba, RgbaImage};
 
-    use super::{CoverIcon, escape_markup};
+    use super::CoverIcon;
 
     #[test]
     fn covers_are_cropped_to_a_square_in_argb() {
@@ -264,10 +260,5 @@ mod tests {
         assert_eq!(icon.data.len(), 64 * 64 * 4);
         let centre = (32 * 64 + 32) * 4;
         assert_eq!(icon.data[centre..centre + 4], [255, 10, 20, 30]);
-    }
-
-    #[test]
-    fn markup_is_escaped() {
-        assert_eq!(escape_markup("Simon & Garfunkel <live>"), "Simon &amp; Garfunkel &lt;live&gt;");
     }
 }

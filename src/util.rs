@@ -18,6 +18,12 @@ pub fn file_url(path: &Path) -> String {
     url
 }
 
+/// Escapes text for the subset of HTML that a tray icon's tooltip or a notification's body can
+/// contain.
+pub fn escape_markup(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
 pub fn slice_as_one<T>(slice: &[T]) -> Option<&T> {
     match slice {
         [t] => Some(t),
@@ -29,7 +35,12 @@ pub fn slice_as_one<T>(slice: &[T]) -> Option<&T> {
 mod tests {
     use std::path::Path;
 
-    use super::file_url;
+    use super::{escape_markup, file_url};
+
+    #[test]
+    fn markup_is_escaped() {
+        assert_eq!(escape_markup("Simon & Garfunkel <live>"), "Simon &amp; Garfunkel &lt;live&gt;");
+    }
 
     #[test]
     fn file_urls_are_escaped() {
