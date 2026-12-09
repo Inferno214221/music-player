@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory, except in its `.music-player` directory (see [Storage](#storage)). Only the application itself changes that directory.
-- Milestones 1 to 8, 10 and 11 have been approved so far, and all of them are done. Milestone 9 was discarded. Later ones haven't been approved.
+- Milestones 1 to 8 and 10 to 12 have been approved so far, and all but 12 are done. Milestone 9 was discarded. Later ones haven't been approved.
 
 ## Library
 
@@ -529,11 +529,11 @@ Not reused:
     - Thumbnails are made when first requested, on a blocking thread, and cached in a `thumbnails` directory in the library's `.music-player` directory. A thumbnail older than its original is made again.
     - The original is shown straight away, and the thumbnail is loaded beside it and replaces it once loaded.
     - The app removes thumbnails that are no longer needed.
-    - **(proposed)** Stale thumbnails are removed during each scan: those whose original is missing, has been modified since, or is no larger than the thumbnail's size.
-    - **(proposed)** Images are resized with `Lanczos3` and keep their original's format, so PNGs keep their transparency. JPEGs are saved at quality 90. Each is at `thumbnails/<size>/<path>`, where `<path>` is the original's path relative to the library.
-    - **(proposed)** An image measures itself in the webview, and the size is a query parameter in its URL, such as `?size=192`.
+    - Stale thumbnails are removed during each scan: those whose original is missing, has been modified since, or is no larger than the thumbnail's size.
+    - Images are resized with `Lanczos3` and keep their original's format, so PNGs keep their transparency. JPEGs are saved at quality 90. Each is at `thumbnails/<size>/<path>`, where `<path>` is the original's path relative to the library.
+    - An image measures itself in the webview, and the size is a query parameter in its URL, such as `?size=192`.
 
-    Steps **(proposed)**, checking in after each:
+    Steps (approved 2026-12-09), checking in after each:
     1. Making and caching thumbnails, and serving them from the artwork handler when a size is asked for. Tests.
     2. Images asking for their size, showing the original until the thumbnail has loaded.
     3. Removing stale thumbnails during scans. Tests.
