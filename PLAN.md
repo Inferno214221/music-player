@@ -541,7 +541,6 @@ Not reused:
 ### Future, low priority
 
 - Reconsider the fixed output sample rate.
-- Full screen queue view.
 
 ## Collection reference (2026-12-01)
 
