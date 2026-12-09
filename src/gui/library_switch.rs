@@ -42,7 +42,7 @@ impl LibrarySession {
         };
         let playlists = PlaylistFile::dir(library.data_dir()).into();
         let queries = QueryFile::dir(library.data_dir()).into();
-        let thumbnails = Thumbnails::new(Arc::clone(&root), library.data_dir());
+        let thumbnails = library.thumbnails().clone();
         let mut settings = Settings::open_library(library.data_dir())?;
         let (tab, sorts) = (Tab::load(&mut settings), SavedSorts::load(&mut settings));
         Ok(LibrarySession {

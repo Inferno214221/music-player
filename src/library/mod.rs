@@ -13,7 +13,7 @@ use std::{fs, io, path::{Path, PathBuf}};
 
 use derive_more::{Deref, DerefMut};
 
-use crate::{history::History, query::{QueryConnection, Rows}, storage::Error};
+use crate::{history::History, query::{QueryConnection, Rows}, storage::Error, thumbnail::Thumbnails};
 
 pub use database::Database;
 pub(crate) use m3u::M3u;
@@ -31,6 +31,7 @@ pub struct Library {
     #[deref]
     #[deref_mut]
     database: Database,
+    thumbnails: Thumbnails,
     /// Opened when a query is first run.
     queries: Option<QueryConnection>,
 }
@@ -50,7 +51,8 @@ impl Library {
             _ => {},
         }
         let database = Database::open(&Self::database_path(&data_dir))?;
-        Ok(Library { root, data_dir, database, queries: None })
+        let thumbnails = Thumbnails::new(root.as_path().into(), &data_dir);
+        Ok(Library { root, data_dir, database, thumbnails, queries: None })
     }
 
     /// Deletes the files of the library at `root`, which is its `.music-player` directory, leaving
@@ -76,11 +78,20 @@ impl Library {
         &self.root
     }
 
-    /// Rebuilds the database from the library's files. If the root can't be read, the database is
-    /// left as it was.
+    /// The thumbnails of the library's images, in its data directory.
+    pub fn thumbnails(&self) -> &Thumbnails {
+        &self.thumbnails
+    }
+
+    /// Rebuilds the database from the library's files, and removes stale thumbnails. If the root
+    /// can't be read, the database is left as it was.
     pub fn rescan(&mut self) -> Result<ScanReport, Error> {
         let scan = Scan::run(&self.root)?;
         self.database.replace(&scan)?;
+        // Nothing depends on them, so the scan goes on without them.
+        if let Err(error) = self.thumbnails.remove_stale() {
+            eprintln!("can't remove stale thumbnails: {error}");
+        }
         Ok(scan.into_report())
     }
 

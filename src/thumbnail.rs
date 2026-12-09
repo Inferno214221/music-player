@@ -6,6 +6,7 @@ use std::{
     io::{self, BufWriter, Write},
     path::{Path, PathBuf},
     sync::Arc,
+    time::{Duration, SystemTime},
 };
 
 use derive_more::{Display, Error, From};
@@ -102,6 +103,8 @@ pub struct Thumbnails {
 impl Thumbnails {
     const DIR: &str = "thumbnails";
     const FILTER: FilterType = FilterType::Lanczos3;
+    /// How long a temporary file is left unchanged before it's taken to be abandoned.
+    const ABANDONED: Duration = Duration::from_secs(60);
 
     /// The thumbnails of the library at `root`, whose own files are in `data_dir`.
     pub fn new(root: Arc<Path>, data_dir: &Path) -> Self {
@@ -163,6 +166,76 @@ impl Thumbnails {
             let _ = fs::remove_file(&temporary);
         }
         written
+    }
+
+    /// Removes the thumbnails that are no longer needed: those whose original is missing or has
+    /// been modified since. That includes originals that are now no larger than the thumbnail, as
+    /// no thumbnail is made of those. Sizes that are no longer made go too, as do temporary files
+    /// left by thumbnails that were never finished, and directories left empty.
+    ///
+    /// Another thumbnail can be made meanwhile. At worst, it's removed or fails, and is made again
+    /// when next asked for.
+    pub fn remove_stale(&self) -> io::Result<()> {
+        let sizes = match fs::read_dir(&self.dir) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            sizes => sizes?,
+        };
+        for entry in sizes {
+            let entry = entry?;
+            let is_dir = entry.file_type()?.is_dir();
+            let size = entry.file_name().to_str()
+                .and_then(|name| name.parse().ok())
+                .and_then(ThumbnailSize::from_pixels);
+            match (is_dir, size) {
+                (true, Some(_)) => self.remove_stale_within(&entry.path(), Path::new(""))?,
+                (true, None) => fs::remove_dir_all(entry.path())?,
+                (false, _) => Self::remove_file(&entry.path())?,
+            }
+        }
+        Ok(())
+    }
+
+    /// Removes the stale thumbnails within `dir`, which has the thumbnails of the images in
+    /// `image_dir`, relative to the library's root.
+    fn remove_stale_within(&self, dir: &Path, image_dir: &Path) -> io::Result<()> {
+        for entry in fs::read_dir(dir)? {
+            let entry = entry?;
+            let (path, image) = (entry.path(), image_dir.join(entry.file_name()));
+            if entry.file_type()?.is_dir() {
+                self.remove_stale_within(&path, &image)?;
+                match fs::remove_dir(&path) {
+                    Err(error) if error.kind() == io::ErrorKind::DirectoryNotEmpty => {},
+                    removed => removed?,
+                }
+            } else if Self::is_stale(&path, &self.root.join(&image))? {
+                Self::remove_file(&path)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether a file among the thumbnails is no longer needed.
+    fn is_stale(path: &Path, original: &Path) -> io::Result<bool> {
+        // A temporary file, which is only left once it's been abandoned for some time, as it may
+        // be being written.
+        if path.file_name().is_some_and(|name| name.as_encoded_bytes().starts_with(b".")) {
+            let modified = fs::metadata(path)?.modified()?;
+            let age = SystemTime::now().duration_since(modified).unwrap_or_default();
+            return Ok(age > Self::ABANDONED);
+        }
+        match Self::is_fresh(path, original) {
+            Ok(fresh) => Ok(!fresh),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(true),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Removes a file, which may already have been removed.
+    fn remove_file(path: &Path) -> io::Result<()> {
+        match fs::remove_file(path) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            removed => removed,
+        }
     }
 }
 
@@ -305,5 +378,56 @@ mod tests {
         assert!(fixture.thumbnails.serve(Path::new("A/mug.jpg"), ThumbnailSize::Small).is_err());
         let left = fs::read_dir(fixture.library.path().join("A")).unwrap().count();
         assert_eq!(left, 1);
+    }
+
+    #[test]
+    fn removing_stale_thumbnails_keeps_fresh_ones() {
+        let fixture = Fixture::new();
+        for image in ["A/X/cover.jpg", "A/Y/cover.jpg", "A/Z/cover.jpg", "A/mug.jpg"] {
+            fixture.image(image, 500, 500);
+        }
+        let serve = |image: &str| fixture.thumbnails.serve(Path::new(image), ThumbnailSize::Small).unwrap();
+        let (kept, missing, modified, smaller) =
+            (serve("A/mug.jpg"), serve("A/X/cover.jpg"), serve("A/Y/cover.jpg"), serve("A/Z/cover.jpg"));
+        fs::remove_dir_all(fixture.library.path().join("A/X")).unwrap();
+        for (thumbnail, image, width) in [(&modified, "A/Y/cover.jpg", 600), (&smaller, "A/Z/cover.jpg", 100)] {
+            fixture.set_modified(thumbnail, SystemTime::UNIX_EPOCH);
+            fixture.image(image, width, width);
+        }
+
+        fixture.thumbnails.remove_stale().unwrap();
+        assert!(kept.exists());
+        for thumbnail in [&missing, &modified, &smaller] {
+            assert!(!thumbnail.exists(), "{}", thumbnail.display());
+        }
+        // Directories left empty go too.
+        assert!(!missing.parent().unwrap().exists());
+    }
+
+    #[test]
+    fn removing_stale_thumbnails_removes_what_is_never_made() {
+        let fixture = Fixture::new();
+        fixture.image("A/mug.jpg", 500, 500);
+        let kept = fixture.thumbnails.serve(Path::new("A/mug.jpg"), ThumbnailSize::Small).unwrap();
+        let dir = fixture.library.path().join(".music-player/thumbnails");
+        fs::create_dir_all(dir.join("100/A")).unwrap();
+        fs::write(dir.join("100/A/mug.jpg"), b"").unwrap();
+        fs::write(dir.join("stray"), b"").unwrap();
+        let (abandoned, writing) = (dir.join("192/A/.mug.jpg.1.new"), dir.join("192/A/.mug.jpg.2.new"));
+        fs::write(&abandoned, b"").unwrap();
+        fs::write(&writing, b"").unwrap();
+        fixture.set_modified(&abandoned, SystemTime::now() - Duration::from_secs(120));
+
+        fixture.thumbnails.remove_stale().unwrap();
+        assert!(kept.exists());
+        assert!(writing.exists());
+        for removed in [dir.join("100"), dir.join("stray"), abandoned] {
+            assert!(!removed.exists(), "{}", removed.display());
+        }
+    }
+
+    #[test]
+    fn removing_stale_thumbnails_needs_none_to_have_been_made() {
+        Fixture::new().thumbnails.remove_stale().unwrap();
     }
 }
