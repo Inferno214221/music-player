@@ -428,7 +428,7 @@ The layout drops regions as the window gets smaller:
 | Tags | `lofty` 0.25 | Confirmed. Reads every file. FLAC values match `metaflac`, but MP3 values were only looked over |
 | Media keys | `mpris-server` 0.11, with its `tokio` feature | Confirmed with real keys. Use `Server`, as `Player` is not `Send` |
 | Async runtime | Tokio, through Dioxus | Enabled by default in Dioxus desktop 0.7.10 |
-| Notifications | `notify-rust` 4.19 | Proposed for milestone 13 |
+| Notifications | `notify-rust` 4.19, with zbus on Tokio | Confirmed |
 
 The native Dioxus renderer is not proposed because Blitz, which it uses, is pre-alpha.
 
@@ -550,7 +550,7 @@ Not reused:
       - Every problem is still printed, as now.
 
     Steps, checking in after each:
-    1. Sending notices as desktop notifications, with urgency by level, and removing the popup. Scan problems are still sent one each.
+    1. Sending notices as desktop notifications, with urgency by level, and removing the popup. Scan problems are still sent one each. (done 2026-12-09)
     2. Grouping a scan's problems by album, then artist, then the rest. Tests.
 
 ### Future, low priority
