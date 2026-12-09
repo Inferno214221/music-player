@@ -522,11 +522,21 @@ Not reused:
     4. The library selection screen, with Add, Open, Remove and Delete, and Close Library. Each database connection also waits for another's write, rather than failing as locked, now that several write to `app.sqlite`. (done 2026-12-07)
     5. Library names: saving them in `app.sqlite`, renaming them on the selection screen, and showing the open library's in the window's title. The last tab and the grids' sorts were also made to belong to each library. (done 2026-12-07)
     6. Rescan, with the scan's problems shown in the interface. (done 2026-12-07)
-12. **Thumbnails**: images resized in Rust with a high-quality filter, rather than scaled down by the webview. The webview's scaling samples too few pixels, so covers with thin lines, such as AM, Tranquility Base Hotel + Casino, Greatest Hits and In Utero, break up at 240 px and worse at 40 px. Each image is resized with `image`, using `Lanczos3` or `CatmullRom`, to the size it's shown at times the device pixel ratio, and served by the asset handlers in place of the original. Open questions:
-    - Where thumbnails are cached, such as a `thumbnails` directory in the library's `.music-player` directory, and how they are invalidated, such as by the file's modification time.
-    - Which sizes are made: fixed sizes, such as 40 px and 240 px, or the size in the URL.
-    - Whether they are made when an image is first requested, or ahead of time, such as during a scan.
-    - Which images are included: album covers and embedded covers at least, and maybe artist images and playlists' and queries' images.
+12. **Thumbnails**: images resized in Rust with a high-quality filter, rather than scaled down by the webview. The webview's scaling samples too few pixels, so covers with thin lines, such as AM, Tranquility Base Hotel + Casino, Greatest Hits and In Utero, break up at 240 px and worse at 40 px. Each image is resized with `image`, using `Lanczos3` or `CatmullRom`, to the size it's shown at times the device pixel ratio, and served by the asset handlers in place of the original. Decided 2026-12-09:
+    - Album covers and artists' mugs, icons and stylised names are thumbnailed. Backgrounds, embedded covers and playlists' and queries' images are served as they are.
+    - There are four sizes, 64, 192, 384 and 768 px, along the image's longer side. An image asks for the size it's shown at, times the device pixel ratio, rounded up to the next of them. Anything larger gets the original.
+    - An original no larger than the size asked for is served as it is, never upscaled.
+    - Thumbnails are made when first requested, on a blocking thread, and cached in a `thumbnails` directory in the library's `.music-player` directory. A thumbnail older than its original is made again.
+    - The original is shown straight away, and the thumbnail is loaded beside it and replaces it once loaded.
+    - The app removes thumbnails that are no longer needed.
+    - **(proposed)** Stale thumbnails are removed during each scan: those whose original is missing, has been modified since, or is no larger than the thumbnail's size.
+    - **(proposed)** Images are resized with `Lanczos3` and keep their original's format, so PNGs keep their transparency. JPEGs are saved at quality 90. Each is at `thumbnails/<size>/<path>`, where `<path>` is the original's path relative to the library.
+    - **(proposed)** An image measures itself in the webview, and the size is a query parameter in its URL, such as `?size=192`.
+
+    Steps **(proposed)**, checking in after each:
+    1. Making and caching thumbnails, and serving them from the artwork handler when a size is asked for. Tests.
+    2. Images asking for their size, showing the original until the thumbnail has loaded.
+    3. Removing stale thumbnails during scans. Tests.
 
 ### Future, low priority
 
