@@ -259,7 +259,8 @@ fn App() -> Element {
     let state = use_watch(|| session.player.state());
     let position = use_watch(|| session.player.position());
     use_context_provider(|| Live { state, position });
-    let mut notices = use_context_provider(NoticeList::use_new);
+    let mut notices = NoticeList::use_new();
+    use_context_provider(|| notices);
     let switch = use_context_provider(|| {
         let libraries = Arc::clone(&session.libraries);
         LibrarySwitch::new(session.library.clone(), libraries, remote, notices)
