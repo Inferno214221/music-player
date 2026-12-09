@@ -17,7 +17,7 @@ use crate::{history::History, query::{QueryConnection, Rows}, storage::Error, th
 
 pub use database::Database;
 pub(crate) use m3u::M3u;
-pub use report::{Problem, ScanReport};
+pub use report::{Problem, ProblemGroup, ScanReport, Subject};
 pub use sort::{AlbumKey, ArtistKey, SortBy, SortKey, Sorting};
 pub use tags::{Field, IgnoredTag, TagError};
 

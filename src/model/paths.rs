@@ -76,3 +76,33 @@ impl AlbumDir {
         format!("{self}/{file_name}").into()
     }
 }
+
+/// Splits `Artist/Album/file` into its album's directory and its file's name.
+fn split_file(path: &str) -> (&str, &str) {
+    path.rsplit_once('/').unwrap_or(("", path))
+}
+
+impl TrackPath {
+    pub fn album(&self) -> AlbumDir {
+        split_file(self.as_str()).0.into()
+    }
+
+    pub fn file_name(&self) -> &str {
+        split_file(self.as_str()).1
+    }
+
+    /// `Album/file`, without the artist's directory.
+    pub fn within_artist(&self) -> &str {
+        self.as_str().split_once('/').map_or(self.as_str(), |(_, rest)| rest)
+    }
+}
+
+impl TracklistPath {
+    pub fn album(&self) -> AlbumDir {
+        split_file(self.as_str()).0.into()
+    }
+
+    pub fn file_name(&self) -> &str {
+        split_file(self.as_str()).1
+    }
+}
