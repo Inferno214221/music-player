@@ -540,7 +540,10 @@ Not reused:
 
 ### Future, low priority
 
-- Reconsider the fixed output sample rate.
+- Reconsider the fixed output sample rate. Left as it is for now (2026-12-09).
+  - Now, everything is resampled to 44.1 kHz before it's queued, so playback is always gapless, but tracks at other rates, such as the 48 kHz MP3s of *Future Present Past*, aren't played at their own rate.
+  - The alternative is to play each track at its own rate. An output has only one rate, so changing it means closing the stream and opening another, which leaves a brief silence, or maybe a click, between tracks whose rates differ. Albums nearly always have one rate, so they would stay gapless.
+  - PipeWire may resample anyway, unless it's set up to allow the track's rate at the device, in which case the alternative would add the silence without changing what's heard.
 
 ## Collection reference (2026-12-01)
 
