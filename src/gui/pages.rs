@@ -66,6 +66,8 @@ fn Backdrop(artist: Artist) -> Element {
             ArtworkImage {
                 path: artist.background().map(|background| background.to_path_buf()),
                 class: "backdrop-image",
+                // Shown nearly as wide as the window.
+                full_size: true,
                 fallback: rsx! { div { class: "backdrop-image missing" } },
             }
             div { class: "fade" }

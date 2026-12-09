@@ -10,6 +10,7 @@ use dioxus::{
     desktop::{
         RequestAsyncResponder,
         use_asset_handler,
+        window,
         wry::http::{Response, StatusCode, Uri},
     },
     prelude::*,
@@ -42,6 +43,11 @@ impl Source {
             Source::Queries => "query-image",
             Source::Embedded => "embedded-cover",
         }
+    }
+
+    /// Whether its images have thumbnails, which only the library's do.
+    const fn has_thumbnails(self) -> bool {
+        matches!(self, Source::Library)
     }
 
     /// Whether it serves the file at `path`: an image, or a track for embedded covers.
@@ -96,6 +102,12 @@ impl Artwork {
             url.extend(utf8_percent_encode(&part.to_string_lossy(), Self::ESCAPED));
         }
         url
+    }
+
+    /// The URL of an image's thumbnail at `size`, from the image's URL.
+    fn sized_url(url: &str, size: ThumbnailSize) -> String {
+        let separator = if url.contains('?') { '&' } else { '?' };
+        format!("{url}{separator}size={}", size.pixels())
     }
 
     fn mime(path: &Path) -> Option<&'static str> {
@@ -169,6 +181,10 @@ impl Artwork {
 /// An image, from its path relative to its source's directory, which is the library unless given.
 /// Without one, or if it can't be loaded, this is the fallback, or else a placeholder.
 ///
+/// If its source has thumbnails, the image measures itself, and its thumbnail at that size is
+/// loaded out of sight, replacing the original once it has loaded. `full_size` turns this off, for
+/// images that are shown so large that a thumbnail wouldn't be smaller.
+///
 /// An image that can be replaced should have a `version` that changes with it, such as when it was
 /// modified, as the webview would otherwise show the old image from its cache.
 #[component]
@@ -178,9 +194,15 @@ pub(super) fn ArtworkImage(
     fallback: Option<Element>,
     #[props(default)] source: Source,
     version: Option<u64>,
+    #[props(default)] full_size: bool,
 ) -> Element {
     // The URL that failed, so that another one is tried.
     let mut failed = use_signal(|| None::<String>);
+    // The thumbnail's size, once the image has been measured, unless the original is needed.
+    let mut size = use_signal(|| None::<ThumbnailSize>);
+    // The original's URL, and that of a thumbnail of it that has loaded.
+    let mut loaded = use_signal(|| None::<(String, String)>);
+    let has_thumbnails = source.has_thumbnails() && !full_size;
     let url = path.map(|path| {
         let url = Artwork::url(source, &path);
         match version {
@@ -190,11 +212,43 @@ pub(super) fn ArtworkImage(
         }
     });
     match (url.filter(|url| failed.read().as_ref() != Some(url)), fallback) {
-        (Some(url), _) => rsx! {
-            img {
-                class,
-                src: url.clone(),
-                onerror: move |_| failed.set(Some(url.clone())),
+        (Some(url), _) => {
+            let thumbnail = size().filter(|_| has_thumbnails).map(|size| Artwork::sized_url(&url, size));
+            // A thumbnail of another size stays until this one has loaded.
+            let shown = match (&thumbnail, &*loaded.read()) {
+                (Some(_), Some((original, loaded))) if *original == url => loaded.clone(),
+                _ => url.clone(),
+            };
+            let loading = thumbnail.filter(|thumbnail| *thumbnail != shown)
+                .map(|thumbnail| (url.clone(), thumbnail));
+            rsx! {
+                img {
+                    class,
+                    src: shown,
+                    onresize: move |event: Event<ResizeData>| {
+                        let Ok(shown_size) = event.get_border_box_size() else { return };
+                        // It has no size before it is laid out.
+                        let longer = shown_size.width.max(shown_size.height);
+                        if has_thumbnails && longer > 0.0 {
+                            let fitting = ThumbnailSize::fitting(longer * window().scale_factor());
+                            if *size.peek() != fitting {
+                                size.set(fitting);
+                            }
+                        }
+                    },
+                    onerror: {
+                        let url = url.clone();
+                        move |_| failed.set(Some(url.clone()))
+                    },
+                }
+                if let Some((original, thumbnail)) = loading {
+                    img {
+                        hidden: true,
+                        src: thumbnail.clone(),
+                        // If it fails, the original stays.
+                        onload: move |_| loaded.set(Some((original.clone(), thumbnail.clone()))),
+                    }
+                }
             }
         },
         (None, Some(fallback)) => fallback,
@@ -217,6 +271,14 @@ mod tests {
 
     fn playlists() -> Artwork {
         Artwork { source: Source::Playlists, root: Path::new("/data/playlists").into(), thumbnails: None }
+    }
+
+    #[test]
+    fn sized_urls_keep_their_version() {
+        assert_eq!(Artwork::sized_url("/artwork/A/mug.jpg", ThumbnailSize::Small), "/artwork/A/mug.jpg?size=192");
+        let url = Artwork::sized_url("/artwork/A/mug.jpg?v=5", ThumbnailSize::Tiny);
+        assert_eq!(url, "/artwork/A/mug.jpg?v=5&size=64");
+        assert_eq!(Artwork::size(url.split_once('?').map(|(_, query)| query)), Some(ThumbnailSize::Tiny));
     }
 
     #[test]

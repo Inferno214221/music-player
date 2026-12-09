@@ -41,6 +41,12 @@ impl ThumbnailSize {
     pub fn from_pixels(pixels: u32) -> Option<Self> {
         Self::ALL.into_iter().find(|size| size.pixels() == pixels)
     }
+
+    /// The smallest size that is at least `pixels`, which can be fractional, or none if every size
+    /// is smaller.
+    pub fn fitting(pixels: f64) -> Option<Self> {
+        Self::ALL.into_iter().find(|size| f64::from(size.pixels()) >= pixels)
+    }
 }
 
 #[derive(Debug, Display, Error, From)]
@@ -215,6 +221,16 @@ mod tests {
             assert_eq!(ThumbnailSize::from_pixels(size.pixels()), Some(size));
         }
         assert_eq!(ThumbnailSize::from_pixels(100), None);
+    }
+
+    #[test]
+    fn shown_sizes_round_up() {
+        assert_eq!(ThumbnailSize::fitting(0.0), Some(ThumbnailSize::Tiny));
+        assert_eq!(ThumbnailSize::fitting(40.0), Some(ThumbnailSize::Tiny));
+        assert_eq!(ThumbnailSize::fitting(64.0), Some(ThumbnailSize::Tiny));
+        assert_eq!(ThumbnailSize::fitting(64.5), Some(ThumbnailSize::Small));
+        assert_eq!(ThumbnailSize::fitting(768.0), Some(ThumbnailSize::Large));
+        assert_eq!(ThumbnailSize::fitting(768.1), None);
     }
 
     #[test]
