@@ -16,5 +16,6 @@ pub mod queue;
 pub mod scanned_library;
 pub mod state;
 pub mod storage;
+pub mod thumbnail;
 pub mod tray;
 pub mod util;

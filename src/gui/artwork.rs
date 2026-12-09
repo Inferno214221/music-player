@@ -10,14 +10,14 @@ use dioxus::{
     desktop::{
         RequestAsyncResponder,
         use_asset_handler,
-        wry::http::{Response, StatusCode},
+        wry::http::{Response, StatusCode, Uri},
     },
     prelude::*,
 };
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 
 use super::icons::{Icon, ThemeIcon};
-use crate::cover::EmbeddedCover;
+use crate::{cover::EmbeddedCover, thumbnail::{ThumbnailSize, Thumbnails}};
 
 /// A directory that images are served from, each by its own asset handler.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -69,6 +69,8 @@ impl Source {
 pub(super) struct Artwork {
     source: Source,
     root: Arc<Path>,
+    /// Thumbnails of the source's images, if it has them.
+    thumbnails: Option<Thumbnails>,
 }
 
 impl Artwork {
@@ -76,11 +78,12 @@ impl Artwork {
     const ESCAPED: &AsciiSet =
         &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
 
-    /// Serves images from within `root`, for as long as the calling component exists.
-    pub(super) fn use_handler(source: Source, root: Arc<Path>) {
-        let artwork = Artwork { source, root };
+    /// Serves images from within `root`, for as long as the calling component exists. With
+    /// `thumbnails`, a URL that asks for a size, such as `?size=192`, gets the image's thumbnail.
+    pub(super) fn use_handler(source: Source, root: Arc<Path>, thumbnails: Option<Thumbnails>) {
+        let artwork = Artwork { source, root, thumbnails };
         use_asset_handler(source.handler(), move |request, responder| {
-            artwork.respond(request.uri().path(), responder);
+            artwork.respond(request.uri(), responder);
         });
     }
 
@@ -110,21 +113,49 @@ impl Artwork {
     ///
     /// This is decided from the path alone. Canonicalising would break libraries that contain
     /// symlinks, because their targets can be elsewhere.
+    #[cfg(test)]
     fn resolve(&self, url_path: &str) -> Option<PathBuf> {
+        self.relative(url_path).map(|path| self.root.join(path))
+    }
+
+    /// The same as [`Artwork::resolve`], but relative to the source's directory.
+    fn relative(&self, url_path: &str) -> Option<PathBuf> {
         let encoded = url_path.strip_prefix('/')?
             .strip_prefix(self.source.handler())?
             .strip_prefix('/')?;
         let decoded = percent_decode_str(encoded).decode_utf8().ok()?;
         let path = Path::new(decoded.as_ref());
         let is_inside = path.components().all(|part| matches!(part, Component::Normal(_)));
-        (is_inside && self.source.serves(path)).then(|| self.root.join(path))
+        (is_inside && self.source.serves(path)).then(|| path.to_path_buf())
     }
 
-    fn respond(&self, url_path: &str, responder: RequestAsyncResponder) {
-        let (resolved, source) = (self.resolve(url_path), self.source);
+    /// The size that a URL's query asks for. Any other size is ignored, and gets the original.
+    fn size(query: Option<&str>) -> Option<ThumbnailSize> {
+        let pixels = query?.split('&').find_map(|pair| pair.strip_prefix("size="))?;
+        ThumbnailSize::from_pixels(pixels.parse().ok()?)
+    }
+
+    /// The file to serve for the image at `path`, relative to the source's directory: its
+    /// thumbnail at `size`, if the source has them, or else the image itself.
+    ///
+    /// This can make a thumbnail, so it never runs on the UI thread.
+    fn file(&self, path: &Path, size: Option<ThumbnailSize>) -> PathBuf {
+        if let (Some(thumbnails), Some(size)) = (&self.thumbnails, size) {
+            match thumbnails.serve(path, size) {
+                Ok(file) => return file,
+                Err(error) => eprintln!("can't make a thumbnail of {}: {error}", path.display()),
+            }
+        }
+        self.root.join(path)
+    }
+
+    fn respond(&self, uri: &Uri, responder: RequestAsyncResponder) {
+        let (relative, size) = (self.relative(uri.path()), Self::size(uri.query()));
+        let artwork = self.clone();
         // Handlers run on the UI thread, so reading the file must not.
         tokio::task::spawn_blocking(move || {
-            let response = match resolved.and_then(|path| source.read(&path)) {
+            let file = relative.map(|path| artwork.file(&path, size));
+            let response = match file.and_then(|path| artwork.source.read(&path)) {
                 Some((bytes, Some(mime))) => Response::builder().header("Content-Type", mime).body(bytes),
                 // The webview works out the type itself.
                 Some((bytes, None)) => Response::builder().body(bytes),
@@ -178,13 +209,23 @@ mod tests {
     use std::path::Path;
 
     use super::{Artwork, Source};
+    use crate::thumbnail::ThumbnailSize;
 
     fn artwork() -> Artwork {
-        Artwork { source: Source::Library, root: Path::new("/library").into() }
+        Artwork { source: Source::Library, root: Path::new("/library").into(), thumbnails: None }
     }
 
     fn playlists() -> Artwork {
-        Artwork { source: Source::Playlists, root: Path::new("/data/playlists").into() }
+        Artwork { source: Source::Playlists, root: Path::new("/data/playlists").into(), thumbnails: None }
+    }
+
+    #[test]
+    fn only_known_sizes_are_asked_for() {
+        assert_eq!(Artwork::size(Some("size=192")), Some(ThumbnailSize::Small));
+        assert_eq!(Artwork::size(Some("v=5&size=64")), Some(ThumbnailSize::Tiny));
+        assert_eq!(Artwork::size(Some("size=100")), None);
+        assert_eq!(Artwork::size(Some("v=5")), None);
+        assert_eq!(Artwork::size(None), None);
     }
 
     #[test]
@@ -207,7 +248,7 @@ mod tests {
 
     #[test]
     fn embedded_covers_are_served_by_their_tracks() {
-        let embedded = Artwork { source: Source::Embedded, root: Path::new("/library").into() };
+        let embedded = Artwork { source: Source::Embedded, root: Path::new("/library").into(), thumbnails: None };
         let track = Path::new("A/X/1 - Song.flac");
         assert_eq!(embedded.resolve(&Artwork::url(Source::Embedded, track)), Some(Path::new("/library").join(track)));
         assert_eq!(embedded.resolve(&Artwork::url(Source::Embedded, Path::new("A/X/cover.jpg"))), None);

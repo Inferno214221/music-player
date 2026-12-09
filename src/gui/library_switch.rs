@@ -5,7 +5,7 @@ use std::{path::{self, Path, PathBuf}, sync::{Arc, Mutex}};
 use dioxus::{core::spawn_forever, prelude::*};
 
 use super::{Remote, library::{LibrarySettings, SharedLibrary, lock}, navigation::Tab, notices::NoticeList, sorting::SavedSorts};
-use crate::{app_data::{KnownLibrary, Libraries, Settings}, history::History, library::Library, player::Command, playlist::PlaylistFile, query::QueryFile, scanned_library::ScannedLibrary, storage};
+use crate::{app_data::{KnownLibrary, Libraries, Settings}, history::History, library::Library, player::Command, playlist::PlaylistFile, query::QueryFile, scanned_library::ScannedLibrary, storage, thumbnail::Thumbnails};
 
 /// The library that is open, as the interface has it. Cheap to clone.
 #[derive(Clone)]
@@ -18,6 +18,8 @@ pub(super) struct LibrarySession {
     pub(super) playlists: Arc<Path>,
     /// The directory of the library's queries, which also has their images.
     pub(super) queries: Arc<Path>,
+    /// The thumbnails of the library's images, in its data directory.
+    pub(super) thumbnails: Thumbnails,
     /// The library's own settings, rather than those shared between libraries.
     pub(super) settings: LibrarySettings,
     /// The tab that was open last, which the library opens on.
@@ -40,6 +42,7 @@ impl LibrarySession {
         };
         let playlists = PlaylistFile::dir(library.data_dir()).into();
         let queries = QueryFile::dir(library.data_dir()).into();
+        let thumbnails = Thumbnails::new(Arc::clone(&root), library.data_dir());
         let mut settings = Settings::open_library(library.data_dir())?;
         let (tab, sorts) = (Tab::load(&mut settings), SavedSorts::load(&mut settings));
         Ok(LibrarySession {
@@ -48,6 +51,7 @@ impl LibrarySession {
             name,
             playlists,
             queries,
+            thumbnails,
             settings: LibrarySettings::new(settings),
             tab,
             sorts,
