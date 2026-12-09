@@ -1,11 +1,12 @@
 use std::fmt::Display;
 
 use dioxus::prelude::*;
+use notify_rust::{Notification, Urgency};
+use tokio::sync::mpsc;
 
-use super::icons::{Icon, ThemeIcon};
 use crate::player;
 
-/// How serious a notice is, which decides its colour.
+/// How serious a notice is, which decides its urgency and icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Level {
     /// Something that happened as asked, such as tracks being added to a playlist.
@@ -30,34 +31,49 @@ impl From<&player::Notice> for Level {
 }
 
 impl Level {
-    fn class(self) -> &'static str {
+    /// Servers usually keep critical notifications until they are dismissed, and time out the rest.
+    fn urgency(self) -> Urgency {
         match self {
-            Level::Info => "info",
-            Level::Warning => "warning",
-            Level::Error => "error",
+            Level::Info => Urgency::Low,
+            Level::Warning => Urgency::Normal,
+            Level::Error => Urgency::Critical,
+        }
+    }
+
+    fn icon(self) -> &'static str {
+        match self {
+            Level::Info => "dialog-information",
+            Level::Warning => "dialog-warning",
+            Level::Error => "dialog-error",
         }
     }
 }
 
-/// Something that the user is told about, until it is dismissed.
+/// Something that the user is told about, as a desktop notification.
 struct Notice {
-    id: u64,
     level: Level,
     text: String,
 }
 
-/// The notices that haven't been dismissed, oldest first. Cheap to copy.
-#[derive(Clone, Copy)]
-pub(super) struct NoticeList {
-    notices: Signal<Vec<Notice>>,
-    next_id: CopyValue<u64>,
-}
-
-impl Default for NoticeList {
-    fn default() -> Self {
-        NoticeList { notices: Signal::new(Vec::new()), next_id: CopyValue::new(0) }
+impl Notice {
+    /// Shows the notice, or prints it if no notification server can be reached.
+    async fn show(self) {
+        let shown = Notification::new()
+            .appname("Music Player")
+            .summary(&self.text)
+            .icon(self.level.icon())
+            .urgency(self.level.urgency())
+            .show_async()
+            .await;
+        if let Err(error) = shown {
+            eprintln!("{}, and can't show it as a notification: {error}", self.text);
+        }
     }
 }
+
+/// Sends notices to be shown, in the order they were made. Cheap to copy.
+#[derive(Clone, Copy)]
+pub(super) struct NoticeList(CopyValue<mpsc::UnboundedSender<Notice>>);
 
 /// Text with its first letter in upper case. Messages are often built from errors, whose text starts
 /// in lower case, as is usual in Rust, but they are shown in sentence case.
@@ -70,11 +86,26 @@ pub(super) fn sentence_case(text: &str) -> String {
 }
 
 impl NoticeList {
+    /// Starts showing notices, for as long as the component exists.
+    pub(super) fn use_new() -> Self {
+        use_hook(|| {
+            let (sender, mut receiver) = mpsc::unbounded_channel::<Notice>();
+            spawn(async move {
+                while let Some(notice) = receiver.recv().await {
+                    notice.show().await;
+                }
+            });
+            NoticeList(CopyValue::new(sender))
+        })
+    }
+
     /// Adds a notice, in sentence case.
     pub(super) fn push(&mut self, level: Level, text: String) {
-        let id = *self.next_id.read();
-        *self.next_id.write() += 1;
-        self.notices.write().push(Notice { id, level, text: sentence_case(&text) });
+        let notice = Notice { level, text: sentence_case(&text) };
+        // The receiver lives as long as the window, so this only fails as the app exits.
+        if let Err(mpsc::error::SendError(notice)) = self.0.read().send(notice) {
+            eprintln!("{}", notice.text);
+        }
     }
 
     pub(super) fn info(&mut self, text: String) {
@@ -94,43 +125,6 @@ impl NoticeList {
     pub(super) fn scan_problems(&mut self, problems: impl IntoIterator<Item = impl Display>) {
         for problem in problems {
             self.warn(format!("scan: {problem}"));
-        }
-    }
-
-    fn dismiss(&mut self, id: u64) {
-        self.notices.write().retain(|notice| notice.id != id);
-    }
-
-    fn clear(&mut self) {
-        self.notices.write().clear();
-    }
-}
-
-#[component]
-pub(super) fn Notices() -> Element {
-    let mut list = use_context::<NoticeList>();
-    let notices = list.notices.read();
-    if notices.is_empty() {
-        return rsx! {};
-    }
-    rsx! {
-        div { class: "notices",
-            if notices.len() > 1 {
-                button { class: "dismiss-all", onclick: move |_| list.clear(), "Dismiss All" }
-            }
-            for notice in notices.iter() {
-                div { key: "{notice.id}", class: "notice {notice.level.class()}",
-                    span { "{notice.text}" }
-                    button {
-                        title: "Dismiss",
-                        onclick: {
-                            let id = notice.id;
-                            move |_| list.dismiss(id)
-                        },
-                        ThemeIcon { icon: Icon::Close }
-                    }
-                }
-            }
         }
     }
 }

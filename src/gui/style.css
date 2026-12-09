@@ -1302,53 +1302,6 @@ input[type="range"] {
     text-align: left;
 }
 
-/* Notices, as a popup at the bottom right */
-
-.notices {
-    position: fixed;
-    right: 16px;
-    bottom: 16px;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 6px;
-    max-width: 360px;
-    max-height: 50vh;
-    overflow-y: auto;
-    background-color: var(--inf-grey2);
-    padding: 8px;
-    border-radius: 8px;
-    box-shadow: 0 2px 8px #000c;
-}
-
-.notice {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 8px 8px 12px;
-    border-radius: 6px;
-    font-size: 0.9em;
-}
-
-/* Coloured by how serious they are. */
-.notice.info {
-    background-color: var(--inf-grey4);
-}
-
-.notice.warning {
-    background-color: #2a2010;
-}
-
-.notice.error {
-    background-color: #3a1418;
-}
-
-.dismiss-all {
-    font-size: 0.85em;
-    color: var(--inf-white2);
-}
-
 /* The library selection screen, in place of the sidebar and the content area. */
 
 .library-selection {

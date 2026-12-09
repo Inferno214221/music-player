@@ -43,7 +43,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedSettings, library_drag::LibraryDrag, library_selection::LibrarySelection, library_switch::{LibrarySession, LibrarySwitch}, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, Notices, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::Sorts, window_geometry::{WindowGeometry, WindowTracker}};
+use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedSettings, library_drag::LibraryDrag, library_selection::LibrarySelection, library_switch::{LibrarySession, LibrarySwitch}, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::Sorts, window_geometry::{WindowGeometry, WindowTracker}};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -259,7 +259,7 @@ fn App() -> Element {
     let state = use_watch(|| session.player.state());
     let position = use_watch(|| session.player.position());
     use_context_provider(|| Live { state, position });
-    let mut notices = use_context_provider(NoticeList::default);
+    let mut notices = use_context_provider(NoticeList::use_new);
     let switch = use_context_provider(|| {
         let libraries = Arc::clone(&session.libraries);
         LibrarySwitch::new(session.library.clone(), libraries, remote, notices)
@@ -325,7 +325,6 @@ fn App() -> Element {
                 },
                 None => rsx! { LibrarySelection {} },
             }
-            Notices {}
         }
     }
 }
