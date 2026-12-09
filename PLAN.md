@@ -538,7 +538,7 @@ Not reused:
     1. Making and caching thumbnails, and serving them from the artwork handler when a size is asked for. Tests. Thumbnails are also turned by their original's EXIF orientation, as they don't keep it. (done 2026-12-09)
     2. Images asking for their size, showing the original until the thumbnail has loaded. (done 2026-12-09)
     3. Removing stale thumbnails during scans. Tests. (done 2026-12-09)
-13. **Desktop notifications**: notices sent as desktop notifications, through the freedesktop notification service on D-Bus, replacing the popup in the window. Decided 2026-12-09:
+13. **Desktop notifications** (done 2026-12-09): notices sent as desktop notifications, through the freedesktop notification service on D-Bus, replacing the popup in the window. Decided 2026-12-09:
     - Every notice becomes a notification, whether the window is shown or hidden. The popup, its Dismiss and Dismiss All buttons, and its styles are removed.
     - Notifications are sent with `notify-rust`, which uses zbus 5, as `ksni` does.
     - Urgency follows the level: information is low, warnings normal and errors critical. Timeouts are left to the notification server, which usually keeps critical notifications until they are dismissed.
@@ -551,7 +551,7 @@ Not reused:
 
     Steps, checking in after each:
     1. Sending notices as desktop notifications, with urgency by level, and removing the popup. Scan problems are still sent one each. (done 2026-12-09)
-    2. Grouping a scan's problems by album, then artist, then the rest. Tests.
+    2. Grouping a scan's problems by album, then artist, then the rest. Tests. (done 2026-12-09)
 
 ### Future, low priority
 
