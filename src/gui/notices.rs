@@ -1,10 +1,8 @@
-use std::fmt::Display;
-
 use dioxus::prelude::*;
 use notify_rust::{Notification, Urgency};
 use tokio::sync::mpsc;
 
-use crate::player;
+use crate::{library::{ProblemGroup, Subject}, player, util};
 
 /// How serious a notice is, which decides its urgency and icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,19 +51,24 @@ impl Level {
 struct Notice {
     level: Level,
     text: String,
+    /// Plain text, with a line for each detail.
+    body: Option<String>,
 }
 
 impl Notice {
     /// Shows the notice, or prints it if no notification server can be reached.
     async fn show(self) {
-        let shown = Notification::new()
+        let mut notification = Notification::new();
+        notification
             .appname("Music Player")
             .summary(&self.text)
             .icon(self.level.icon())
-            .urgency(self.level.urgency())
-            .show_async()
-            .await;
-        if let Err(error) = shown {
+            .urgency(self.level.urgency());
+        if let Some(body) = &self.body {
+            // Servers may read the body as markup, unlike the summary.
+            notification.body(&util::escape_markup(body));
+        }
+        if let Err(error) = notification.show_async().await {
             eprintln!("{}, and can't show it as a notification: {error}", self.text);
         }
     }
@@ -101,7 +104,10 @@ impl NoticeList {
 
     /// Adds a notice, in sentence case.
     pub(super) fn push(&mut self, level: Level, text: String) {
-        let notice = Notice { level, text: sentence_case(&text) };
+        self.send(Notice { level, text: sentence_case(&text), body: None });
+    }
+
+    fn send(&self, notice: Notice) {
         // The receiver lives as long as the window, so this only fails as the app exits.
         if let Err(mpsc::error::SendError(notice)) = self.0.read().send(notice) {
             eprintln!("{}", notice.text);
@@ -120,11 +126,19 @@ impl NoticeList {
         self.push(Level::Error, text);
     }
 
-    /// A warning for each problem that a scan found. Most start with a path, which keeps its case
-    /// after the prefix.
-    pub(super) fn scan_problems(&mut self, problems: impl IntoIterator<Item = impl Display>) {
-        for problem in problems {
-            self.warn(format!("scan: {problem}"));
+    /// A warning for each album, artist or the rest that a scan found problems with, listing them.
+    pub(super) fn scan_problems(&mut self, groups: &[ProblemGroup]) {
+        for ProblemGroup { subject, details } in groups {
+            let count = match details.len() {
+                1 => "1 problem".to_owned(),
+                count => format!("{count} problems"),
+            };
+            let text = match subject {
+                Subject::Album(album) => format!("Scan: {album}, {count}"),
+                Subject::Artist(artist) => format!("Scan: {artist}, {count}"),
+                Subject::Other => "Scan: other problems".to_owned(),
+            };
+            self.send(Notice { level: Level::Warning, text, body: Some(details.join("\n")) });
         }
     }
 }

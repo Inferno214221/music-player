@@ -5,7 +5,7 @@ use std::{path::{self, Path, PathBuf}, sync::{Arc, Mutex}};
 use dioxus::{core::spawn_forever, prelude::*};
 
 use super::{Remote, library::{LibrarySettings, SharedLibrary, lock}, navigation::Tab, notices::NoticeList, sorting::SavedSorts};
-use crate::{app_data::{KnownLibrary, Libraries, Settings}, history::History, library::Library, player::Command, playlist::PlaylistFile, query::QueryFile, scanned_library::ScannedLibrary, storage, thumbnail::Thumbnails};
+use crate::{app_data::{KnownLibrary, Libraries, Settings}, history::History, library::{Library, ProblemGroup}, player::Command, playlist::PlaylistFile, query::QueryFile, scanned_library::ScannedLibrary, storage, thumbnail::Thumbnails};
 
 /// The library that is open, as the interface has it. Cheap to clone.
 #[derive(Clone)]
@@ -136,7 +136,7 @@ impl LibrarySwitch {
                 Ok(report) => {
                     print!("{report}");
                     notices.info("library rescanned".to_owned());
-                    notices.scan_problems(&report.problems);
+                    notices.scan_problems(&ProblemGroup::group(&report.problems));
                     self.rescans += 1;
                 },
                 Err(error) => notices.error(format!("can't rescan the library: {error}")),
@@ -251,7 +251,7 @@ impl LibrarySwitch {
             match opened {
                 Ok(Ok((session, player, report))) => {
                     print!("{report}");
-                    notices.scan_problems(&report.problems);
+                    notices.scan_problems(&ProblemGroup::group(&report.problems));
                     self.remote.send(Command::OpenLibrary(Box::new(player)));
                     self.open.set(Some(session));
                     // It may have been added.

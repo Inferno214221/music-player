@@ -38,7 +38,7 @@ use crate::{
     app_data::{AppDir, Libraries, Settings},
     cover::CoverCache,
     history::History,
-    library::{Library, Problem},
+    library::{Library, Problem, ProblemGroup},
     player::{Command, Commands, Player, PlayerState},
     storage,
 };
@@ -124,7 +124,7 @@ struct Session {
     /// The library open at startup, if any.
     library: Option<LibrarySession>,
     /// What the scan of the library open at startup found.
-    problems: Arc<[String]>,
+    problems: Arc<[ProblemGroup]>,
     /// Why the last library open couldn't be reopened, if it couldn't.
     error: Option<String>,
 }
@@ -134,7 +134,7 @@ struct Session {
 /// The interface reads the settings through a connection other than the player's.
 pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), storage::Error> {
     let Startup { library, problems, error, mut libraries } = startup;
-    let problems = problems.iter().map(ToString::to_string).collect();
+    let problems = ProblemGroup::group(&problems).into();
     let mut settings = Settings::open(app_dir)?;
     let library = match library {
         Some((library, history)) => {
@@ -281,7 +281,7 @@ fn App() -> Element {
     };
 
     use_hook(|| {
-        notices.scan_problems(session.problems.iter());
+        notices.scan_problems(&session.problems);
         if let Some(error) = session.error.clone() {
             notices.error(error);
         }
