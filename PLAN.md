@@ -534,7 +534,7 @@ Not reused:
     - An image measures itself in the webview, and the size is a query parameter in its URL, such as `?size=192`.
 
     Steps (approved 2026-12-09), checking in after each:
-    1. Making and caching thumbnails, and serving them from the artwork handler when a size is asked for. Tests.
+    1. Making and caching thumbnails, and serving them from the artwork handler when a size is asked for. Tests. Thumbnails are also turned by their original's EXIF orientation, as they don't keep it. (done 2026-12-09)
     2. Images asking for their size, showing the original until the thumbnail has loaded.
     3. Removing stale thumbnails during scans. Tests.
 
