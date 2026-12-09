@@ -245,7 +245,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - The window is a **sidebar** on the left, the same on every page, and a **content area** on the right, which changes as the user navigates.
 - The sidebar is resized by dragging its edge, from 360 px up to half the window. Its width is saved in `state.sqlite` when a drag ends. The cover fills its width.
 - The sidebar holds the now-playing panel, with the queue below it filling the rest of its height.
-- **Notices** from the player are a small popup at the bottom right of the window, shown until dismissed. They are coloured by level: information, such as tracks being added to a playlist, warnings, such as a track being skipped, and errors.
+- **Notices** are desktop notifications, sent through the freedesktop notification service, whether the window is shown or hidden. They have levels: information, such as tracks being added to a playlist, warnings, such as a track being skipped, and errors (see milestone 13). Until milestone 13, they were a small popup at the bottom right of the window, shown until dismissed.
 
 ### Now-playing panel
 
@@ -428,6 +428,7 @@ The layout drops regions as the window gets smaller:
 | Tags | `lofty` 0.25 | Confirmed. Reads every file. FLAC values match `metaflac`, but MP3 values were only looked over |
 | Media keys | `mpris-server` 0.11, with its `tokio` feature | Confirmed with real keys. Use `Server`, as `Player` is not `Send` |
 | Async runtime | Tokio, through Dioxus | Enabled by default in Dioxus desktop 0.7.10 |
+| Notifications | `notify-rust` 4.19 | Proposed for milestone 13 |
 
 The native Dioxus renderer is not proposed because Blitz, which it uses, is pre-alpha.
 
@@ -537,6 +538,20 @@ Not reused:
     1. Making and caching thumbnails, and serving them from the artwork handler when a size is asked for. Tests. Thumbnails are also turned by their original's EXIF orientation, as they don't keep it. (done 2026-12-09)
     2. Images asking for their size, showing the original until the thumbnail has loaded. (done 2026-12-09)
     3. Removing stale thumbnails during scans. Tests. (done 2026-12-09)
+13. **Desktop notifications**: notices sent as desktop notifications, through the freedesktop notification service on D-Bus, replacing the popup in the window. Decided 2026-12-09:
+    - Every notice becomes a notification, whether the window is shown or hidden. The popup, its Dismiss and Dismiss All buttons, and its styles are removed.
+    - Notifications are sent with `notify-rust`, which uses zbus 5, as `ksni` does.
+    - Urgency follows the level: information is low, warnings normal and errors critical. Timeouts are left to the notification server, which usually keeps critical notifications until they are dismissed.
+    - Notices stay in sentence case. If a notification can't be sent, its text is printed instead.
+    - A scan's problems are grouped, rather than sent one each:
+      - One notification for each album with problems, summarised as "Scan: Artist/Album, 3 problems". The body lists every problem, without the album's path in front. Long lists are left for the server to cut off.
+      - Problems that belong to an artist rather than one album, such as its tracks disagreeing on the artist's name, get one notification for each artist, in the same form.
+      - Anything left, such as misplaced or unreadable files and two directories holding the same album, goes in one "Scan: other problems" notification.
+      - Every problem is still printed, as now.
+
+    Steps, checking in after each:
+    1. Sending notices as desktop notifications, with urgency by level, and removing the popup. Scan problems are still sent one each.
+    2. Grouping a scan's problems by album, then artist, then the rest. Tests.
 
 ### Future, low priority
 
