@@ -4,6 +4,18 @@ pub fn into_boxed_error(err: impl Error + Send + Sync + 'static) -> Box<dyn Erro
     Box::new(err) as Box<dyn Error + Send + Sync>
 }
 
+/// An error with each of its sources, joined by colons, for errors whose own text leaves out the
+/// cause.
+pub fn with_sources(error: &(dyn Error + 'static)) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        write!(text, ": {cause}").expect("writing to a string doesn't fail");
+        source = cause.source();
+    }
+    text
+}
+
 /// The URL of a file, from its absolute path.
 pub fn file_url(path: &Path) -> String {
     let mut url = "file://".to_owned();

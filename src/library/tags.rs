@@ -64,7 +64,8 @@ impl Field {
 
 #[derive(Debug, Display, Error, From)]
 pub enum TagError {
-    #[display("{_0}")]
+    /// Lofty's own text only names the format, so the causes are added.
+    #[display("{}", util::with_sources(_0))]
     File(FileParseError),
     #[display("there are no tags")]
     NoTags,
@@ -371,6 +372,17 @@ mod tests {
             read(&[("ARTIST", "Another")]),
             Err(TagError::Repeated { field: Field::Artist }),
         ));
+    }
+
+    #[test]
+    fn file_errors_give_their_causes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("1.wav");
+        // A LIST chunk too short to have a type.
+        std::fs::write(&path, b"RIFF\x10\0\0\0WAVELIST\x02\0\0\0\0\0").unwrap();
+        let error = TrackTags::read_wav(&path).unwrap_err().to_string();
+        assert!(error.starts_with("failed to parse Wav file: "), "{error}");
+        assert!(error.contains("invalid item size"), "{error}");
     }
 
     #[test]
