@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, fs::File, io::BufReader, path::Path, str::FromStr};
 
 use derive_more::{Display, Error, From};
-use lofty::{config::ParseOptions, error::FileParseError, file::{AudioFile, TaggedFile, TaggedFileExt}, flac::FlacFile, iff::wav::WavFile, mpeg::MpegFile, ogg::tag::VorbisComments, tag::{ItemKey, Tag}};
+use lofty::{config::{GlobalOptions, ParseOptions}, error::{AllocationError, FileParseError}, file::{AudioFile, TaggedFile, TaggedFileExt}, flac::FlacFile, iff::wav::WavFile, mpeg::MpegFile, ogg::tag::VorbisComments, tag::{ItemKey, Tag}};
 
 use crate::{model::{ArcStr, Date, Duration, OptionU16}, util};
 
@@ -66,7 +66,14 @@ impl Field {
 pub enum TagError {
     /// Lofty's own text only names the format, so the causes are added.
     #[display("{}", util::with_sources(_0))]
+    #[from(ignore)]
     File(FileParseError),
+    #[display(
+        "they are larger than the {} MiB that can be read, probably because of a large embedded \
+         image",
+        GlobalOptions::DEFAULT_ALLOCATION_LIMIT / (1024 * 1024),
+    )]
+    TooLarge,
     #[display("there are no tags")]
     NoTags,
     #[display("the {field} tag is missing")]
@@ -75,6 +82,20 @@ pub enum TagError {
     #[display("the {field} tag has more than one value")]
     #[from(ignore)]
     Repeated { field: Field },
+}
+
+impl From<FileParseError> for TagError {
+    /// Lofty refuses allocations over its limit, which only very large tags need.
+    fn from(error: FileParseError) -> Self {
+        let mut source: Option<&(dyn std::error::Error + 'static)> = Some(&error);
+        while let Some(cause) = source {
+            if matches!(cause.downcast_ref(), Some(AllocationError::LimitExceeded)) {
+                return TagError::TooLarge;
+            }
+            source = cause.source();
+        }
+        TagError::File(error)
+    }
 }
 
 /// An optional tag that was left empty, because its value can't be used.
@@ -383,6 +404,21 @@ mod tests {
         let error = TrackTags::read_wav(&path).unwrap_err().to_string();
         assert!(error.starts_with("failed to parse Wav file: "), "{error}");
         assert!(error.contains("invalid item size"), "{error}");
+    }
+
+    #[test]
+    fn tags_over_the_limit_are_too_large() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("1.wav");
+        // An ID3 chunk that says it's 32 MiB, followed by that much, so its size is plausible.
+        let size = 32 * 1024 * 1024_u32;
+        let mut wav = b"RIFF".to_vec();
+        wav.extend((size + 12).to_le_bytes());
+        wav.extend(b"WAVEid3 ");
+        wav.extend(size.to_le_bytes());
+        wav.resize(wav.len() + size as usize, 0);
+        std::fs::write(&path, wav).unwrap();
+        assert!(matches!(TrackTags::read_wav(&path), Err(TagError::TooLarge)));
     }
 
     #[test]
