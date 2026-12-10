@@ -55,7 +55,7 @@ impl Source {
         match self {
             Source::Embedded => {
                 path.extension().and_then(|extension| extension.to_str())
-                    .is_some_and(|extension| matches!(extension, "flac" | "mp3"))
+                    .is_some_and(|extension| matches!(extension, "flac" | "mp3" | "wav"))
             },
             _ => Artwork::mime(path).is_some(),
         }

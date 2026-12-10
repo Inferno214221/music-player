@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, fs::File, io::BufReader, path::Path, str::FromStr};
 
 use derive_more::{Display, Error, From};
-use lofty::{config::ParseOptions, error::FileParseError, file::{AudioFile, TaggedFileExt}, flac::FlacFile, mpeg::MpegFile, ogg::tag::VorbisComments, tag::{ItemKey, Tag}};
+use lofty::{config::ParseOptions, error::FileParseError, file::{AudioFile, TaggedFile, TaggedFileExt}, flac::FlacFile, iff::wav::WavFile, mpeg::MpegFile, ogg::tag::VorbisComments, tag::{ItemKey, Tag}};
 
 use crate::{model::{ArcStr, Date, Duration, OptionU16}, util};
 
@@ -212,9 +212,18 @@ impl TrackTags {
     }
 
     pub fn read_mp3(path: &Path) -> Result<Self, TagError> {
-        let file = MpegFile::read_from(&mut Self::open(path)?, Self::options())?;
+        Self::read_id3v2::<MpegFile>(path)
+    }
+
+    /// Only the ID3v2 chunk is read, as RIFF INFO has no Album Artist.
+    pub fn read_wav(path: &Path) -> Result<Self, TagError> {
+        Self::read_id3v2::<WavFile>(path)
+    }
+
+    /// Reads a file whose primary tag is ID3v2, through the generic `Tag`.
+    fn read_id3v2<F: AudioFile + Into<TaggedFile>>(path: &Path) -> Result<Self, TagError> {
+        let file: TaggedFile = F::read_from(&mut Self::open(path)?, Self::options())?.into();
         let duration = file.properties().duration().into();
-        let file = lofty::file::TaggedFile::from(file);
         let tag = file.primary_tag().ok_or(TagError::NoTags)?;
         Self::from_source(tag, duration)
     }

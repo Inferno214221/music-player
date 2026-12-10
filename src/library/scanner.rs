@@ -8,13 +8,21 @@ use crate::model::{Album, AlbumDir, ArcStr, Artist, ArtistDir, Track, TrackPath,
 enum FileKind {
     Flac,
     Mp3,
+    Wav,
     Tracklist,
 }
 
 impl FileKind {
+    const EXTENSIONS: [(&str, FileKind); 4] = [
+        ("flac", FileKind::Flac),
+        ("mp3", FileKind::Mp3),
+        ("wav", FileKind::Wav),
+        ("m3u", FileKind::Tracklist),
+    ];
+
     fn of(name: &str) -> Option<Self> {
         let extension = Path::new(name).extension()?.to_str()?;
-        [("flac", FileKind::Flac), ("mp3", FileKind::Mp3), ("m3u", FileKind::Tracklist)]
+        Self::EXTENSIONS
             .into_iter()
             .find_map(|(known, kind)| extension.eq_ignore_ascii_case(known).then_some(kind))
     }
@@ -168,6 +176,7 @@ impl Scanner<'_> {
             let tags = match FileKind::of(name) {
                 Some(FileKind::Flac) => TrackTags::read_flac(&full_path),
                 Some(FileKind::Mp3) => TrackTags::read_mp3(&full_path),
+                Some(FileKind::Wav) => TrackTags::read_wav(&full_path),
                 Some(FileKind::Tracklist) | None => continue,
             };
             match tags {
