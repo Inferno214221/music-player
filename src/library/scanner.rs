@@ -27,10 +27,23 @@ struct Listing {
     files: BTreeSet<String>,
 }
 
+/// The names an image can have, in order of preference. Photos may be PNGs as well as JPEGs, but
+/// images that need transparency are only PNGs.
+struct ArtworkNames;
+
+impl ArtworkNames {
+    const COVER: &[&str] = &["cover.jpg", "cover.png"];
+    const MUG: &[&str] = &["mug.jpg", "mug.png"];
+    const BACKGROUND: &[&str] = &["bg.jpg", "bg.png"];
+    const STYLISED_NAME: &[&str] = &["text.png"];
+    const ICON: &[&str] = &["icon.png"];
+}
+
 impl Listing {
-    /// The path of a file, if it is in the directory.
-    fn artwork(&self, dir: &str, name: &str) -> Option<crate::model::PathBuf> {
-        self.files.contains(name).then(|| PathBuf::from(format!("{dir}/{name}")).into())
+    /// The path of the first of `names` that is in the directory, if any.
+    fn artwork(&self, dir: &str, names: &[&str]) -> Option<crate::model::PathBuf> {
+        let name = names.iter().find(|name| self.files.contains(**name))?;
+        Some(PathBuf::from(format!("{dir}/{name}")).into())
     }
 }
 
@@ -127,10 +140,10 @@ impl Scanner<'_> {
         self.scan.artists.push(Artist {
             name,
             sort_name,
-            mug: artwork("mug.jpg"),
-            background: artwork("bg.jpg"),
-            stylised_name: artwork("text.png"),
-            icon: artwork("icon.png"),
+            mug: artwork(ArtworkNames::MUG),
+            background: artwork(ArtworkNames::BACKGROUND),
+            stylised_name: artwork(ArtworkNames::STYLISED_NAME),
+            icon: artwork(ArtworkNames::ICON),
             artist_dir,
         });
     }
@@ -174,7 +187,7 @@ impl Scanner<'_> {
         let track_count = default_count.unwrap_or(track_paths.len());
         self.scan.albums.push(ScannedAlbum {
             album: Album {
-                cover: listing.artwork(album_dir.as_str(), "cover.jpg"),
+                cover: listing.artwork(album_dir.as_str(), ArtworkNames::COVER),
                 album_dir,
                 artist_dir: artist_dir.clone(),
                 title,

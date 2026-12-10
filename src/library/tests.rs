@@ -331,6 +331,30 @@ fn finds_artwork_with_fallbacks() {
 }
 
 #[test]
+fn photos_may_be_pngs_but_jpegs_are_preferred() {
+    let fixture = Fixture::new();
+    fixture.track("A/X/1.flac", &[("ALBUMARTIST", "A")])
+        .track("B/Y/1.flac", &[("ALBUMARTIST", "B")])
+        .write("A/X/cover.png", "")
+        .write("A/mug.png", "")
+        .write("A/bg.jpg", "")
+        .write("A/bg.png", "")
+        .write("B/text.jpg", "")
+        .write("B/icon.jpg", "");
+    let (mut library, _) = fixture.scan();
+    let artists = library.artists().unwrap();
+    let path = |image: Option<&crate::model::PathBuf>| image.map(|image| image.as_path().to_owned());
+    let a = &artists[0];
+    assert_eq!(path(a.mug()), Some("A/mug.png".into()));
+    assert_eq!(path(a.background()), Some("A/bg.jpg".into()));
+    let cover = library.albums(a.dir()).unwrap()[0].cover().map(|cover| cover.to_path_buf());
+    assert_eq!(cover, Some("A/X/cover.png".into()));
+    // Images that need transparency are only PNGs.
+    let b = &artists[1];
+    assert_eq!((path(b.stylised_name()), path(b.icon()), path(b.mug())), (None, None, None));
+}
+
+#[test]
 fn rescans_replace_every_row() {
     let fixture = Fixture::new();
     fixture.track("A/X/1.flac", &[]).track("A/X/2.flac", &[]).write("A/X/X.m3u", "1.flac\n2.flac");
