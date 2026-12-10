@@ -13,7 +13,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 ## Library
 
 - A library is all the music the app has access to, and maps one to one to a directory.
-- The layout is `Artist/Album/file`. Formats are FLAC and MP3.
+- The layout is `Artist/Album/file`. Formats are FLAC and MP3, and WAV from milestone 14.
 - The app has no knowledge of symlinks: paths are used as seen and never canonicalised.
 - MusicBrainz IDs are not used.
 - Rescans happen when a library is opened and on request. Each is a full rebuild, with no incremental scanning.
@@ -30,7 +30,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 - Track number 0 is valid, and is used for hidden tracks.
 - `DATE` may be missing. It is left empty rather than filled from `ORIGINALDATE`, which is the date of the original release.
 - Tags must allow multiple values (`RELEASETYPE`, `ARTISTS`) and dates of `YYYY`, `YYYY-MM`, `YYYY-MM-DD` or none.
-- FLAC tags are read as Vorbis comments, not through lofty's generic `Tag`, which merges `ORIGINALDATE` and `ORIGINALYEAR`. MP3s use the generic `Tag`.
+- FLAC tags are read as Vorbis comments, not through lofty's generic `Tag`, which merges `ORIGINALDATE` and `ORIGINALYEAR`. MP3s use the generic `Tag`. WAVs use only their ID3v2 chunk, also as a generic `Tag`, as RIFF INFO has no Album Artist.
 
 ### Scan problems
 
@@ -61,6 +61,7 @@ Missing dates and numbers come first, and any remaining ties are by path. Orderi
 
 - Album covers, plus artist mugs, backgrounds stylised names and icons, all from local files.
 - The files are `cover.jpg` for albums, and `mug.jpg`, `bg.jpg`, `text.png` and `icon.png` for artists. `logo.png` isn't used.
+- From milestone 14, each `.jpg` may be a `.png` of the same name instead, such as `cover.png`. With both, the `.jpg` is used, without a report. `text.png` and `icon.png` are only PNGs.
 - Stylised name and icon fall back to each other, and mug falls back to icon, before the placeholder.
 - Any image can be missing, wherever it is used, and gets a placeholder for now.
 - Images are served to the webview by a Dioxus asset handler. It runs on the UI thread, so files are read with `spawn_blocking`.
@@ -552,6 +553,14 @@ Not reused:
     Steps, checking in after each:
     1. Sending notices as desktop notifications, with urgency by level, and removing the popup. Scan problems are still sent one each. (done 2026-12-09)
     2. Grouping a scan's problems by album, then artist, then the rest. Tests. (done 2026-12-09)
+14. **Formats**: PNG artwork in place of JPEG, and WAV tracks. Decided 2026-12-10:
+    - `cover.jpg`, `mug.jpg` and `bg.jpg` may each be a `.png` of the same name instead. If both are present, the `.jpg` is used, silently. `text.png` and `icon.png` don't accept a `.jpg`.
+    - WAVs are scanned and played like FLACs and MP3s. Their tags are read only from the ID3v2 chunk, as a generic `Tag`, like an MP3's. A WAV without one is skipped, with a "no tags" problem.
+    - Embedded covers in WAVs are read from the same chunk.
+
+    Steps, checking in after each:
+    1. PNG artwork for `cover`, `mug` and `bg`. Tests.
+    2. WAV tracks: scanning, tags, playback and embedded covers. Tests.
 
 ### Future, low priority
 
