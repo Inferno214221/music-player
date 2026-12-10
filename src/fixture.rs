@@ -2,6 +2,7 @@
 
 use std::fs;
 
+use lofty::{config::WriteOptions, tag::{ItemKey, Tag, TagExt, TagType}};
 use tempfile::TempDir;
 
 use crate::{app_data::AppDir, library::{Library, ScanReport}};
@@ -32,6 +33,32 @@ impl Flac<'_> {
         flac.extend(&(body.len() as u32).to_be_bytes()[1..]);
         flac.extend(body);
         flac
+    }
+}
+
+/// A second of 16-bit stereo silence at 44.1 kHz, without tags.
+pub struct Wav;
+
+impl Wav {
+    const RATE: u32 = 44_100;
+
+    pub fn bytes() -> Vec<u8> {
+        let data_len = Self::RATE * 4;
+        let mut wav = b"RIFF".to_vec();
+        wav.extend((36 + data_len).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        wav.extend(16_u32.to_le_bytes());
+        // PCM, 2 channels, the rate, bytes per second, bytes per frame and bits per sample.
+        wav.extend(1_u16.to_le_bytes());
+        wav.extend(2_u16.to_le_bytes());
+        wav.extend(Self::RATE.to_le_bytes());
+        wav.extend((Self::RATE * 4).to_le_bytes());
+        wav.extend(4_u16.to_le_bytes());
+        wav.extend(16_u16.to_le_bytes());
+        wav.extend(b"data");
+        wav.extend(data_len.to_le_bytes());
+        wav.resize(wav.len() + data_len as usize, 0);
+        wav
     }
 }
 
@@ -73,6 +100,23 @@ impl Fixture {
             .collect();
         tags.extend(extra);
         self.write(path, Flac(&tags).bytes())
+    }
+
+    /// Writes a WAV with the usual tags in an ID3v2 chunk, which `edit` can change.
+    pub fn wav_track(&self, path: &str, edit: impl FnOnce(&mut Tag)) -> &Self {
+        self.write(path, Wav::bytes());
+        let mut tag = Tag::new(TagType::Id3v2);
+        for (key, value) in [
+            (ItemKey::TrackTitle, "Title"),
+            (ItemKey::AlbumTitle, "Album"),
+            (ItemKey::AlbumArtist, "Artist"),
+            (ItemKey::TrackArtist, "Artist"),
+        ] {
+            tag.insert_text(key, value.to_owned());
+        }
+        edit(&mut tag);
+        tag.save_to_path(self.music.path().join(path), WriteOptions::default()).unwrap();
+        self
     }
 
     pub fn open(&self) -> Library {

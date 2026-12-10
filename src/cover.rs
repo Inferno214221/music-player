@@ -191,8 +191,10 @@ impl EmbeddedCover {
 mod tests {
     use std::{fs, path::{Path, PathBuf}, sync::Arc};
 
-    use super::{CoverCache, CoverCandidates, CoverFile, CoverSource};
-    use crate::{app_data::AppDir, model::TrackPath, player::PlayerState, util};
+    use lofty::picture::{MimeType, Picture, PictureType};
+
+    use super::{CoverCache, CoverCandidates, CoverFile, CoverSource, EmbeddedCover};
+    use crate::{app_data::AppDir, fixture::Fixture, model::TrackPath, player::PlayerState, util};
 
     #[test]
     fn only_the_latest_embedded_cover_is_kept() {
@@ -251,6 +253,21 @@ mod tests {
             CoverSource::Directory.candidates_for(&state),
             Some(CoverCandidates { root, files: Vec::new() }),
         );
+    }
+
+    #[test]
+    fn wavs_have_embedded_covers_in_their_id3v2_chunk() {
+        let fixture = Fixture::new();
+        let png = b"\x89PNG\r\n\x1a\n".to_vec();
+        fixture.wav_track("A/X/1.wav", |tag| {
+            let picture = Picture::unchecked(png.clone())
+                .pic_type(PictureType::CoverFront)
+                .mime_type(MimeType::Png)
+                .build();
+            tag.push_picture(picture);
+        });
+        let cover = EmbeddedCover::read(&fixture.music.path().join("A/X/1.wav")).unwrap();
+        assert_eq!((cover.data, cover.mime.as_deref()), (png, Some("image/png")));
     }
 
     #[test]

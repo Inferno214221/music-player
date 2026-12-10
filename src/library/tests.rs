@@ -1,7 +1,9 @@
 use std::{fs, path::Path};
 
-use super::{AlbumKey, ArtistKey, Library, Problem, SortBy, Sorting};
-use crate::{fixture::Fixture, history::History, model::{AlbumDir, ArtistDir}};
+use lofty::tag::ItemKey;
+
+use super::{AlbumKey, ArtistKey, Library, Problem, SortBy, Sorting, TagError};
+use crate::{fixture::{Fixture, Wav}, history::History, model::{AlbumDir, ArtistDir}};
 
 fn album(library: &mut Library, dir: &str) -> Vec<String> {
     library.tracks(&AlbumDir::from(dir)).unwrap()
@@ -250,6 +252,29 @@ fn skips_and_reports_bad_tracks() {
     assert_eq!(album(&mut library, "A/X"), ["A/X/1.flac"]);
     assert_eq!(report.problems.len(), 3, "{report}");
     assert!(report.problems.iter().all(|problem| matches!(problem, Problem::Tags { .. })));
+}
+
+#[test]
+fn reads_wavs_from_their_id3v2_chunk_only() {
+    let fixture = Fixture::new();
+    fixture.wav_track("A/X/1.wav", |tag| {
+        tag.insert_text(ItemKey::TrackTitle, "Name".to_owned());
+        tag.insert_text(ItemKey::TrackNumber, "3".to_owned());
+    })
+        .write("A/X/2.wav", Wav::bytes())
+        .write("A/X/X.m3u", "1.wav\n");
+    let (mut library, report) = fixture.scan();
+    assert!(
+        matches!(
+            report.problems.as_slice(),
+            [Problem::Tags { track, error: TagError::NoTags }] if track.as_str() == "A/X/2.wav",
+        ),
+        "{report}",
+    );
+    let track = library.track(&"A/X/1.wav".into()).unwrap().unwrap();
+    assert_eq!(track.title().as_str(), "Name");
+    assert_eq!(track.track_number(), Some(3));
+    assert_eq!(track.duration().as_millis(), 1000);
 }
 
 #[test]
