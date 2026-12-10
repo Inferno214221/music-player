@@ -559,7 +559,7 @@ Not reused:
     - Embedded covers in WAVs are read from the same chunk.
 
     Steps, checking in after each:
-    1. PNG artwork for `cover`, `mug` and `bg`. Tests.
+    1. PNG artwork for `cover`, `mug` and `bg`. Tests. (done 2026-12-10)
     2. WAV tracks: scanning, tags, playback and embedded covers. Tests.
 
 ### Future, low priority
