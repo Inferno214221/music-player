@@ -36,7 +36,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 Problems are reported without stopping the scan. Only an unreadable library root or a database error fails it, leaving the previous rows.
 
-- A track is skipped if it can't be read, or doesn't have exactly one title, album, Album Artist and artist.
+- A track is skipped if it can't be read, or doesn't have exactly one title, album, Album Artist and artist. A missing artist falls back to the Album Artist, without a report (2026-12-10), but several are still refused.
 - Any other single-valued tag is left empty if its value can't be used.
 - If tracks disagree on the details of their album or artist, the first track by path is used.
 - A tracklist entry that isn't a track in the album is skipped.

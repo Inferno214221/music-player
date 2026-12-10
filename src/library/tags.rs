@@ -242,10 +242,15 @@ impl TrackTags {
     fn from_source(source: &impl TagSource, duration: Duration) -> Result<Self, TagError> {
         let mut reader = TagReader::new(source);
         let album_artist = reader.required(Field::AlbumArtist)?;
+        // Only a missing artist falls back. Several are still refused.
+        let artist = match reader.required(Field::Artist) {
+            Err(TagError::Missing { .. }) => album_artist.clone(),
+            artist => artist?,
+        };
 
         Ok(TrackTags {
             title: reader.required(Field::Title)?,
-            artist: reader.required(Field::Artist)?,
+            artist,
             artists: reader.set(Field::Artists),
             performers: reader.values(Field::Performer)
                 .into_iter()
@@ -353,6 +358,19 @@ mod tests {
         assert_eq!(read(&[]).unwrap().album_artist.sort_name, "Name".into());
         let tags = read(&[("ALBUMARTISTSORT", "Sort")]).unwrap();
         assert_eq!(tags.album_artist.sort_name, "Sort".into());
+    }
+
+    #[test]
+    fn artist_falls_back_to_album_artist() {
+        let tags = TrackTags::from_source(
+            &comments(&[("TITLE", "Title"), ("ALBUM", "Album"), ("ALBUMARTIST", "Name")]),
+            std::time::Duration::ZERO.into(),
+        ).unwrap();
+        assert_eq!(tags.artist, "Name".into());
+        assert!(matches!(
+            read(&[("ARTIST", "Another")]),
+            Err(TagError::Repeated { field: Field::Artist }),
+        ));
     }
 
     #[test]
