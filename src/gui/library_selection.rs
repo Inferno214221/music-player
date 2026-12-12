@@ -55,7 +55,7 @@ pub(super) fn LibrarySelection() -> Element {
             }
             match &*known.read() {
                 None => rsx! { div { class: "status", "Loading..." } },
-                Some(Err(error)) => rsx! { div { class: "status", "{error}" } },
+                Some(Err(error)) => rsx! { div { class: "status", {error.to_owned()} } },
                 Some(Ok(known)) if known.is_empty() => rsx! {
                     p { class: "detail", "Add the directory of a library, with the button above, to start." }
                 },

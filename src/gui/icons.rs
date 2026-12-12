@@ -251,7 +251,7 @@ pub(super) fn IconAction(
             if icon.is_available() {
                 ThemeIcon { icon }
             } else {
-                "{name}"
+                {name}
             }
         }
     }

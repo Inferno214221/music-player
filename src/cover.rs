@@ -189,7 +189,7 @@ impl EmbeddedCover {
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, path::{Path, PathBuf}, sync::Arc};
+    use std::{fs, path::{Path, PathBuf}, slice, sync::Arc};
 
     use lofty::picture::{MimeType, Picture, PictureType};
 
@@ -234,8 +234,8 @@ mod tests {
         let CoverFile::Directory(path) = &from_directory else { unreachable!() };
 
         // While the directory's is chosen, the track doesn't matter unless it has none.
-        assert_eq!(CoverSource::Directory.candidates(Some(path), Some(&track)), [from_directory.clone()]);
-        assert_eq!(CoverSource::Directory.candidates(None, Some(&track)), [embedded.clone()]);
+        assert_eq!(CoverSource::Directory.candidates(Some(path), Some(&track)), slice::from_ref(&from_directory));
+        assert_eq!(CoverSource::Directory.candidates(None, Some(&track)), slice::from_ref(&embedded));
         assert_eq!(
             CoverSource::Embedded.candidates(Some(path), Some(&track)),
             [embedded.clone(), from_directory.clone()],
