@@ -7,7 +7,8 @@ use super::{
     navigation::{Navigator, Tab, View},
     notices::NoticeList,
     pages::{AlbumPage, ArtistPage, ArtistSongsPage},
-    playlists::{PlaylistFilterControls, PlaylistGrid, PlaylistPage, PlaylistsTab},
+    playlist_page::PlaylistPage,
+    playlists::{PlaylistFilterControls, PlaylistGrid, PlaylistsTab},
     queries::QueryPage,
     sorting::{AlbumSortControls, ArtistAlbumSortControls, ArtistSortControls},
 };
