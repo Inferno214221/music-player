@@ -92,12 +92,6 @@ icons! {
     Cover => "image-x-generic-symbolic", "▣";
     /// Closing the library, to return to the library selection screen.
     CloseLibrary => "folder-symbolic", "🗀";
-    /// The Playing pane, on phones.
-    Playing => "media-playback-playing-symbolic", "▶";
-    /// The Queue pane, on phones.
-    Queue => "view-list-symbolic", "☰";
-    /// The Library pane, on phones.
-    Library => "view-grid-symbolic", "▦";
 }
 
 impl Icon {

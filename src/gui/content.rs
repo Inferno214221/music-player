@@ -22,9 +22,17 @@ pub(super) fn Content() -> Element {
     let notices = use_context::<NoticeList>();
     let tab = navigator.tab();
     let view = navigator.current();
+    // On phones, the panes are scrolled between, starting at the sidebar.
+    #[cfg(desktop)]
+    let onmounted = |_: MountedEvent| {};
+    #[cfg(not(desktop))]
+    let onmounted = {
+        let panes = use_context::<super::panes::Panes>();
+        move |event| panes.content_mounted(event)
+    };
 
     rsx! {
-        main { class: "content",
+        main { class: "content", onmounted,
             nav { class: "tabs",
                 for each in Tab::ALL {
                     button {

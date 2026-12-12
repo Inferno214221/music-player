@@ -1,28 +1,25 @@
-//! On phones, the regions that fill the screen one at a time, and the bar at the bottom that
-//! switches between them. Each region is hidden rather than removed, so that it keeps its state,
-//! such as the pages that led to the current one. The pane shown is saved, and shown again at the
-//! next launch.
+//! On phones, the sidebar and the content area side by side, each filling the screen, as on
+//! desktops. Swiping sideways scrolls between them, snapping to whichever is more than half shown,
+//! and the one shown is saved, and shown again at the next launch. Swiping the now-playing panel up
+//! or down expands or collapses the queue.
 
 use dioxus::prelude::*;
 
-use super::{icons::{Icon, IconAction}, library::SharedSettings, notices::NoticeList};
+use super::{layout::SavedLayout, library::SharedSettings, notices::NoticeList};
 use crate::app_data::Settings;
 
-/// The region that fills the screen.
+/// The pane that fills the screen.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum Pane {
-    /// The full now-playing panel.
-    Playing,
-    /// The queue, or the playlist being edited in its place.
-    Queue,
+    /// The now-playing panel and the queue.
+    Sidebar,
     /// The content area, with its tabs and pages.
     #[default]
-    Library,
+    Content,
 }
 
 impl Pane {
-    /// In the order shown in the bar.
-    const ALL: [Pane; 3] = [Pane::Playing, Pane::Queue, Pane::Library];
+    const ALL: [Pane; 2] = [Pane::Sidebar, Pane::Content];
     const SETTING: &str = "pane";
 
     /// The pane that was shown last, or the default if none was saved or it can't be read.
@@ -41,69 +38,96 @@ impl Pane {
     /// How it's saved.
     const fn name(self) -> &'static str {
         match self {
-            Pane::Playing => "playing",
-            Pane::Queue => "queue",
-            Pane::Library => "library",
+            Pane::Sidebar => "sidebar",
+            Pane::Content => "content",
         }
     }
 
-    /// The classes of its tab in the bar, while `shown` is shown.
-    fn class_in_bar(self, shown: Pane) -> &'static str {
-        if self == shown { "tab open" } else { "tab" }
-    }
-
-    const fn icon(self) -> Icon {
-        match self {
-            Pane::Playing => Icon::Playing,
-            Pane::Queue => Icon::Queue,
-            Pane::Library => Icon::Library,
-        }
-    }
-
-    /// Its name, which its tab is labelled with, though it shows only its icon.
-    const fn label(self) -> &'static str {
-        match self {
-            Pane::Playing => "Playing",
-            Pane::Queue => "Queue",
-            Pane::Library => "Library",
-        }
-    }
-
-    /// The classes of the app's root while this is shown, which the stylesheet hides regions by.
-    pub(super) const fn class(self) -> &'static str {
-        match self {
-            Pane::Playing => "app phone on-playing",
-            Pane::Queue => "app phone on-queue",
-            Pane::Library => "app phone on-library",
+    /// The pane that a scroll position shows, in the container of both, once it has snapped.
+    fn at(scroll: &ScrollData) -> Self {
+        if scroll.scroll_left() * 2.0 < f64::from(scroll.client_width()) {
+            Pane::Sidebar
+        } else {
+            Pane::Content
         }
     }
 }
 
-/// The bar at the bottom of the screen, with a tab for each pane.
+/// Which pane is shown, which is saved whenever it changes. Cheap to copy.
+#[derive(Clone, Copy)]
+pub(super) struct Panes {
+    shown: CopyValue<Pane>,
+    settings: CopyValue<SharedSettings>,
+    notices: NoticeList,
+}
+
+impl Panes {
+    /// Starts at the pane that was saved, which is in the context.
+    pub(super) fn use_new() -> Self {
+        let saved = use_context::<Pane>();
+        let settings = use_context::<SharedSettings>();
+        let notices = use_context::<NoticeList>();
+        use_hook(|| Panes { shown: CopyValue::new(saved), settings: CopyValue::new(settings), notices })
+    }
+
+    /// Follows the end of a scroll of the container of both panes, once it has snapped.
+    pub(super) fn scrolled(mut self, event: &ScrollEvent) {
+        let pane = Pane::at(&event.data());
+        if pane != self.shown.cloned() {
+            self.shown.set(pane);
+            pane.save(&self.settings.read(), self.notices);
+        }
+    }
+
+    /// Scrolls to the content area as it's mounted, if it's the pane shown, as the container of
+    /// both starts at the sidebar. It's mounted again after a rescan.
+    pub(super) fn content_mounted(self, event: MountedEvent) {
+        if self.shown.cloned() == Pane::Content {
+            spawn(async move {
+                _ = event.scroll_to(ScrollBehavior::Instant).await;
+            });
+        }
+    }
+}
+
+/// The least distance, in pixels, that a swipe moves to count.
+const SWIPE_DISTANCE: f64 = 40.0;
+
+/// Swiping its children up expands the queue, and down collapses it, once the finger lifts. Its
+/// element takes no space of its own.
 #[component]
-pub(super) fn PaneBar() -> Element {
-    let mut shown = use_context::<Signal<Pane>>();
+pub(super) fn QueueSwipe(expanded: Signal<bool>, children: Element) -> Element {
+    let mut start = use_signal(|| None::<(f64, f64)>);
     let settings = use_context::<SharedSettings>();
     let notices = use_context::<NoticeList>();
+    let point = |touches: Vec<TouchPoint>| {
+        touches.first().map(|touch| {
+            let point = touch.client_coordinates();
+            (point.x, point.y)
+        })
+    };
 
     rsx! {
-        nav { class: "pane-bar",
-            for pane in Pane::ALL {
-                IconAction {
-                    icon: pane.icon(),
-                    name: pane.label(),
-                    class: pane.class_in_bar(shown()),
-                    onclick: {
-                        let settings = settings.clone();
-                        move |_| {
-                            if shown() != pane {
-                                shown.set(pane);
-                                pane.save(&settings, notices);
-                            }
-                        }
-                    },
+        div {
+            class: "queue-swipe",
+            ontouchstart: move |event| start.set(point(event.touches())),
+            ontouchcancel: move |_| start.set(None),
+            ontouchend: move |event| {
+                let (Some((x, y)), Some((to_x, to_y))) = (start.take(), point(event.touches_changed())) else {
+                    return;
+                };
+                let (across, down) = (to_x - x, to_y - y);
+                // Mostly vertical, as sideways swipes go between the panes.
+                if down.abs() < SWIPE_DISTANCE || down.abs() < across.abs() {
+                    return;
                 }
-            }
+                let expand = down < 0.0;
+                if expand != expanded() {
+                    expanded.set(expand);
+                    SavedLayout::save_queue_expanded(settings.clone(), notices, expand);
+                }
+            },
+            {children}
         }
     }
 }

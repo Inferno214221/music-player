@@ -301,15 +301,19 @@ fn App() -> Element {
     let queue_chosen = use_signal(|| layout.queue_expanded);
     let sidebar_width = SidebarWidth::use_new(layout.sidebar_width);
     let fit = WindowFit::use_current(sidebar_width.chosen.into());
-    // On phones, one pane fills the screen, so the queue is never expanded beside the panel.
+    // On phones, each pane fills the screen, so the queue follows the choice alone, and the panes
+    // are scrolled between.
     #[cfg(desktop)]
     let (class, queue_expanded) = (fit().class(), fit().queue_expanded(queue_chosen()));
+    #[cfg(desktop)]
+    let onscrollend = |_: ScrollEvent| {};
     #[cfg(not(desktop))]
-    let (class, queue_expanded) = {
-        let saved = use_context::<panes::Pane>();
-        let pane = use_signal(|| saved);
-        use_context_provider(|| pane);
-        (pane().class(), false)
+    let (class, queue_expanded) = ("app phone", queue_chosen());
+    #[cfg(not(desktop))]
+    let onscrollend = {
+        let panes = panes::Panes::use_new();
+        use_context_provider(|| panes);
+        move |event: ScrollEvent| panes.scrolled(&event)
     };
     // Saves the width when the button is released, even if that was outside the window.
     let settings = use_context::<SharedSettings>();
@@ -357,6 +361,7 @@ fn App() -> Element {
             },
             // The queue stops these, so they only arrive from elsewhere.
             ondragover: move |_| library_drag.leave(),
+            onscrollend,
             match switch.current() {
                 Some(library) => rsx! {
                     LibraryView { library, queue_expanded, queue_chosen, sidebar_width }
@@ -401,10 +406,13 @@ fn LibraryView(
     // Provided here rather than in the content area, so that the menu can open and leave pages.
     use_context_provider(|| Navigator::new(library.tab));
     let sidebar_class = if queue_expanded { "sidebar queue-expanded" } else { "sidebar" };
+    // On phones, swiping the panel expands or collapses the queue.
     #[cfg(desktop)]
-    let pane_bar = rsx! {};
+    let now_playing = rsx! { NowPlaying { queue_expanded } };
     #[cfg(not(desktop))]
-    let pane_bar = rsx! { panes::PaneBar {} };
+    let now_playing = rsx! {
+        panes::QueueSwipe { expanded: queue_chosen, NowPlaying { queue_expanded } }
+    };
 
     rsx! {
         aside { class: sidebar_class,
@@ -413,7 +421,7 @@ fn LibraryView(
                 title: "Resize",
                 onmousedown: move |_| sidebar_width.start(),
             }
-            NowPlaying { queue_expanded }
+            {now_playing}
             QueueList { expanded: queue_chosen }
         }
         // Made again after a rescan, so that every page reads the library again. The pages that led
@@ -423,7 +431,6 @@ fn LibraryView(
             Content { key: "{rescans}" }
         }
         ItemMenus {}
-        {pane_bar}
     }
 }
 
