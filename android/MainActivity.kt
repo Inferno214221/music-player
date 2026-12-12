@@ -1,5 +1,6 @@
 package dev.dioxus.main
 
+import android.Manifest
 import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
@@ -8,6 +9,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -27,6 +29,7 @@ import android.provider.Settings
 import android.webkit.MimeTypeMap
 import java.io.File
 import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 typealias BuildConfig = com.inferno214221.musicplayer.BuildConfig
@@ -34,6 +37,9 @@ typealias BuildConfig = com.inferno214221.musicplayer.BuildConfig
 // dx takes only this one Kotlin file, so all of the app's Kotlin is here.
 
 class MainActivity : WryActivity() {
+    /** Whether permission to post notifications has been asked for since the app started. */
+    private var askedToNotify = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before Rust starts, which it does as the activity is created.
         RustBridge.attach(this)
@@ -44,6 +50,17 @@ class MainActivity : WryActivity() {
             val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
             intent.data = Uri.parse("package:$packageName")
             startActivity(intent)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Only once all files access is given, so that it isn't asked over the settings' page, and
+        // only once while the app runs, as closing the prompt resumes the activity.
+        val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (Environment.isExternalStorageManager() && !granted && !askedToNotify) {
+            askedToNotify = true
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
         }
     }
 
@@ -119,6 +136,35 @@ object RustBridge {
             PlaybackService.instance?.render()
         }
     }
+
+    /** The next notice's notification, so that each is shown rather than replacing the last. */
+    private val nextNotice = AtomicInteger(PlaybackService.NOTIFICATION + 1)
+
+    /**
+     * Called from Rust to post a notice, at `level`: 0 for information, 1 for warnings and 2 for
+     * errors. Returns whether notifications are allowed.
+     */
+    @JvmStatic fun notify(level: Int, summary: String, body: String?): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return false
+        val (channel, name, importance, icon) = when (level) {
+            0 -> Quad("info", "Information", NotificationManager.IMPORTANCE_LOW, android.R.drawable.ic_dialog_info)
+            1 -> Quad("warnings", "Warnings", NotificationManager.IMPORTANCE_DEFAULT, android.R.drawable.ic_dialog_alert)
+            else -> Quad("errors", "Errors", NotificationManager.IMPORTANCE_HIGH, android.R.drawable.ic_dialog_alert)
+        }
+        manager.createNotificationChannel(NotificationChannel(channel, name, importance))
+        val notification = Notification.Builder(context, channel)
+            .setSmallIcon(icon)
+            .setContentTitle(summary)
+            .setAutoCancel(true)
+        if (body != null) {
+            notification.setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
+        }
+        manager.notify(nextNotice.getAndIncrement(), notification.build())
+        return true
+    }
+
+    private data class Quad(val channel: String, val name: String, val importance: Int, val icon: Int)
 
     /** Called from Rust once nothing is playing. */
     @JvmStatic fun stop() {
@@ -221,7 +267,7 @@ class PlaybackService : Service() {
         var instance: PlaybackService? = null
             private set
         private const val CHANNEL = "playback"
-        private const val NOTIFICATION = 1
+        const val NOTIFICATION = 1
         private const val ACTIONS = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
             PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or
             PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP or

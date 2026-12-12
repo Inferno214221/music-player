@@ -188,8 +188,23 @@ pub async fn pick(pick: Pick) -> Option<PathBuf> {
     picked.await.ok().flatten()
 }
 
+/// Posts a notification, at `level`, which is 0 for information, 1 for warnings and 2 for errors,
+/// failing if notifications aren't allowed.
+pub fn notify(level: i32, summary: &str, body: Option<&str>) -> Result<(), String> {
+    let posted = call(|env, class| {
+        let summary = env.new_string(summary)?;
+        let body = match body {
+            Some(body) => JObject::from(env.new_string(body)?),
+            None => JObject::null(),
+        };
+        let args = [JValue::Int(level), JValue::Object(&summary), JValue::Object(&body)];
+        env.call_static_method(class, "notify", "(ILjava/lang/String;Ljava/lang/String;)Z", &args)?.z()
+    })?;
+    posted.then_some(()).ok_or_else(|| "notifications aren't allowed".to_owned())
+}
+
 /// Calls a static method of `RustBridge`, from any thread.
-fn call(f: impl FnOnce(&mut JNIEnv, &JClass) -> JniResult<()>) -> Result<(), String> {
+fn call<T>(f: impl FnOnce(&mut JNIEnv, &JClass) -> JniResult<T>) -> Result<T, String> {
     let bridge = BRIDGE.get().ok_or("Kotlin hasn't registered the bridge")?;
     let mut env = bridge.vm.attach_current_thread().map_err(|error| error.to_string())?;
     let class: &JClass = bridge.class.as_obj().into();

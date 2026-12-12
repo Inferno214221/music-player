@@ -50,12 +50,20 @@ impl Unsupported {
     }
 }
 
-impl Notifier for Unsupported {
-    type Error = io::Error;
+/// Android's own notifications, with a channel for each level, so that each can be set apart.
+pub struct AndroidNotifier;
 
-    /// Fails, so that the notice is printed instead.
-    async fn show(_: Level, _: &str, _: Option<&str>) -> io::Result<()> {
-        Err(Self::error())
+impl Notifier for AndroidNotifier {
+    type Error = String;
+
+    /// Fails if notifications aren't allowed.
+    async fn show(level: Level, summary: &str, body: Option<&str>) -> Result<(), String> {
+        let level = match level {
+            Level::Info => 0,
+            Level::Warning => 1,
+            Level::Error => 2,
+        };
+        bridge::notify(level, summary, body)
     }
 }
 
