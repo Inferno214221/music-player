@@ -1454,9 +1454,15 @@ input[type="range"] {
         visibility: visible;
     }
 
-    /* In a single track's row, after its duration, rather than over it. */
-    .entry-item.single .entry-actions {
+    /* In the entry's flow rather than over it, so that they don't cover its title or duration:
+       after a single track's duration, or on their own line below an item's title and details. */
+    .entry-actions {
         position: static;
+        background-color: transparent;
+    }
+
+    .entry-item:not(.single) .entry-actions {
+        margin-top: 4px;
     }
 }
 
