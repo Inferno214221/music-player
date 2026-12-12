@@ -1,9 +1,5 @@
 use std::{error::Error, fmt::Write, os::unix::ffi::OsStrExt, path::Path};
 
-pub fn into_boxed_error(err: impl Error + Send + Sync + 'static) -> Box<dyn Error + Send + Sync> {
-    Box::new(err) as Box<dyn Error + Send + Sync>
-}
-
 /// An error with each of its sources, joined by colons, for errors whose own text leaves out the
 /// cause.
 pub fn with_sources(error: &(dyn Error + 'static)) -> String {

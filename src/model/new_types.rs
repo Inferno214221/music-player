@@ -1,9 +1,11 @@
-use std::{path, time};
+use std::{error::Error, path, time};
 
 use derive_more::{Deref, Display, Error, From, Into};
 use diesel::{backend::Backend, deserialize::{self, FromSql, FromSqlRow}, expression::AsExpression, serialize::{self, IsNull, Output, ToSql}, sql_types::{BigInt, Integer, Nullable, Text}, sqlite::Sqlite};
 
-use crate::util;
+pub(super) fn into_boxed_error(err: impl Error + Send + Sync + 'static) -> Box<dyn Error + Send + Sync> {
+    Box::new(err) as Box<dyn Error + Send + Sync>
+}
 
 #[derive(Debug, Display, Clone, Deref, Hash, PartialEq, Eq, PartialOrd, Ord, From, Into, FromSqlRow, AsExpression)]
 #[diesel(sql_type = Text)]
@@ -56,7 +58,7 @@ pub struct PathToStrError;
 
 impl ToSql<Text, Sqlite> for PathBuf {
     fn to_sql<'b>(&'b self, out: &mut Output<'b, '_, Sqlite>) -> serialize::Result {
-        let slice = self.0.to_str().ok_or_else(|| util::into_boxed_error(PathToStrError))?;
+        let slice = self.0.to_str().ok_or_else(|| into_boxed_error(PathToStrError))?;
         <str as ToSql<Text, _>>::to_sql(slice, out)
     }
 }
@@ -69,14 +71,14 @@ impl FromSql<BigInt, Sqlite> for Duration {
     fn from_sql(bytes: <Sqlite as Backend>::RawValue<'_>) -> deserialize::Result<Self> {
         let ms = <i64 as FromSql<_, _>>::from_sql(bytes)?
             .try_into()
-            .map_err(util::into_boxed_error)?;
+            .map_err(into_boxed_error)?;
         Ok(Duration(time::Duration::from_millis(ms)))
     }
 }
 
 impl ToSql<BigInt, Sqlite> for Duration {
     fn to_sql<'b>(&'b self, out: &mut Output<'b, '_, Sqlite>) -> serialize::Result {
-        let ms: i64 = self.as_millis().try_into().map_err(util::into_boxed_error)?;
+        let ms: i64 = self.as_millis().try_into().map_err(into_boxed_error)?;
         out.set_value(ms);
         Ok(IsNull::No)
     }
@@ -100,7 +102,7 @@ impl FromSql<Nullable<Integer>, Sqlite> for OptionU16 {
             .map(u16::try_from)
             .transpose()
             .map(OptionU16)
-            .map_err(util::into_boxed_error)
+            .map_err(into_boxed_error)
     }
 }
 
