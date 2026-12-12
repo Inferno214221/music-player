@@ -22,6 +22,8 @@ dioxus = { version = "0.7.10", default-features = false, features = ["desktop"] 
 
 [target.'cfg(target_os = "android")'.dependencies]
 dioxus = { version = "0.7.10", default-features = false, features = ["mobile"] }
+# Calls between Rust and the app's Kotlin.
+jni = "0.21.1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Only for features of rodio's cpal: its PipeWire backend, which is preferred over ALSA when it's

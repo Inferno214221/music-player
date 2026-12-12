@@ -1,0 +1,9 @@
+[application]
+name = "Music Player"
+# dx's own, with what the app needs added.
+android_manifest = "android/AndroidManifest.xml"
+android_main_activity = "android/MainActivity.kt"
+
+[bundle]
+identifier = "com.inferno214221.musicplayer"
+publisher = "inferno214221"

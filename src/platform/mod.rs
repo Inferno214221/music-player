@@ -30,7 +30,7 @@ pub type SystemNotifier = android::Unsupported;
 #[cfg(target_os = "android")]
 pub type SystemIcons = android::Unsupported;
 #[cfg(target_os = "android")]
-pub type SystemFiles = android::Unsupported;
+pub type SystemFiles = android::AppStorage;
 
 /// Something asked of the app or its window. Playback is controlled without the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
