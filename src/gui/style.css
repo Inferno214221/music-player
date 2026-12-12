@@ -1111,6 +1111,12 @@ input[type="range"] {
     padding: 0;
 }
 
+/* The rows stretch when there are too few to be as tall as the album's image, so their contents
+   are centred in them. */
+.set-tracks .track {
+    align-items: center;
+}
+
 /* Queries */
 
 /* A query's SQL, below its details, with its buttons beneath. */
