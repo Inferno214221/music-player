@@ -112,10 +112,14 @@ impl ItemMenu {
         self.open_removable(event, target, None);
     }
 
-    /// Opens the menu, with an entry that removes the item from what shows it.
+    /// Opens the menu, with an entry that removes the item from what shows it. Phones have no menu,
+    /// as everything in it can be done from rows and page headers, so a long press does nothing.
     pub(super) fn open_removable(mut self, event: MouseEvent, target: Target, remove: Option<Remove>) {
         event.prevent_default();
         event.stop_propagation();
+        if cfg!(not(desktop)) {
+            return;
+        }
         let point = event.client_coordinates();
         self.menu.set(Some(OpenMenu { x: point.x, y: point.y, target, remove }));
     }
