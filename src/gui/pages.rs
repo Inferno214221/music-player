@@ -10,7 +10,7 @@ use super::{
     format_time,
     grids::AlbumTile,
     icons::{Icon, IconAction, ThemeIcon},
-    item_menu::ItemMenu,
+    item_menu::{ItemMenu, Target},
     library::{LibraryDrag, loaded, use_query},
     navigation::{Navigator, View},
     sorting::Sorts,
@@ -36,11 +36,13 @@ pub(super) fn BackButton() -> Element {
 }
 
 /// Adds an item to the end of the queue, or of the playlist open in its place, as it is or
-/// shuffled. Laid out by the page's row of actions, which they start.
+/// shuffled, or to a playlist. Laid out by the page's row of actions, which they start.
 #[component]
 pub(super) fn EnqueueButtons(item: Enqueue) -> Element {
     let enqueuer = use_context::<Enqueuer>();
+    let item_menu = use_context::<ItemMenu>();
     let shuffled = item.clone().shuffled();
+    let target = Target::Item(item.clone());
     rsx! {
         IconAction {
             icon: Icon::Enqueue,
@@ -53,6 +55,11 @@ pub(super) fn EnqueueButtons(item: Enqueue) -> Element {
                 name: label,
                 onclick: move |_| enqueuer.push(shuffled.clone()),
             }
+        }
+        IconAction {
+            icon: Icon::AddToPlaylist,
+            name: "Add to Playlist",
+            onclick: move |_| item_menu.add_to_playlist(target.clone()),
         }
     }
 }

@@ -105,9 +105,9 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
                     }
                 } else if !entries.is_empty() {
                     IconAction {
-                        icon: Icon::Save,
-                        name: "Save",
-                        description: "save every track, including played ones, to a playlist",
+                        icon: Icon::AddToPlaylist,
+                        name: "Add to Playlist",
+                        description: "add every track, including played ones, to a playlist",
                         class: "queue-action",
                         onclick: move |_| {
                             // Read when selected, as the queue can change in between.
