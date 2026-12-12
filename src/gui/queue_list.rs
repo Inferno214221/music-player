@@ -13,7 +13,7 @@ use super::{
     library::{DropTarget, LibraryDrag, SharedSettings},
     notices::NoticeList,
     playlists::{EntryChange, PlaylistEditor, kind_label},
-    sidebar_playlist::SidebarPlaylist,
+    sidebar_playlist::{Opened, SidebarPlaylist},
 };
 use crate::{
     player::Command,
@@ -55,8 +55,29 @@ impl Progress {
 struct Drag {
     id: EntryId,
     from: usize,
-    /// The index of the entry that it is over, which it would take the place of.
+    /// The index of the entry that it is over, which it would take the place of. Over the queue's
+    /// header, it's the first.
     over: Option<usize>,
+}
+
+impl Drag {
+    /// Moves the entry to take the place of `to`, at `index`, in the queue or the List open in its
+    /// place.
+    fn drop_on(self, to: EntryId, index: usize, opened: Option<&Opened>, editor: PlaylistEditor, remote: Remote) {
+        if self.from == index {
+            return;
+        }
+        match opened {
+            // A List's entries each stand for one of its tracks.
+            Some(opened) => {
+                if let (Some(from), Some(to)) = (opened.entry(self.id, 0), opened.entry(to, 0)) {
+                    let change = EntryChange::Move { from: from.clone(), to: to.clone() };
+                    editor.change(opened.file.clone(), change);
+                }
+            },
+            None => remote.send(Command::Move(self.id, index)),
+        }
+    }
 }
 
 /// `expanded` is whether the user chose to expand the queue, taking space from the now-playing
@@ -69,15 +90,18 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
     let enqueuer = use_context::<Enqueuer>();
     let library_drag = use_context::<LibraryDrag>();
     let Live { state: live, .. } = use_context();
-    let drag = use_signal(|| None::<Drag>);
+    let editor = PlaylistEditor::use_new();
+    let mut drag = use_signal(|| None::<Drag>);
 
     let state = live.read();
     let current = state.queue.current_index();
     let entries = state.queue.entries();
     // A playlist that is open in place of the queue.
     let opened = sidebar_playlist.opened();
-    // An item from the content area dropped here goes at the start. The queue handles the drop
-    // itself.
+    // An item from the content area dropped here goes at the start, and the queue handles the drop
+    // itself. An entry dropped here goes first, as though dropped on the first entry, which shows
+    // where it would go.
+    let first = entries.first().map(|entry| entry.id());
     let header = rsx! {
         div {
             class: "queue-header",
@@ -86,6 +110,24 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
                 event.stop_propagation();
                 if library_drag.over(DropTarget::Start) {
                     event.prevent_default();
+                }
+                if let Some(current) = drag() {
+                    event.prevent_default();
+                    if current.over != Some(0) {
+                        drag.set(Some(Drag { over: Some(0), ..current }));
+                    }
+                }
+            },
+            ondrop: {
+                let opened = opened.clone();
+                move |event: DragEvent| {
+                    let Some(dragged) = drag() else { return };
+                    event.prevent_default();
+                    event.stop_propagation();
+                    drag.set(None);
+                    if let Some(first) = first {
+                        dragged.drop_on(first, 0, opened.as_ref(), editor, remote);
+                    }
                 }
             },
             match &opened {
@@ -263,19 +305,8 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                         enqueuer.insert(item, target.next(&live.peek().queue));
                         return;
                     }
-                    let Some(Drag { id: dragged, from, .. }) = drag.take() else { return };
-                    if from == index {
-                        return;
-                    }
-                    match &opened {
-                        // A List's entries each stand for one of its tracks.
-                        Some(opened) => {
-                            if let (Some(from), Some(to)) = (opened.entry(dragged, 0), opened.entry(id, 0)) {
-                                let change = EntryChange::Move { from: from.clone(), to: to.clone() };
-                                editor.change(opened.file.clone(), change);
-                            }
-                        },
-                        None => remote.send(Command::Move(dragged, index)),
+                    if let Some(dragged) = drag.take() {
+                        dragged.drop_on(id, index, opened.as_ref(), editor, remote);
                     }
                 }
             },
