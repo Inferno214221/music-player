@@ -18,7 +18,7 @@ use dioxus::{
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 
 use super::icons::{Icon, ThemeIcon};
-use crate::{cover::EmbeddedCover, thumbnail::{ThumbnailSize, Thumbnails}};
+use crate::artwork::{EmbeddedCover, ThumbnailSize, Thumbnails};
 
 /// A directory that images are served from, each by its own asset handler.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -263,7 +263,7 @@ mod tests {
     use std::path::Path;
 
     use super::{Artwork, Source};
-    use crate::thumbnail::ThumbnailSize;
+    use crate::artwork::ThumbnailSize;
 
     fn artwork() -> Artwork {
         Artwork { source: Source::Library, root: Path::new("/library").into(), thumbnails: None }

@@ -36,7 +36,7 @@ use tokio::sync::watch;
 
 use crate::{
     app_data::{AppDir, Libraries, Settings},
-    cover::CoverCache,
+    artwork::CoverCache,
     history::History,
     library::{Library, Problem, ProblemGroup},
     player::{Command, Commands, Player, PlayerState},

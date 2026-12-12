@@ -6,7 +6,7 @@ use tokio::sync::{mpsc, watch};
 
 use super::AppRequest;
 use crate::{
-    cover::{CoverCandidates, CoverSource},
+    artwork::{CoverCandidates, CoverSource},
     model::ArcStr,
     player::{Command, Commands, Player, PlayerState},
     util,

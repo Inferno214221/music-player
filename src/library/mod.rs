@@ -13,7 +13,7 @@ use std::{fs, io, path::{Path, PathBuf}};
 
 use derive_more::{Deref, DerefMut};
 
-use crate::{history::History, query::{QueryConnection, Rows}, storage::Error, thumbnail::Thumbnails};
+use crate::{artwork::Thumbnails, history::History, query::{QueryConnection, Rows}, storage::Error};
 
 pub use database::Database;
 pub(crate) use m3u::M3u;

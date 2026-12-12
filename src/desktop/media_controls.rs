@@ -7,8 +7,8 @@ use tokio::sync::{mpsc, watch};
 
 use super::AppRequest;
 use crate::{
+    artwork::{CoverCache, CoverCandidates, CoverSource},
     audio::Volume,
-    cover::{CoverCache, CoverCandidates, CoverSource},
     player::{Command, Commands, Player, PlayerState},
 };
 

@@ -4,7 +4,7 @@ use dioxus::prelude::*;
 use tokio::sync::watch;
 
 use super::{library::SharedSettings, notices::NoticeList, use_watch};
-use crate::{app_data::Settings, cover::CoverSource};
+use crate::{app_data::Settings, artwork::CoverSource};
 
 /// The choice of cover, which whatever shows the current track's cover follows. Cheap to clone.
 #[derive(Clone)]
@@ -46,7 +46,7 @@ impl CoverChoice {
 #[cfg(test)]
 mod tests {
     use super::CoverChoice;
-    use crate::{app_data::Settings, cover::CoverSource, fixture::Fixture};
+    use crate::{app_data::Settings, artwork::CoverSource, fixture::Fixture};
 
     fn load(value: Option<&str>) -> CoverSource {
         let fixture = Fixture::new();

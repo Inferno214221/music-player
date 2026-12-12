@@ -13,7 +13,7 @@ use super::{
     library_switch::LibrarySwitch,
     notices::NoticeList,
 };
-use crate::{audio::Volume, cover::CoverSource, player::Command};
+use crate::{artwork::CoverSource, audio::Volume, player::Command};
 
 /// The current track and its controls, at the top of the sidebar. While the queue is expanded, it
 /// is a single row, without the stop and settings buttons, seek bar or settings.
