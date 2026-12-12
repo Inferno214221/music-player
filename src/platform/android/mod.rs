@@ -9,6 +9,7 @@ use std::{io, path::{Path, PathBuf}};
 use super::{Files, Level, Notifier, Pickers};
 use bridge::Pick;
 
+pub use bridge::back_presses;
 pub use media_session::MediaSession;
 
 /// Android's own pickers, through its storage framework. What they pick is turned into a path.

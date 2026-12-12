@@ -31,6 +31,9 @@ pub type SystemNotifier = android::AndroidNotifier;
 pub type SystemFiles = android::AppStorage;
 #[cfg(target_os = "android")]
 pub type SystemPickers = android::DocumentPickers;
+/// Android's Back, which the app handles rather than closing.
+#[cfg(target_os = "android")]
+pub use android::back_presses;
 
 /// Something asked of the app or its window. Playback is controlled without the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -27,6 +27,7 @@ import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.webkit.MimeTypeMap
+import androidx.activity.OnBackPressedCallback
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicInteger
@@ -51,6 +52,11 @@ class MainActivity : WryActivity() {
             intent.data = Uri.parse("package:$packageName")
             startActivity(intent)
         }
+        // Back, as a button or a gesture, goes to Rust, which decides what it does, rather than
+        // closing the app.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = RustBridge.onBack()
+        })
     }
 
     override fun onResume() {
@@ -113,6 +119,9 @@ object RustBridge {
      * or "seek", to `position`, in milliseconds.
      */
     @JvmStatic external fun onMediaAction(action: String, position: Long)
+
+    /** Back was pressed, or the Back gesture made. */
+    @JvmStatic external fun onBack()
 
     /** Called from Rust when what's playing changes, or whether it's playing, or its position jumps. */
     @JvmStatic fun update(title: String, artist: String, album: String, duration: Long, position: Long, playing: Boolean) {

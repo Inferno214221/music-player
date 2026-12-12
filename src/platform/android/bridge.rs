@@ -28,6 +28,8 @@ static BRIDGE: OnceLock<Bridge> = OnceLock::new();
 static PICKED: Mutex<Option<oneshot::Sender<Option<PathBuf>>>> = Mutex::new(None);
 /// Where to send what the MediaSession is asked to do.
 static MEDIA_ACTIONS: Mutex<Option<mpsc::UnboundedSender<MediaAction>>> = Mutex::new(None);
+/// Where to send presses of Back.
+static BACK_PRESSES: Mutex<Option<mpsc::UnboundedSender<()>>> = Mutex::new(None);
 
 /// Locks a mutex, which nothing here can leave in a bad state by panicking.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -120,6 +122,22 @@ extern "system" fn Java_dev_dioxus_main_RustBridge_onMediaAction(
 pub fn media_actions() -> mpsc::UnboundedReceiver<MediaAction> {
     let (sender, received) = mpsc::unbounded_channel();
     *lock(&MEDIA_ACTIONS) = Some(sender);
+    received
+}
+
+/// Called by the activity whenever Back is pressed, or the Back gesture made, which the app handles
+/// rather than closing.
+#[unsafe(no_mangle)]
+extern "system" fn Java_dev_dioxus_main_RustBridge_onBack(_env: JNIEnv, _class: JClass) {
+    if let Some(sender) = &*lock(&BACK_PRESSES) {
+        let _ = sender.send(());
+    }
+}
+
+/// Each press of Back from now on, replacing whatever received them before.
+pub fn back_presses() -> mpsc::UnboundedReceiver<()> {
+    let (sender, received) = mpsc::unbounded_channel();
+    *lock(&BACK_PRESSES) = Some(sender);
     received
 }
 
