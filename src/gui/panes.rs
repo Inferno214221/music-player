@@ -1,8 +1,12 @@
 //! On phones, the regions that fill the screen one at a time, and the bar at the bottom that
 //! switches between them. Each region is hidden rather than removed, so that it keeps its state,
-//! such as the pages that led to the current one.
+//! such as the pages that led to the current one. The pane shown is saved, and shown again at the
+//! next launch.
 
 use dioxus::prelude::*;
+
+use super::{library::SharedSettings, notices::NoticeList};
+use crate::app_data::Settings;
 
 /// The region that fills the screen.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -19,6 +23,29 @@ pub(super) enum Pane {
 impl Pane {
     /// In the order shown in the bar.
     const ALL: [Pane; 3] = [Pane::Playing, Pane::Queue, Pane::Library];
+    const SETTING: &str = "pane";
+
+    /// The pane that was shown last, or the default if none was saved or it can't be read.
+    pub(super) fn load(settings: &mut Settings) -> Self {
+        let saved = settings.get(Self::SETTING).ok().flatten();
+        Self::ALL.into_iter()
+            .find(|pane| saved.as_deref() == Some(pane.name()))
+            .unwrap_or_default()
+    }
+
+    /// Saves this as the pane shown, in the background.
+    fn save(self, settings: &SharedSettings, notices: NoticeList) {
+        settings.save_later(notices, Self::SETTING, self.name().to_owned(), "the pane shown");
+    }
+
+    /// How it's saved.
+    const fn name(self) -> &'static str {
+        match self {
+            Pane::Playing => "playing",
+            Pane::Queue => "queue",
+            Pane::Library => "library",
+        }
+    }
 
     const fn label(self) -> &'static str {
         match self {
@@ -42,13 +69,23 @@ impl Pane {
 #[component]
 pub(super) fn PaneBar() -> Element {
     let mut shown = use_context::<Signal<Pane>>();
+    let settings = use_context::<SharedSettings>();
+    let notices = use_context::<NoticeList>();
 
     rsx! {
         nav { class: "pane-bar",
             for pane in Pane::ALL {
                 button {
                     class: if shown() == pane { "tab open" } else { "tab" },
-                    onclick: move |_| shown.set(pane),
+                    onclick: {
+                        let settings = settings.clone();
+                        move |_| {
+                            if shown() != pane {
+                                shown.set(pane);
+                                pane.save(&settings, notices);
+                            }
+                        }
+                    },
                     {pane.label()}
                 }
             }

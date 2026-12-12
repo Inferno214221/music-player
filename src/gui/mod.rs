@@ -160,6 +160,8 @@ pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), 
     let layout = SavedLayout::load(&mut settings);
     #[cfg(desktop)]
     let geometry = WindowGeometry::load(&mut settings);
+    #[cfg(not(desktop))]
+    let pane = panes::Pane::load(&mut settings);
     let cover_choice = CoverChoice::load(&mut settings);
     let covers = CoverCache::new(app_dir);
     let settings = SharedSettings::new(settings);
@@ -199,6 +201,8 @@ pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), 
         .with_context(layout);
     #[cfg(desktop)]
     let builder = builder.with_context(tracker);
+    #[cfg(not(desktop))]
+    let builder = builder.with_context(pane);
     builder.launch(App);
     Ok(())
 }
@@ -302,7 +306,8 @@ fn App() -> Element {
     let (class, queue_expanded) = (fit().class(), fit().queue_expanded(queue_chosen()));
     #[cfg(not(desktop))]
     let (class, queue_expanded) = {
-        let pane = use_signal(panes::Pane::default);
+        let saved = use_context::<panes::Pane>();
+        let pane = use_signal(|| saved);
         use_context_provider(|| pane);
         (pane().class(), false)
     };
