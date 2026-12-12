@@ -13,10 +13,14 @@ A personal, offline music player in Rust. See `PLAN.md` for the design and miles
 - Only propose a next step if it is an obvious continuation. Otherwise, it is fine to respond with only the answer to the query.
 - Never modify or delete files within `.git` manually, including lock files. Only use git commands. If git reports a problem with them, stop and ask.
 - Make small, individual commits, rather than changing many files at once.
-- Add co-author notes to contributions consistently. Every commit Claude contributes to ends with a `Co-Authored-By` trailer naming the model used, such as:
+- Attribute contributions consistently. Every commit Claude contributes to has the model used as its author, and ends with a `Co-Authored-By` trailer naming the user, such as:
 
   ```
-  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  git commit --author="Claude Opus 5.5 <noreply@anthropic.com>"
+  ```
+
+  ```
+  Co-Authored-By: Inferno214221 <inferno214221@gmail.com>
   ```
 
 ## Code style
