@@ -31,6 +31,8 @@ pub type SystemNotifier = android::Unsupported;
 pub type SystemIcons = android::Unsupported;
 #[cfg(target_os = "android")]
 pub type SystemFiles = android::AppStorage;
+#[cfg(target_os = "android")]
+pub type SystemPickers = android::DocumentPickers;
 
 /// Something asked of the app or its window. Playback is controlled without the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,6 +102,16 @@ pub trait Notifier {
 pub trait Icons {
     /// The file of the icon called `name`, which must be an SVG. Only called on the UI thread.
     fn find(name: &str) -> Option<PathBuf>;
+}
+
+/// The system's own pickers, where the webview's can't give a path, as on Android, whose give
+/// URIs. Desktops use the webview's.
+pub trait Pickers {
+    /// A directory, or none if the picker was cancelled or what was picked has no path.
+    fn pick_directory() -> impl Future<Output = Option<PathBuf>>;
+
+    /// An image, which may be a copy, kept only until the next is picked.
+    fn pick_image() -> impl Future<Output = Option<PathBuf>>;
 }
 
 /// The system's places for files, and its applications for them.

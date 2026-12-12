@@ -7,8 +7,24 @@ use std::{convert::Infallible, io, path::{Path, PathBuf}};
 
 use tokio::sync::{mpsc, watch};
 
-use super::{AppRequest, Files, Icons, Level, MediaControls, Notifier};
+use super::{AppRequest, Files, Icons, Level, MediaControls, Notifier, Pickers};
 use crate::{artwork::{CoverCache, CoverSource}, player::Player};
+use bridge::Pick;
+
+/// Android's own pickers, through its storage framework. What they pick is turned into a path.
+pub struct DocumentPickers;
+
+impl Pickers for DocumentPickers {
+    /// Only directories on the device's own storage or an SD card have paths.
+    async fn pick_directory() -> Option<PathBuf> {
+        bridge::pick(Pick::Directory).await
+    }
+
+    /// A copy in the app's cache, as an image picked may not be a file.
+    async fn pick_image() -> Option<PathBuf> {
+        bridge::pick(Pick::Image).await
+    }
+}
 
 /// The app's own storage.
 pub struct AppStorage;
