@@ -240,8 +240,6 @@ input[type="range"] {
 .entry-title,
 .entry-detail {
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .entry-detail {
