@@ -1546,3 +1546,16 @@ input[type="range"] {
 .app.phone .cover-frame {
     transition: width 0.2s ease;
 }
+
+/* The tabs are at the bottom, within reach, with the sort menus on their own row just above. */
+.app.phone .tabs {
+    order: 1;
+    border-bottom: none;
+    border-top: 1px solid #000;
+}
+
+.app.phone .sort {
+    order: -1;
+    flex-basis: 100%;
+    justify-content: flex-end;
+}
