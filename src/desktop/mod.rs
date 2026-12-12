@@ -1,4 +1,10 @@
-//! What the desktop's controls, such as the tray icon and media controls, ask the app to do.
+//! The desktop's controls, such as the tray icon and media controls, and what they ask the app to do.
+
+mod media_controls;
+mod tray;
+
+pub use media_controls::MediaControls;
+pub use tray::TrayIcon;
 
 /// Something asked of the app or its window. Playback is controlled without the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

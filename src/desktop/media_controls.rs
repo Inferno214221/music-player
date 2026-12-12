@@ -5,8 +5,8 @@ use std::time::Duration;
 use mpris_server::{LoopStatus, Metadata, PlaybackRate, PlaybackStatus, PlayerInterface, Property, RootInterface, Server, Signal, Time, TrackId, zbus::{Result, fdo}};
 use tokio::sync::{mpsc, watch};
 
+use super::AppRequest;
 use crate::{
-    app_request::AppRequest,
     audio::Volume,
     cover::{CoverCache, CoverCandidates, CoverSource},
     player::{Command, Commands, Player, PlayerState},

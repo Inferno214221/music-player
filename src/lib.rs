@@ -1,13 +1,12 @@
 pub mod app_data;
-pub mod app_request;
 pub mod audio;
 pub mod cover;
+pub mod desktop;
 #[cfg(test)]
 mod fixture;
 pub mod gui;
 pub mod history;
 pub mod library;
-pub mod media_controls;
 pub mod model;
 pub mod player;
 pub mod playlist;
@@ -17,5 +16,4 @@ pub mod scanned_library;
 pub mod state;
 pub mod storage;
 pub mod thumbnail;
-pub mod tray;
 pub mod util;

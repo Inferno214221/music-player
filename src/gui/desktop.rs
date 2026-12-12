@@ -9,7 +9,7 @@ use dioxus::{
 };
 use tokio::sync::{mpsc, watch};
 
-use crate::{app_request::AppRequest, media_controls::MediaControls, tray::TrayIcon};
+use crate::desktop::{AppRequest, MediaControls, TrayIcon};
 
 use super::{Session, cover_choice::CoverChoice, library::SharedSettings, notices::NoticeList, quit, window_geometry::WindowTracker};
 

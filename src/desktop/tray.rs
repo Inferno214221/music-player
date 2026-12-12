@@ -4,8 +4,8 @@ use image::{ImageResult, Rgba, imageops::FilterType};
 use ksni::{Handle, Icon, MenuItem, ToolTip, TrayMethods, menu::StandardItem};
 use tokio::sync::{mpsc, watch};
 
+use super::AppRequest;
 use crate::{
-    app_request::AppRequest,
     cover::{CoverCandidates, CoverSource},
     model::ArcStr,
     player::{Command, Commands, Player, PlayerState},
