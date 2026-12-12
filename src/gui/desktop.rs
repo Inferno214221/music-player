@@ -10,6 +10,13 @@ use tokio::sync::mpsc;
 use tokio::sync::watch;
 
 use super::{Session, cover_choice::CoverChoice, notices::NoticeList};
+#[cfg(not(desktop))]
+use super::{
+    Remote,
+    webview::{tao::event::Event, use_wry_event_handler},
+};
+#[cfg(not(desktop))]
+use crate::player::Command;
 #[cfg(desktop)]
 use super::{
     library::SharedSettings,
@@ -41,14 +48,21 @@ fn spawn_media_controls(
 }
 
 /// Connects the media controls, for as long as the component exists. What they ask of the app is
-/// ignored, as there's no window to raise, and Android ends the app itself.
+/// ignored, as there's no window to raise, and Android ends the app itself. The position is saved
+/// whenever the app is suspended, as Android may end it at any time afterwards.
 #[cfg(not(desktop))]
 pub(super) fn use_system_controls(notices: NoticeList) {
     let session = use_context::<Session>();
     let cover_choice = use_context::<CoverChoice>();
+    let remote = use_context::<Remote>();
     use_hook(move || {
         let (requests, _) = mpsc::unbounded_channel();
         spawn_media_controls(&session, &cover_choice, notices, requests);
+    });
+    use_wry_event_handler(move |event, _| {
+        if let Event::Suspended = event {
+            remote.send(Command::SaveProgress);
+        }
     });
 }
 

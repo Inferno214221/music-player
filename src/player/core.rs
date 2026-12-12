@@ -185,7 +185,11 @@ impl<O: Output> Core<O> {
     pub fn command(&mut self, command: Command) {
         let keeps_upcoming = matches!(
             command,
-            Command::Play | Command::Pause | Command::PlayPause | Command::SetVolume(_)
+            Command::Play
+                | Command::Pause
+                | Command::PlayPause
+                | Command::SetVolume(_)
+                | Command::SaveProgress
         );
         if !keeps_upcoming {
             // Afterwards, anything upcoming hasn't started, so the queue's current track is the
@@ -276,6 +280,7 @@ impl<O: Output> Core<O> {
                     self.save();
                 }
             },
+            Command::SaveProgress => self.save_progress(),
         }
         self.prepare_upcoming();
         self.record_past_threshold();

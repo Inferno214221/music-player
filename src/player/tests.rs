@@ -675,6 +675,22 @@ fn restarting_restores_the_queue_and_position() {
 }
 
 #[test]
+fn the_position_is_saved_when_asked_between_regular_saves() {
+    let mut player = Player::playing();
+    player.play_to(1500);
+    player.send(Command::SaveProgress);
+    player.assert_playing("X1", Some("X2"));
+    player.output.0.borrow_mut().position = Duration::from_millis(1800);
+
+    // Ended without saving, as the system may end the app.
+    let Player { files, library, core, .. } = player;
+    drop((library, core));
+    let player = Player::open(files, Player::config());
+    assert_eq!(player.current().as_deref(), Some("X1"));
+    assert_eq!(player.core.position(), Duration::from_millis(1500));
+}
+
+#[test]
 fn seeking_before_playing_a_restored_track() {
     let mut player = Player::playing();
     player.play_to(500);

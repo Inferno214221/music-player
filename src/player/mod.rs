@@ -80,6 +80,9 @@ pub enum Command {
     Replace(Vec<Entry>),
     /// Brings back the queue that was put aside, paused where it was.
     BringBack,
+    /// Saves the playback position now, rather than waiting for the next regular save, such as
+    /// before the system may end the app.
+    SaveProgress,
 }
 
 /// Something that the user is told about.
