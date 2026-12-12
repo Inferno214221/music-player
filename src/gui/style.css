@@ -898,7 +898,8 @@ input[type="range"] {
 
 .track {
     display: grid;
-    grid-template-columns: 3em 1fr auto;
+    /* The number's width is narrower on phones. */
+    grid-template-columns: var(--number-width, 3em) 1fr auto;
     gap: 12px;
     width: 100%;
     /* As buttons already are, so that rows that aren't buttons, such as a playlist's, don't
@@ -979,9 +980,15 @@ input[type="range"] {
    column has a fixed width, wide enough for `1:02:03`. Otherwise it would differ between rows,
    moving the columns before it. */
 .list-track {
-    grid-template-columns: 3em 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 7ch auto;
+    grid-template-columns: var(--number-width, 3em) 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 7ch auto;
     align-items: center;
     padding: 4px 8px;
+}
+
+/* A query's tracks can't be removed, so they have no column for the button, which would otherwise
+   leave space after the duration, or hold the duration where it's moved to the end. */
+.list-track:not(:has(.remove)) {
+    grid-template-columns: var(--number-width, 3em) 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 7ch;
 }
 
 .list-track .time {
@@ -989,7 +996,7 @@ input[type="range"] {
 }
 
 .set-track {
-    grid-template-columns: 3em 1fr auto auto;
+    grid-template-columns: var(--number-width, 3em) 1fr auto auto;
 }
 
 /* Where a track being dragged would go, as in the queue. Shadows don't move the rows around. */
@@ -1518,7 +1525,7 @@ input[type="range"] {
     }
 
     .list-track {
-        grid-template-columns: 3em 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto 7ch;
+        grid-template-columns: var(--number-width, 3em) 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto 7ch;
     }
 
     /* At the right of an item's title and details, before its tracks. */
@@ -1615,6 +1622,11 @@ input[type="range"] {
 
 .app.phone .tile {
     padding: 4px;
+}
+
+/* Wide enough for a disc and track number, such as `1-02`, or a List's row number up to 999. */
+.app.phone {
+    --number-width: 4ch;
 }
 
 /* Album, List and query pages' tracks, and an album's tracklists, are closer to the edges, leaving
