@@ -606,13 +606,14 @@ Not reused:
     - Whether the query editor and Open in Editor are kept, changed or left out.
 
     Approved 2026-12-12. Decided 2026-12-12:
-    - The three panes become tabs, Playing, Queue and Library, switched between from a bar at the bottom. Playing is the now-playing panel, Queue the queue, and Library the content area, with its own tabs and pages. A playlist being edited takes the queue's place in the Queue tab, as it does in the sidebar.
+    - (discarded 2026-12-12) The three panes become tabs, Playing, Queue and Library, switched between from a bar at the bottom. Playing is the now-playing panel, Queue the queue, and Library the content area, with its own tabs and pages. A playlist being edited takes the queue's place in the Queue tab, as it does in the sidebar.
+    - Decided 2026-12-12, in place of tabs: the sidebar and the content area are two panes side by side, as on desktops, each filling the screen. Swiping left from the sidebar reveals the content area, and swiping right goes back, following the finger and snapping to whichever pane is more than half shown. Swiping up on the now-playing panel expands the queue, and swiping down collapses it, once the finger lifts, with a short animation. The queue's toggle is hidden on Android. The pane shown is remembered, and whether the queue is expanded uses the same setting as desktops. Swipes from the screen's edges are Android's Back gesture.
     - There is no right-click menu, and nothing in its place, such as long-press. Add to Playlist is the only action that the menu alone has, so it's added to page headers, after Shuffle, and to the queue's header, on desktops too, with the `playlist-symbolic` icon. Everything else the menu does is reachable from rows and page headers, once their actions are shown at all times. Artists and albums can only be queued from their pages.
     - The query editor is kept, but Open in Editor and Reload are left out, as Android has no editor to open a query in, and nothing else changes the file.
     - The queue, and Lists open in place of it, are reordered by dragging rows by a handle, with touch events, so that dragging doesn't get in the way of scrolling. Nothing is dragged from the library to the queue.
 
     Steps, checking in after each:
-    1. Tabs: the bar at the bottom, and Playing, Queue and Library each filling the screen.
+    1. Panes: swiping between the sidebar and the content area, and swiping the now-playing panel to expand and collapse the queue. Done once as tabs, then changed to swiping.
     2. Actions without a menu or hovering: actions shown at all times, Add to Playlist in page headers and the queue's header, and Open in Editor and Reload left out.
     3. Reordering by touch: a handle on each row of the queue and of a List open in its place.
 19. **Windows support**: the app running on Windows, through WebView2. Covers:
