@@ -1460,9 +1460,16 @@ input[type="range"] {
         background-color: transparent;
     }
 
-    /* Before a single track's duration, so that durations line up. */
-    .entry-item.single .time {
+    /* Before a single track's duration, so that durations line up, as are a playlist's rows' remove
+       buttons. */
+    .entry-item.single .time,
+    .list-track .time,
+    .set-track .time {
         order: 1;
+    }
+
+    .list-track {
+        grid-template-columns: 3em 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto 7ch;
     }
 
     /* At the right of an item's title and details, before its tracks. */
