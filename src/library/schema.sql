@@ -1,8 +1,7 @@
--- Draft of library.sqlite, which is rebuilt from the files by every scan.
+-- The library's database, which is rebuilt from its files by every scan.
 --
 -- All paths are relative to the library root, and those named _path or _dir identify rows. Dates are
--- text, as YYYY, YYYY-MM or YYYY-MM-DD, so they sort correctly as they are. The tables are STRICT,
--- so that SQLite never converts values, such as a date of only a year into a number.
+-- text, as YYYY, YYYY-MM or YYYY-MM-DD, so they sort correctly as they are.
 
 -- Album artists only.
 CREATE TABLE artist (
@@ -68,9 +67,8 @@ CREATE TABLE tracklist (
     album_dir       TEXT    NOT NULL REFERENCES album (album_dir),
     name            TEXT    NOT NULL,               -- The file name, without its extension.
     is_default      INTEGER NOT NULL CHECK (is_default IN (0, 1)),
-    -- For a default, the first other tracklist by name with the same tracks in the same order. The
-    -- interface shows the default by its name, and hides it. Deferred, as either can be inserted first.
-    same_as         TEXT    REFERENCES tracklist (tracklist_path) DEFERRABLE INITIALLY DEFERRED,
+    -- For a default, the first other tracklist by name with the same tracks in the same order.
+    same_as        TEXT    REFERENCES tracklist (tracklist_path) DEFERRABLE INITIALLY DEFERRED,
 
     CHECK (is_default OR same_as IS NULL)
 ) STRICT;
