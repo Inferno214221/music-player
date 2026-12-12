@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory, except in its `.music-player` directory (see [Storage](#storage)). Only the application itself changes that directory.
-- Milestones 1 to 8 and 10 to 15 have been approved so far, and all of them are done. Milestone 9 was discarded. Later ones haven't been approved.
+- Milestones 1 to 8 and 10 to 16 have been approved so far, and all of them are done. Milestone 9 was discarded. Later ones haven't been approved.
 
 ## Library
 
@@ -568,7 +568,7 @@ Not reused:
     4. Background playback: a foreground service, in Kotlin, with a media notification and a MediaSession, playing on with the screen off, and lock screen and Bluetooth controls reaching Rust. The JNI functions may use `unsafe`, kept in one small module behind wrapper functions that handle it (approved 2026-12-12). Kotlin passes Rust the VM and its class at launch, so the only `unsafe` is `no_mangle` on the functions Kotlin calls. Playback went on in the background and with the screen off, and the notification's and lock screen's controls reached Rust. The service holds a partial wake lock, which the app should only hold while playing. (done 2026-12-12)
 
     All were confirmed. A library stays a plain directory, through "all files access", rather than Android's storage framework, which would need the scanner rewritten around `content://` URIs and the databases moved out of the library. Only sideloading is planned, so Google Play's limits on the permission don't matter (decided 2026-12-12).
-16. **Platform separation**: the Linux-only features behind traits, as audio already is behind `Output`, so that other platforms can provide their own. No change on Linux. Covers:
+16. **Platform separation** (done 2026-12-12): the Linux-only features behind traits, as audio already is behind `Output`, so that other platforms can provide their own. No change on Linux. Covers:
     - MPRIS, the `ksni` tray, desktop notifications through `notify-rust`, the GTK icon theme, `xdg-open` and `XDG_DATA_HOME`.
     - Linux-only dependencies, and cpal's `pipewire` and `realtime-dbus` features, enabled only on Linux. SQLite bundled where there's no system library.
     - Desktop-only code, such as window geometry, hiding to the tray and the developer tools shortcut, kept out of other builds.
@@ -579,8 +579,8 @@ Not reused:
     - The Android dev shell is on main, so that the Android build can be checked.
 
     Steps, checking in after each:
-    1. A `platform` module, with a trait for each of media controls, the tray, notifications, icon lookup, opening files and the app's data directory, and the Linux code moved behind them, including `src/desktop/`. No change in behaviour.
-    2. Linux-only dependencies and cpal's features only on Linux, SQLite bundled elsewhere, desktop-only code behind `cfg`, and the implementations that do nothing, so that the app builds for Android.
+    1. A `platform` module, with a trait for each of media controls, the tray, notifications, icon lookup, opening files and the app's data directory, and the Linux code moved behind them, including `src/desktop/`. No change in behaviour. (done 2026-12-12)
+    2. Linux-only dependencies and cpal's features only on Linux, SQLite bundled elsewhere, desktop-only code behind `cfg`, and the implementations that do nothing, so that the app builds for Android. A `build.rs` sets `cfg(desktop)` on everything but Android. Until milestone 17, the app builds for Android but stops at startup, without a data directory. (done 2026-12-12)
 17. **Android support**: the app running and playing on Android, with the interface as it is. Covers:
     - Asking for storage access, and choosing a library, as the webview's file pickers return URIs rather than paths. The same goes for playlist and query images.
     - Background playback through the foreground service, with a media notification. Media keys, the lock screen and Bluetooth controls go through the MediaSession, in place of MPRIS and the tray.
