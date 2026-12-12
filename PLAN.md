@@ -553,14 +553,14 @@ Not reused:
     Steps, checking in after each:
     1. Sending notices as desktop notifications, with urgency by level, and removing the popup. Scan problems are still sent one each. (done 2026-12-09)
     2. Grouping a scan's problems by album, then artist, then the rest. Tests. (done 2026-12-09)
-14. **Formats**: PNG artwork in place of JPEG, and WAV tracks. Decided 2026-12-10:
+14. **Formats** (done 2026-12-12): PNG artwork in place of JPEG, and WAV tracks. Decided 2026-12-10:
     - `cover.jpg`, `mug.jpg` and `bg.jpg` may each be a `.png` of the same name instead. If both are present, the `.jpg` is used, silently. `text.png` and `icon.png` don't accept a `.jpg`.
     - WAVs are scanned and played like FLACs and MP3s. Their tags are read only from the ID3v2 chunk, as a generic `Tag`, like an MP3's. A WAV without one is skipped, with a "no tags" problem.
     - Embedded covers in WAVs are read from the same chunk.
 
     Steps, checking in after each:
     1. PNG artwork for `cover`, `mug` and `bg`. Tests. (done 2026-12-10)
-    2. WAV tracks: scanning, tags, playback and embedded covers. Tests.
+    2. WAV tracks: scanning, tags, playback and embedded covers. Tests. Tags over lofty's 16 MiB limit, usually from a large embedded image, are reported as too large. (done 2026-12-12)
 15. **Android spikes**: Dioxus on Android through the system WebView, playback through cpal's AAudio backend, reading a library through "all files access", and a foreground service with a MediaSession, reached through JNI. *Done when each is confirmed or replaced.* Whether a library can stay a plain directory, or needs Android's storage framework and its `content://` URIs instead of paths, is decided here, as the scanner, path identity and tag reading all assume paths.
 16. **Platform separation**: the Linux-only features behind traits, as audio already is behind `Output`, so that other platforms can provide their own. No change on Linux. Covers:
     - MPRIS, the `ksni` tray, desktop notifications through `notify-rust`, the GTK icon theme, `xdg-open` and `XDG_DATA_HOME`.
