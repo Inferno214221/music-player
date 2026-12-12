@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory, except in its `.music-player` directory (see [Storage](#storage)). Only the application itself changes that directory.
-- Milestones 1 to 8 and 10 to 17 have been approved so far, and all of them are done. Milestone 9 was discarded. Later ones haven't been approved.
+- Milestones 1 to 8 and 10 to 18 have been approved so far, and all but 18 are done. Milestone 9 was discarded. Later ones haven't been approved.
 
 ## Library
 
@@ -604,6 +604,17 @@ Not reused:
     - Reordering the queue and Lists, and adding to the queue, without HTML dragging, which the WebView doesn't start from touch.
     - Actions that only appear on hover shown at all times, or moved into menus.
     - Whether the query editor and Open in Editor are kept, changed or left out.
+
+    Approved 2026-12-12. Decided 2026-12-12:
+    - The three panes become tabs, Playing, Queue and Library, switched between from a bar at the bottom. Playing is the now-playing panel, Queue the queue, and Library the content area, with its own tabs and pages. A playlist being edited takes the queue's place in the Queue tab, as it does in the sidebar.
+    - There is no right-click menu, and nothing in its place, such as long-press. Add to Playlist is the only action that the menu alone has, so it's added to page headers, after Shuffle, and to the queue's header. Everything else the menu does is reachable from rows and page headers, once their actions are shown at all times. Artists and albums can only be queued from their pages.
+    - The query editor is kept, but Open in Editor and Reload are left out, as Android has no editor to open a query in, and nothing else changes the file.
+    - The queue, and Lists open in place of it, are reordered by dragging rows by a handle, with touch events, so that dragging doesn't get in the way of scrolling. Nothing is dragged from the library to the queue.
+
+    Steps, checking in after each:
+    1. Tabs: the bar at the bottom, and Playing, Queue and Library each filling the screen.
+    2. Actions without a menu or hovering: actions shown at all times, Add to Playlist in page headers and the queue's header, and Open in Editor and Reload left out.
+    3. Reordering by touch: a handle on each row of the queue and of a List open in its place.
 19. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
