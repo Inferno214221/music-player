@@ -100,6 +100,27 @@
             sha256 = "sha256-Y7Q5o/eN4OOuwJ9W8XbLXVXkJEMxJg6RZz99pEEe8jg=";
           }).rust-std
         ];
+        # Commands for the Android shell, rather than aliases, so that they work in any shell. Each
+        # runs from the repository's root.
+        androidCommand = name: script: pkgs.writeShellScriptBin name ''
+          set -e
+          cd "$(git rev-parse --show-toplevel)"
+          ${script}
+        '';
+        androidCommands = [
+          # Builds the APK.
+          (androidCommand "android-build" ''
+            dx build --platform android --target aarch64-linux-android "$@"
+          '')
+          # Installs the APK on the phone connected over USB, keeping the app's data.
+          (androidCommand "android-install" ''
+            adb install -r target/dx/music-player/debug/android/app/app/build/outputs/apk/debug/app-debug.apk
+          '')
+          # Opens the app on the phone.
+          (androidCommand "android-launch" ''
+            adb shell monkey -p com.inferno214221.musicplayer -c android.intent.category.LAUNCHER 1 > /dev/null
+          '')
+        ];
       in with pkgs; rec
       {
         devShells.default = mkShell {
@@ -111,7 +132,8 @@
         };
 
         # `nix develop .#android`, for building for Android with `dx`, or checking with
-        # `cargo check --target aarch64-linux-android`.
+        # `cargo check --target aarch64-linux-android`. `android-build`, `android-install` and
+        # `android-launch` build the APK, install it on the phone and open the app.
         devShells.android = mkShell {
           nativeBuildInputs = [
             androidToolchain
@@ -119,7 +141,7 @@
             androidPkgs.jdk17
             dioxus-cli
             git
-          ];
+          ] ++ androidCommands;
 
           ANDROID_HOME = androidSdk;
           ANDROID_SDK_ROOT = androidSdk;
