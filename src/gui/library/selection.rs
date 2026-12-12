@@ -152,7 +152,7 @@ fn LibraryRow(library: KnownLibrary, onpopup: EventHandler<LibraryPopup>) -> Ele
                     },
                 }
                 IconAction {
-                    icon: Icon::Remove,
+                    icon: Icon::Close,
                     name: "Remove",
                     description: "forget the library, keeping its files",
                     onclick: {

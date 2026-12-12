@@ -69,9 +69,7 @@ icons! {
     /// Collapsing the queue.
     Down => "pan-down-symbolic", "▾";
     Decompose => "task-list-symbolic", "⇉";
-    /// Removing an entry.
-    Remove => "list-remove-symbolic", "×";
-    /// Dismissing or removing something, such as a notice or an image.
+    /// Dismissing or removing something, such as a notice, an image, an entry or a library.
     Close => "window-close-symbolic", "×";
     /// In place of missing artwork.
     Music => "audio-x-generic-symbolic", "♪";

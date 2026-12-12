@@ -346,7 +346,7 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                                     },
                                 }
                             },
-                            ThemeIcon { icon: Icon::Remove }
+                            ThemeIcon { icon: Icon::Close }
                         }
                     }
                 }

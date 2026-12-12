@@ -252,7 +252,7 @@ impl Rows {
                     event.stop_propagation();
                     self.change(EntryChange::Remove(removal.clone()));
                 },
-                ThemeIcon { icon: Icon::Remove }
+                ThemeIcon { icon: Icon::Close }
             }
         }
     }
