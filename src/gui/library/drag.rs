@@ -6,7 +6,7 @@ use crate::queue::{Enqueue, Entry, EntryId, Queue};
 
 /// Where a dragged item would be added to the queue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum DropTarget {
+pub(crate) enum DropTarget {
     /// Before the first entry, from the queue's header.
     Start,
     /// After the entry that it was dropped on.
@@ -16,7 +16,7 @@ pub(super) enum DropTarget {
 
 impl DropTarget {
     /// The entry that the item would go before, if any.
-    pub(super) fn next(self, queue: &Queue) -> Option<EntryId> {
+    pub(crate) fn next(self, queue: &Queue) -> Option<EntryId> {
         match self {
             DropTarget::Start => queue.entries().first().map(Entry::id),
             DropTarget::After(id) => {
@@ -31,23 +31,23 @@ impl DropTarget {
 /// The item being dragged from the content area, if any, and where it would be dropped. Cheap to
 /// copy.
 #[derive(Clone, Copy)]
-pub(super) struct LibraryDrag {
+pub(crate) struct LibraryDrag {
     item: Signal<Option<Enqueue>>,
     target: Signal<Option<DropTarget>>,
 }
 
 impl LibraryDrag {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         LibraryDrag { item: Signal::new(None), target: Signal::new(None) }
     }
 
     /// A `dragstart` handler, which starts dragging an item.
-    pub(super) fn starter(mut self, item: Enqueue) -> impl FnMut(DragEvent) {
+    pub(crate) fn starter(mut self, item: Enqueue) -> impl FnMut(DragEvent) {
         move |_| self.item.set(Some(item.clone()))
     }
 
     /// A `dragend` handler, which happens whether or not the item was dropped.
-    pub(super) fn ender(mut self) -> impl FnMut(DragEvent) {
+    pub(crate) fn ender(mut self) -> impl FnMut(DragEvent) {
         move |_| {
             self.item.set(None);
             self.target.set(None);
@@ -55,18 +55,18 @@ impl LibraryDrag {
     }
 
     /// Whether an item is being dragged, without following it.
-    pub(super) fn active(self) -> bool {
+    pub(crate) fn active(self) -> bool {
         self.item.peek().is_some()
     }
 
     /// Where the item would be dropped.
-    pub(super) fn target(self) -> Option<DropTarget> {
+    pub(crate) fn target(self) -> Option<DropTarget> {
         (self.target)()
     }
 
     /// Moves the item over a place in the queue. Returns whether an item is being dragged, so that
     /// the caller can allow the drop.
-    pub(super) fn over(mut self, target: DropTarget) -> bool {
+    pub(crate) fn over(mut self, target: DropTarget) -> bool {
         if !self.active() {
             return false;
         }
@@ -77,14 +77,14 @@ impl LibraryDrag {
     }
 
     /// Moves the item away from the queue.
-    pub(super) fn leave(mut self) {
+    pub(crate) fn leave(mut self) {
         if self.target.peek().is_some() {
             self.target.set(None);
         }
     }
 
     /// Drops the item, returning it and where it goes.
-    pub(super) fn dropped(mut self) -> Option<(Enqueue, DropTarget)> {
+    pub(crate) fn dropped(mut self) -> Option<(Enqueue, DropTarget)> {
         let target = self.target.take();
         Some((self.item.take()?, target.unwrap_or(DropTarget::End)))
     }

@@ -1,9 +1,17 @@
+//! The open library and its settings, shared with the interface, and choosing, switching and
+//! dragging from libraries.
+
+mod drag;
+mod selection;
+mod switch;
+
 use std::{io, sync::{Arc, Mutex}};
 
 use derive_more::{Deref, Display, Error, From};
 use diesel::QueryResult;
 use dioxus::prelude::*;
 
+pub(super) use self::{drag::{DropTarget, LibraryDrag}, selection::LibrarySelection, switch::{LibrarySession, LibrarySwitch}};
 use super::notices::{NoticeList, sentence_case};
 use crate::{app_data::Settings, history::History, library::Library, playlist::PlaylistError, storage};
 

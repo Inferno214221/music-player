@@ -9,8 +9,7 @@ use super::{
     cover_choice::CoverChoice,
     format_time,
     icons::{Icon, ThemeIcon},
-    library::SharedSettings,
-    library_switch::LibrarySwitch,
+    library::{LibrarySwitch, SharedSettings},
     notices::NoticeList,
 };
 use crate::{artwork::CoverSource, audio::Volume, player::Command};

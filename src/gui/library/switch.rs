@@ -4,33 +4,33 @@ use std::{path::{self, Path, PathBuf}, sync::{Arc, Mutex}};
 
 use dioxus::{core::spawn_forever, prelude::*};
 
-use super::{Remote, library::{LibrarySettings, SharedLibrary, lock}, navigation::Tab, notices::NoticeList, sorting::SavedSorts};
-use crate::{app_data::{KnownLibrary, Libraries, Settings}, artwork::Thumbnails, history::History, library::{Library, ProblemGroup}, player::Command, playlist::PlaylistFile, query::QueryFile, scanned_library::ScannedLibrary, storage};
+use super::{LibrarySettings, SharedLibrary, lock};
+use crate::{app_data::{KnownLibrary, Libraries, Settings}, artwork::Thumbnails, gui::{Remote, navigation::Tab, notices::NoticeList, sorting::SavedSorts}, history::History, library::{Library, ProblemGroup}, player::Command, playlist::PlaylistFile, query::QueryFile, scanned_library::ScannedLibrary, storage};
 
 /// The library that is open, as the interface has it. Cheap to clone.
 #[derive(Clone)]
-pub(super) struct LibrarySession {
-    pub(super) library: SharedLibrary,
-    pub(super) root: Arc<Path>,
+pub(crate) struct LibrarySession {
+    pub(crate) library: SharedLibrary,
+    pub(crate) root: Arc<Path>,
     /// Libraries are only renamed while closed, so it doesn't change.
-    pub(super) name: Arc<str>,
+    pub(crate) name: Arc<str>,
     /// The directory of the library's playlists, which also has their images.
-    pub(super) playlists: Arc<Path>,
+    pub(crate) playlists: Arc<Path>,
     /// The directory of the library's queries, which also has their images.
-    pub(super) queries: Arc<Path>,
+    pub(crate) queries: Arc<Path>,
     /// The thumbnails of the library's images, in its data directory.
-    pub(super) thumbnails: Thumbnails,
+    pub(crate) thumbnails: Thumbnails,
     /// The library's own settings, rather than those shared between libraries.
-    pub(super) settings: LibrarySettings,
+    pub(crate) settings: LibrarySettings,
     /// The tab that was open last, which the library opens on.
-    pub(super) tab: Tab,
-    pub(super) sorts: SavedSorts,
+    pub(crate) tab: Tab,
+    pub(crate) sorts: SavedSorts,
 }
 
 impl LibrarySession {
     /// The library, with the interface's own connection to its history, which should be attached,
     /// and its name, if the app knows it. Its settings are read, so this never runs in a UI task.
-    pub(super) fn open(
+    pub(crate) fn open(
         library: Library,
         history: History,
         known: Option<KnownLibrary>,
@@ -70,7 +70,7 @@ impl PartialEq for LibrarySession {
 /// changes it for the player core too. Its tasks belong to the whole app, rather than whatever
 /// started them, which opening or closing a library can remove. Cheap to copy.
 #[derive(Clone, Copy)]
-pub(super) struct LibrarySwitch {
+pub(crate) struct LibrarySwitch {
     open: Signal<Option<LibrarySession>>,
     /// The root of a library that is being opened and scanned.
     opening: Signal<Option<PathBuf>>,
@@ -90,7 +90,7 @@ pub(super) struct LibrarySwitch {
 
 impl LibrarySwitch {
     /// Starts with `open`, which the player core must have open too.
-    pub(super) fn new(
+    pub(crate) fn new(
         open: Option<LibrarySession>,
         libraries: Arc<Mutex<Libraries>>,
         remote: Remote,
@@ -109,19 +109,19 @@ impl LibrarySwitch {
     }
 
     /// Whether the library that is open is being rescanned.
-    pub(super) fn rescanning(self) -> bool {
+    pub(crate) fn rescanning(self) -> bool {
         (self.rescanning)()
     }
 
     /// How many times the library that is open has been rescanned, which changes whenever it has.
-    pub(super) fn rescans(self) -> u64 {
+    pub(crate) fn rescans(self) -> u64 {
         (self.rescans)()
     }
 
     /// Rebuilds the database of the library that is open from its files, in the background, as
     /// opening it does, and tells the user of any problems. The player core is unaffected, as the
     /// queue holds what it read.
-    pub(super) fn rescan(mut self) {
+    pub(crate) fn rescan(mut self) {
         let Some(session) = self.open.peek().clone() else { return };
         if *self.rescanning.peek() {
             return;
@@ -146,12 +146,12 @@ impl LibrarySwitch {
 
     /// Reads whether libraries have been added, renamed or forgotten, so that the caller, such as a
     /// resource's closure, runs again when they are.
-    pub(super) fn track(self) {
+    pub(crate) fn track(self) {
         (self.revision)();
     }
 
     /// The libraries that the app knows, by path.
-    pub(super) async fn known(self) -> Result<Vec<KnownLibrary>, String> {
+    pub(crate) async fn known(self) -> Result<Vec<KnownLibrary>, String> {
         let libraries = Arc::clone(&self.libraries.read());
         let known = tokio::task::spawn_blocking(move || lock(&libraries).all()).await;
         match known {
@@ -163,7 +163,7 @@ impl LibrarySwitch {
 
     /// Names the library at `root`, which isn't open, or without a name, calls it by its directory's
     /// name again.
-    pub(super) async fn rename(mut self, root: PathBuf, name: String) -> Result<(), String> {
+    pub(crate) async fn rename(mut self, root: PathBuf, name: String) -> Result<(), String> {
         let libraries = Arc::clone(&self.libraries.read());
         let renamed = tokio::task::spawn_blocking(move || lock(&libraries).rename(&root, Some(&name))).await;
         match renamed {
@@ -178,7 +178,7 @@ impl LibrarySwitch {
 
     /// Opens the library at `dir`, adding it if it's new. Only an absolute path is kept, so that it
     /// can be reopened from anywhere, but it isn't canonicalised.
-    pub(super) fn add(self, dir: &Path) {
+    pub(crate) fn add(self, dir: &Path) {
         match path::absolute(dir) {
             Ok(root) => self.open(root),
             Err(error) => {
@@ -190,7 +190,7 @@ impl LibrarySwitch {
 
     /// Forgets the library at `root`, which isn't open, in the background. If `delete`, its files
     /// are deleted too, which are its `.music-player` directory, but nothing else in it.
-    pub(super) fn forget(mut self, root: PathBuf, delete: bool) {
+    pub(crate) fn forget(mut self, root: PathBuf, delete: bool) {
         let libraries = Arc::clone(&self.libraries.read());
         let mut notices = self.notices;
         // Not in the caller's scope, such as a popup's, which can go before this finishes.
@@ -214,18 +214,18 @@ impl LibrarySwitch {
     }
 
     /// The library that is open, if any.
-    pub(super) fn current(self) -> Option<LibrarySession> {
+    pub(crate) fn current(self) -> Option<LibrarySession> {
         (self.open)()
     }
 
     /// The root of a library that is being opened, if any.
-    pub(super) fn opening(self) -> Option<PathBuf> {
+    pub(crate) fn opening(self) -> Option<PathBuf> {
         (self.opening)()
     }
 
     /// Opens and scans the library at `root`, which must be absolute, in the background, and records
     /// it as open. Any library that is open is closed first.
-    pub(super) fn open(mut self, root: PathBuf) {
+    pub(crate) fn open(mut self, root: PathBuf) {
         let was_open = self.close_now();
         self.opening.set(Some(root.clone()));
         let libraries = Arc::clone(&self.libraries.read());
@@ -265,7 +265,7 @@ impl LibrarySwitch {
 
     /// Closes the library that is open, if any, saving its queue and stopping playback, and records
     /// that none is open.
-    pub(super) fn close(mut self) {
+    pub(crate) fn close(mut self) {
         if !self.close_now() {
             return;
         }

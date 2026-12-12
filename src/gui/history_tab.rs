@@ -7,8 +7,7 @@ use super::{
     artwork::ArtworkImage,
     enqueue::Enqueuer,
     item_menu::ItemMenu,
-    library::SharedLibrary,
-    library_drag::LibraryDrag,
+    library::{LibraryDrag, SharedLibrary},
     navigation::{Navigator, View},
     notices::NoticeList,
 };

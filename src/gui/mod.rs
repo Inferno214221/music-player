@@ -11,9 +11,6 @@ mod history_tab;
 mod item_menu;
 mod layout;
 mod library;
-mod library_drag;
-mod library_selection;
-mod library_switch;
 mod navigation;
 mod notices;
 mod now_playing;
@@ -43,7 +40,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::SharedSettings, library_drag::LibraryDrag, library_selection::LibrarySelection, library_switch::{LibrarySession, LibrarySwitch}, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::Sorts, window_geometry::{WindowGeometry, WindowTracker}};
+use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::{LibraryDrag, LibrarySelection, LibrarySession, LibrarySwitch, SharedSettings}, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::Sorts, window_geometry::{WindowGeometry, WindowTracker}};
 
 const STYLE: &str = include_str!("style.css");
 

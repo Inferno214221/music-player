@@ -4,12 +4,11 @@ use std::path::PathBuf;
 
 use dioxus::prelude::*;
 
-use super::{
-    icons::{Icon, IconAction, ThemeIcon},
-    library_switch::LibrarySwitch,
-    popup::{Popup, PopupButtons, PopupError},
+use super::LibrarySwitch;
+use crate::{
+    app_data::KnownLibrary,
+    gui::{icons::{Icon, IconAction, ThemeIcon}, popup::{Popup, PopupButtons, PopupError}},
 };
-use crate::app_data::KnownLibrary;
 
 /// A popup over the screen, for one of its libraries.
 #[derive(Clone, PartialEq)]
@@ -20,7 +19,7 @@ enum LibraryPopup {
 
 /// The libraries that the app knows, each opened by selecting it, and adding another.
 #[component]
-pub(super) fn LibrarySelection() -> Element {
+pub(crate) fn LibrarySelection() -> Element {
     let switch = use_context::<LibrarySwitch>();
     let known = use_resource(move || {
         switch.track();

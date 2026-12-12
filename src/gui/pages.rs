@@ -11,8 +11,7 @@ use super::{
     grids::AlbumTile,
     icons::{Icon, IconAction, ThemeIcon},
     item_menu::ItemMenu,
-    library::{loaded, use_query},
-    library_drag::LibraryDrag,
+    library::{LibraryDrag, loaded, use_query},
     navigation::{Navigator, View},
     sorting::Sorts,
 };
