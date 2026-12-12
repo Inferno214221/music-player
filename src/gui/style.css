@@ -901,6 +901,9 @@ input[type="range"] {
     grid-template-columns: 3em 1fr auto;
     gap: 12px;
     width: 100%;
+    /* As buttons already are, so that rows that aren't buttons, such as a playlist's, don't
+       overflow by their padding. */
+    box-sizing: border-box;
     padding: 8px;
     text-align: left;
 }
