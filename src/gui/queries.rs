@@ -225,6 +225,27 @@ fn QueryEditor(file: QueryFile, saved: String, onreload: EventHandler) -> Elemen
     let mut draft = use_signal(|| None::<String>);
     let changed = draft.read().as_ref().is_some_and(|draft| *draft != saved);
     let text = draft.read().clone().unwrap_or_else(|| saved.clone());
+    // Only desktops have an editor to open it in, and so a way for it to change elsewhere.
+    #[cfg(desktop)]
+    let elsewhere = rsx! {
+        IconAction {
+            icon: Icon::OpenInEditor,
+            name: "Open in Editor",
+            description: "open the file in the default application for it",
+            onclick: {
+                let (library, file) = (library.clone(), file.clone());
+                move |_| open_in_editor(library.clone(), notices, file.clone())
+            },
+        }
+        IconAction {
+            icon: Icon::Reload,
+            name: "Reload",
+            description: "read and run it again, in case it was changed elsewhere",
+            onclick: move |_| onreload.call(()),
+        }
+    };
+    #[cfg(not(desktop))]
+    let elsewhere = rsx! {};
 
     rsx! {
         div { class: "query-editor",
@@ -265,21 +286,7 @@ fn QueryEditor(file: QueryFile, saved: String, onreload: EventHandler) -> Elemen
                     disabled: !changed,
                     onclick: move |_| draft.set(None),
                 }
-                IconAction {
-                    icon: Icon::OpenInEditor,
-                    name: "Open in Editor",
-                    description: "open the file in the default application for it",
-                    onclick: {
-                        let (library, file) = (library.clone(), file.clone());
-                        move |_| open_in_editor(library.clone(), notices, file.clone())
-                    },
-                }
-                IconAction {
-                    icon: Icon::Reload,
-                    name: "Reload",
-                    description: "read and run it again, in case it was changed elsewhere",
-                    onclick: move |_| onreload.call(()),
-                }
+                {elsewhere}
             }
         }
     }
