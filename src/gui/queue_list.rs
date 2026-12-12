@@ -76,6 +76,63 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
     let entries = state.queue.entries();
     // A playlist that is open in place of the queue.
     let opened = sidebar_playlist.opened();
+    // An item from the content area dropped here goes at the start. The queue handles the drop
+    // itself.
+    let header = rsx! {
+        div {
+            class: "queue-header",
+            class: if library_drag.target() == Some(DropTarget::Start) { "drop-start" },
+            ondragover: move |event| {
+                event.stop_propagation();
+                if library_drag.over(DropTarget::Start) {
+                    event.prevent_default();
+                }
+            },
+            match &opened {
+                Some(opened) => rsx! {
+                    span { class: "queue-title", "{opened.name} ({kind_label(opened.kind)})" }
+                },
+                None => rsx! { span { class: "queue-title", "Queue" } },
+            }
+            div { class: "queue-actions",
+                if opened.is_some() {
+                    IconAction {
+                        icon: Icon::Close,
+                        name: "Close",
+                        description: "bring the queue back",
+                        class: "queue-action",
+                        onclick: move |_| sidebar_playlist.close(),
+                    }
+                } else if !entries.is_empty() {
+                    IconAction {
+                        icon: Icon::Save,
+                        name: "Save",
+                        description: "save every track, including played ones, to a playlist",
+                        class: "queue-action",
+                        onclick: move |_| {
+                            // Read when selected, as the queue can change in between.
+                            let tracks = live.read().queue.entries().iter()
+                                .flat_map(|entry| entry.tracks())
+                                .map(|track| track.path().clone())
+                                .collect();
+                            item_menu.add_to_playlist(Target::Tracks(tracks));
+                        },
+                    }
+                    IconAction {
+                        icon: Icon::Clear,
+                        name: "Clear",
+                        description: "remove every entry",
+                        class: "queue-action",
+                        onclick: move |_| remote.send(Command::Clear),
+                    }
+                }
+                QueueToggle { expanded }
+            }
+        }
+    };
+    // On phones, swiping the header expands or collapses the queue, as its toggle is hidden.
+    #[cfg(not(desktop))]
+    let header = rsx! { super::panes::QueueSwipe { expanded, {header} } };
 
     rsx! {
         // An item from the content area dropped anywhere but on an entry or the header goes at the
@@ -96,58 +153,7 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
                     enqueuer.insert(item, target.next(&live.peek().queue));
                 }
             },
-            // An item from the content area dropped here goes at the start. The queue handles the
-            // drop itself.
-            div {
-                class: "queue-header",
-                class: if library_drag.target() == Some(DropTarget::Start) { "drop-start" },
-                ondragover: move |event| {
-                    event.stop_propagation();
-                    if library_drag.over(DropTarget::Start) {
-                        event.prevent_default();
-                    }
-                },
-                match &opened {
-                    Some(opened) => rsx! {
-                        span { class: "queue-title", "{opened.name} ({kind_label(opened.kind)})" }
-                    },
-                    None => rsx! { span { class: "queue-title", "Queue" } },
-                }
-                div { class: "queue-actions",
-                    if opened.is_some() {
-                        IconAction {
-                            icon: Icon::Close,
-                            name: "Close",
-                            description: "bring the queue back",
-                            class: "queue-action",
-                            onclick: move |_| sidebar_playlist.close(),
-                        }
-                    } else if !entries.is_empty() {
-                        IconAction {
-                            icon: Icon::Save,
-                            name: "Save",
-                            description: "save every track, including played ones, to a playlist",
-                            class: "queue-action",
-                            onclick: move |_| {
-                                // Read when selected, as the queue can change in between.
-                                let tracks = live.read().queue.entries().iter()
-                                    .flat_map(|entry| entry.tracks())
-                                    .map(|track| track.path().clone())
-                                    .collect();
-                                item_menu.add_to_playlist(Target::Tracks(tracks));
-                            },
-                        }
-                        IconAction {
-                            icon: Icon::Clear,
-                            name: "Clear",
-                            description: "remove every entry",
-                            class: "queue-action",
-                            onclick: move |_| remote.send(Command::Clear),
-                        }
-                    }
-                    QueueToggle { expanded }
-                }
-            }
+            {header}
             if entries.is_empty() {
                 match &opened {
                     Some(opened) => rsx! {

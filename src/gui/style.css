@@ -1459,6 +1459,11 @@ input[type="range"] {
     overscroll-behavior-x: none;
 }
 
+/* Chromium uses the custom scrollbars above, rather than scrollbar-width, while they're styled. */
+.app.phone::-webkit-scrollbar {
+    display: none;
+}
+
 .app.phone > * {
     flex: 0 0 100%;
     min-width: 0;
@@ -1473,9 +1478,15 @@ input[type="range"] {
     display: none;
 }
 
-/* Takes no space, so that the panel stays a child of the sidebar for its layout. */
+/* Takes no space, so that the panel and the queue's header stay children of the sidebar and the
+   queue for their layout. */
 .queue-swipe {
     display: contents;
+}
+
+/* Swiping the queue's header up or down expands or collapses it, rather than scrolling it. */
+.app.phone .queue-header {
+    touch-action: pan-x;
 }
 
 /* The cover shrinks into the single row as the queue expands, and grows back as it collapses. */
