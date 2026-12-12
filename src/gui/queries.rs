@@ -1,6 +1,6 @@
 //! A query's page, which runs it and shows its results, with an editor for its SQL.
 
-use std::{io, path::Path, process::Command, sync::Arc, thread};
+use std::sync::Arc;
 
 use diesel::OptionalExtension;
 use dioxus::{core::spawn_forever, prelude::*};
@@ -23,6 +23,7 @@ use super::{
 use crate::{
     library::Library,
     model::{Album, Artist},
+    platform::{Files, SystemFiles},
     query::{QueryFile, Rows},
     queue::{Enqueue, Play},
     storage,
@@ -288,19 +289,11 @@ fn QueryEditor(file: QueryFile, saved: String, onreload: EventHandler) -> Elemen
 /// continues even if what asked, such as the menu, closes.
 pub(super) fn open_in_editor(library: SharedLibrary, mut notices: NoticeList, file: QueryFile) {
     spawn_forever(async move {
-        let opened = library.query(move |library| open_externally(&file.path(library.data_dir()))).await;
+        let opened = library.query(move |library| SystemFiles::open(&file.path(library.data_dir()))).await;
         if let Err(error) = opened {
             notices.error(format!("can't open the query: {error}"));
         }
     });
-}
-
-/// Opens a file in the system's default application for it. Nothing waits for it, except a
-/// thread that collects it once it exits.
-fn open_externally(path: &Path) -> io::Result<()> {
-    let mut child = Command::new("xdg-open").arg(path).spawn()?;
-    thread::spawn(move || child.wait());
-    Ok(())
 }
 
 /// Tracks in the columns of a List's page, and albums and artists in grids.

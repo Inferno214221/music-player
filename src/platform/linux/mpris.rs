@@ -5,15 +5,15 @@ use std::time::Duration;
 use mpris_server::{LoopStatus, Metadata, PlaybackRate, PlaybackStatus, PlayerInterface, Property, RootInterface, Server, Signal, Time, TrackId, zbus::{Result, fdo}};
 use tokio::sync::{mpsc, watch};
 
-use super::AppRequest;
 use crate::{
     artwork::{CoverCache, CoverCandidates, CoverSource},
     audio::Volume,
+    platform::{AppRequest, MediaControls},
     player::{Command, Commands, Player, PlayerState},
 };
 
 /// Serves the controls of a player on D-Bus, whichever library it has open.
-pub struct MediaControls {
+pub struct Mpris {
     server: Server<Remote>,
     state: watch::Receiver<PlayerState>,
     position: watch::Receiver<Duration>,
@@ -32,12 +32,21 @@ struct Remote {
     requests: mpsc::UnboundedSender<AppRequest>,
 }
 
-impl MediaControls {
+impl Mpris {
     const BUS_NAME_SUFFIX: &str = "music_player";
 
-    /// Connects to D-Bus, for `player`, with the cover that `cover_source` chooses, given through
-    /// `covers`. What the controls ask of the app, other than playback, is sent to `requests`.
-    pub async fn connect(
+    /// Works out the URL of the first of `candidates` that there is, on a blocking thread.
+    async fn find_art_url(&self, candidates: Option<CoverCandidates>) -> Option<String> {
+        let (candidates, covers) = (candidates?, self.covers.clone());
+        tokio::task::spawn_blocking(move || covers.url(&candidates)).await.ok().flatten()
+    }
+}
+
+impl MediaControls for Mpris {
+    type Error = mpris_server::zbus::Error;
+
+    /// Connects to D-Bus.
+    async fn connect(
         player: &Player,
         cover_source: watch::Receiver<CoverSource>,
         covers: CoverCache,
@@ -52,17 +61,10 @@ impl MediaControls {
             art_url: art_url.subscribe(),
             requests,
         }).await?;
-        Ok(MediaControls { server, state, position, cover_source, covers, art_url })
+        Ok(Mpris { server, state, position, cover_source, covers, art_url })
     }
 
-    /// Works out the URL of the first of `candidates` that there is, on a blocking thread.
-    async fn find_art_url(&self, candidates: Option<CoverCandidates>) -> Option<String> {
-        let (candidates, covers) = (candidates?, self.covers.clone());
-        tokio::task::spawn_blocking(move || covers.url(&candidates)).await.ok().flatten()
-    }
-
-    /// Publishes changes until the player stops, or whatever sends the choice of cover does.
-    pub async fn run(mut self) -> Result<()> {
+    async fn run(mut self) -> Result<()> {
         let published = self.state.borrow_and_update().clone();
         let mut candidates = self.cover_source.borrow_and_update().candidates_for(&published);
         self.art_url.send_replace(self.find_art_url(candidates.clone()).await);

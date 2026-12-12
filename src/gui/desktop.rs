@@ -9,7 +9,7 @@ use dioxus::{
 };
 use tokio::sync::{mpsc, watch};
 
-use crate::desktop::{AppRequest, MediaControls, TrayIcon};
+use crate::platform::{AppRequest, MediaControls, SystemMediaControls, SystemTray, Tray};
 
 use super::{Session, cover_choice::CoverChoice, library::SharedSettings, notices::NoticeList, quit, window_geometry::WindowTracker};
 
@@ -50,7 +50,7 @@ pub(super) fn use_desktop_controls(mut notices: NoticeList) {
             let cover_source = cover_choice.subscribe();
             async move {
                 let (player, covers) = (&session.player, session.covers.clone());
-                match MediaControls::connect(player, cover_source, covers, requests).await {
+                match SystemMediaControls::connect(player, cover_source, covers, requests).await {
                     Ok(controls) => if let Err(error) = controls.run().await {
                         notices.error(format!("media controls: {error}"));
                     },
@@ -61,7 +61,7 @@ pub(super) fn use_desktop_controls(mut notices: NoticeList) {
         spawn({
             let (shown, cover_source) = (shown.subscribe(), cover_choice.subscribe());
             async move {
-                match TrayIcon::spawn(&session.player, cover_source, shown, requests).await {
+                match SystemTray::spawn(&session.player, cover_source, shown, requests).await {
                     Ok(icon) => {
                         window().set_close_behavior(WindowCloseBehaviour::WindowHides);
                         icon.run().await;

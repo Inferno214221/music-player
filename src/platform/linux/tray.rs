@@ -4,16 +4,16 @@ use image::{ImageResult, Rgba, imageops::FilterType};
 use ksni::{Handle, Icon, MenuItem, ToolTip, TrayMethods, menu::StandardItem};
 use tokio::sync::{mpsc, watch};
 
-use super::AppRequest;
 use crate::{
     artwork::{CoverCandidates, CoverSource},
     model::ArcStr,
+    platform::{AppRequest, Tray},
     player::{Command, Commands, Player, PlayerState},
     util,
 };
 
 /// The tray icon, which follows the player, the choice of cover and whether the window is shown.
-pub struct TrayIcon {
+pub struct StatusNotifierTray {
     handle: Handle<Item>,
     state: watch::Receiver<PlayerState>,
     cover_source: watch::Receiver<CoverSource>,
@@ -91,10 +91,17 @@ struct Item {
     window_shown: bool,
 }
 
-impl TrayIcon {
-    /// Shows the tray icon, which controls `player`, with the cover that `cover_source` chooses, and
-    /// sends what else it's asked to do to `requests`.
-    pub async fn spawn(
+impl StatusNotifierTray {
+    /// The covers to try for the current track, in order.
+    fn candidates(&self) -> Option<CoverCandidates> {
+        self.cover_source.borrow().candidates_for(&self.state.borrow())
+    }
+}
+
+impl Tray for StatusNotifierTray {
+    type Error = ksni::Error;
+
+    async fn spawn(
         player: &Player,
         cover_source: watch::Receiver<CoverSource>,
         window_shown: watch::Receiver<bool>,
@@ -113,17 +120,10 @@ impl TrayIcon {
             window_shown: *window_shown.borrow(),
         };
         let handle = item.spawn().await?;
-        Ok(TrayIcon { handle, state, cover_source, window_shown })
+        Ok(StatusNotifierTray { handle, state, cover_source, window_shown })
     }
 
-    /// The covers to try for the current track, in order.
-    fn candidates(&self) -> Option<CoverCandidates> {
-        self.cover_source.borrow().candidates_for(&self.state.borrow())
-    }
-
-    /// Publishes changes until the player stops, or whatever sends the choice of cover or whether
-    /// the window is shown does.
-    pub async fn run(mut self) {
+    async fn run(mut self) {
         let mut playing = Playing::of(&self.state.borrow_and_update());
         self.cover_source.borrow_and_update();
         let mut candidates = self.candidates();

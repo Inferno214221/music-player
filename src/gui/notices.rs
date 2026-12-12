@@ -1,19 +1,9 @@
 use dioxus::prelude::*;
-use notify_rust::{Notification, Urgency};
 use tokio::sync::mpsc;
 
-use crate::{library::{ProblemGroup, Subject}, player, util};
+use crate::{library::{ProblemGroup, Subject}, platform::{Notifier, SystemNotifier}, player};
 
-/// How serious a notice is, which decides its urgency and icon.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Level {
-    /// Something that happened as asked, such as tracks being added to a playlist.
-    Info,
-    /// Something that was done, but not entirely as asked, such as a track that was skipped.
-    Warning,
-    /// Something that failed.
-    Error,
-}
+pub(super) use crate::platform::Level;
 
 impl From<&player::Notice> for Level {
     fn from(notice: &player::Notice) -> Self {
@@ -28,26 +18,7 @@ impl From<&player::Notice> for Level {
     }
 }
 
-impl Level {
-    /// Servers usually keep critical notifications until they are dismissed, and time out the rest.
-    fn urgency(self) -> Urgency {
-        match self {
-            Level::Info => Urgency::Low,
-            Level::Warning => Urgency::Normal,
-            Level::Error => Urgency::Critical,
-        }
-    }
-
-    fn icon(self) -> &'static str {
-        match self {
-            Level::Info => "dialog-information",
-            Level::Warning => "dialog-warning",
-            Level::Error => "dialog-error",
-        }
-    }
-}
-
-/// Something that the user is told about, as a desktop notification.
+/// Something that the user is told about, as a notification.
 struct Notice {
     level: Level,
     text: String,
@@ -56,19 +27,9 @@ struct Notice {
 }
 
 impl Notice {
-    /// Shows the notice, or prints it if no notification server can be reached.
+    /// Shows the notice, or prints it if it can't be shown.
     async fn show(self) {
-        let mut notification = Notification::new();
-        notification
-            .appname("Music Player")
-            .summary(&self.text)
-            .icon(self.level.icon())
-            .urgency(self.level.urgency());
-        if let Some(body) = &self.body {
-            // Servers may read the body as markup, unlike the summary.
-            notification.body(&util::escape_markup(body));
-        }
-        if let Err(error) = notification.show_async().await {
+        if let Err(error) = SystemNotifier::show(self.level, &self.text, self.body.as_deref()).await {
             eprintln!("{}, and can't show it as a notification: {error}", self.text);
         }
     }

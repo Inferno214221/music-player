@@ -4,12 +4,12 @@ mod libraries;
 mod schema;
 mod settings;
 
-use std::{env, fs, path::{Path, PathBuf}};
+use std::{fs, path::{Path, PathBuf}};
 
 use diesel::SqliteConnection;
 use diesel_migrations::{EmbeddedMigrations, embed_migrations};
 
-use crate::storage::{self, Error};
+use crate::{platform::{Files, SystemFiles}, storage::{self, Error}};
 
 pub use libraries::{KnownLibrary, Libraries};
 pub use settings::Settings;
@@ -22,15 +22,10 @@ pub struct AppDir(PathBuf);
 impl AppDir {
     const MIGRATIONS: EmbeddedMigrations = embed_migrations!("migrations/app");
 
-    /// `$XDG_DATA_HOME/music-player`, or `~/.local/share/music-player` without it, created if
-    /// required.
+    /// `music-player` in the system's directory for apps' data, such as `$XDG_DATA_HOME`, created
+    /// if required.
     pub fn locate() -> Result<Self, Error> {
-        let data_home = env::var_os("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            // The specification says to ignore relative paths.
-            .filter(|path| path.is_absolute())
-            .or_else(|| env::home_dir().map(|home| home.join(".local/share")))
-            .ok_or(Error::NoDataHome)?;
+        let data_home = SystemFiles::data_home().ok_or(Error::NoDataHome)?;
         Self::new(data_home.join("music-player"))
     }
 

@@ -1,4 +1,4 @@
-//! Icons from the system's icon theme, drawn in the text colour like the rest of the interface.
+//! Icons from the system's icons, drawn in the text colour like the rest of the interface.
 
 use std::{fs, path::PathBuf};
 
@@ -10,9 +10,10 @@ use dioxus::{
     },
     prelude::*,
 };
-use gtk::{IconLookupFlags, IconTheme, prelude::IconThemeExt};
 
-/// An icon that the interface shows, from the system's icon theme.
+use crate::platform::{Icons, SystemIcons};
+
+/// An icon that the interface shows, from the system's icons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Icon {
     SkipBackward,
@@ -169,7 +170,7 @@ impl Icon {
         }
     }
 
-    /// Whether an icon theme has it. GTK keeps what it looked up, so this is cheap.
+    /// Whether the system has it, which is cheap.
     pub(super) fn is_available(self) -> bool {
         self.file().is_some()
     }
@@ -182,13 +183,9 @@ impl Icon {
         format!("/{}/{}", Self::HANDLER, self.name())
     }
 
-    /// Its file, from the system's icon theme or those it inherits from. Only called on the UI
-    /// thread, as GTK requires.
+    /// Its file, from the system's icons. Only called on the UI thread.
     fn file(self) -> Option<PathBuf> {
-        // The size only chooses between files, and symbolic icons are scalable.
-        IconTheme::default()?
-            .lookup_icon(self.name(), 16, IconLookupFlags::FORCE_SVG)?
-            .filename()
+        SystemIcons::find(self.name())
     }
 
     /// Serves icons, for as long as the calling component exists.
