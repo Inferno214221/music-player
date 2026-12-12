@@ -280,7 +280,7 @@ impl Rows {
 /// added to the queue alone when selected, and can be dragged onto another to take its place.
 fn list_tracks(tracks: &[(EntryRef, Arc<Play>)], mut rows: Rows) -> Element {
     rsx! {
-        ol { class: "tracks",
+        ol { class: "tracks list-tracks",
             for (row, (entry, track)) in tracks.iter().enumerate() {
                 li { key: "{row}",
                     div {

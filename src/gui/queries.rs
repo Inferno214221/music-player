@@ -342,7 +342,7 @@ fn QueryTracks(tracks: Vec<Arc<Play>>) -> Element {
     };
 
     rsx! {
-        ol { class: "tracks",
+        ol { class: "tracks list-tracks",
             for (row, track) in tracks.iter().enumerate() {
                 li { key: "{row}",
                     div {

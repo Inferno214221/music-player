@@ -890,18 +890,43 @@ input[type="range"] {
     border-bottom-color: var(--inf-blue1);
 }
 
+/* A list of tracks is one grid, whose rows share its columns through subgrid, so that the number's
+   and duration's columns fit the widest in the list. Its columns are the number, the title and the
+   duration. */
 .tracks {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    column-gap: 12px;
     margin: 0;
     padding: 0 30px 30px;
     list-style: none;
 }
 
+/* Then the button that removes tracks, in a Set. */
+.tracks:has(.remove) {
+    grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+}
+
+/* A List's and a query's tracks also have their covers, album artists and albums, between the
+   title and the duration, as in the History tab. */
+.list-tracks {
+    grid-template-columns: max-content 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) max-content;
+}
+
+/* Then the button that removes tracks, in a List. */
+.list-tracks:has(.remove) {
+    grid-template-columns: max-content 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) max-content max-content;
+}
+
+/* So that the rows are the grid's items. */
+.tracks > li {
+    display: contents;
+}
+
 .track {
     display: grid;
-    /* The number's width is narrower on phones. */
-    grid-template-columns: var(--number-width, 3em) 1fr auto;
-    gap: 12px;
-    width: 100%;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     /* As buttons already are, so that rows that aren't buttons, such as a playlist's, don't
        overflow by their padding. */
     box-sizing: border-box;
@@ -975,28 +1000,13 @@ input[type="range"] {
     cursor: pointer;
 }
 
-/* A List's tracks have their covers, album artists and albums beside them, as in the History tab.
-   The last column is the button that removes them. Each row is its own grid, so the duration's
-   column has a fixed width, wide enough for `1:02:03`. Otherwise it would differ between rows,
-   moving the columns before it. */
 .list-track {
-    grid-template-columns: var(--number-width, 3em) 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 7ch auto;
     align-items: center;
     padding: 4px 8px;
 }
 
-/* A query's tracks can't be removed, so they have no column for the button, which would otherwise
-   leave space after the duration, or hold the duration where it's moved to the end. */
-.list-track:not(:has(.remove)) {
-    grid-template-columns: var(--number-width, 3em) 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 7ch;
-}
-
 .list-track .time {
     text-align: right;
-}
-
-.set-track {
-    grid-template-columns: var(--number-width, 3em) 1fr auto auto;
 }
 
 /* Where a track being dragged would go, as in the queue. Shadows don't move the rows around. */
@@ -1517,15 +1527,11 @@ input[type="range"] {
     }
 
     /* Before a single track's duration, so that durations line up, as are a playlist's rows' remove
-       buttons. */
+       buttons. Their columns fit their content, so they don't change with the order. */
     .entry-item.single .time,
     .list-track .time,
     .set-track .time {
         order: 1;
-    }
-
-    .list-track {
-        grid-template-columns: var(--number-width, 3em) 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto 7ch;
     }
 
     /* At the right of an item's title and details, before its tracks. */
@@ -1624,18 +1630,11 @@ input[type="range"] {
     padding: 4px;
 }
 
-/* Wide enough for a disc and track number, such as `1-02`, or a List's row number up to 999. */
-.app.phone {
-    --number-width: 4ch;
-}
-
 /* Album, List and query pages' tracks, and an album's tracklists, are closer to the edges, leaving
    the tracks more room. A Set's tracks are already within its groups' padding. */
 .app.phone .tracks:not(.set-tracks) {
     padding-left: 8px;
-    /* More than at the left, where the numbers, aligned to the right of their column, already
-       leave some space. */
-    padding-right: 16px;
+    padding-right: 8px;
 }
 
 .app.phone .tracklist-tabs {
