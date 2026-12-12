@@ -1447,6 +1447,16 @@ input[type="range"] {
     font-size: min(96px, 30cqw, 30cqh);
 }
 
+/* Without hovering, such as on phones, what is otherwise only shown while hovered is always shown. */
+@media (hover: none) {
+    .entry-actions,
+    .remove-image,
+    .remove,
+    .library-actions {
+        visibility: visible;
+    }
+}
+
 /* Phones: the sidebar and the content area side by side, each filling the screen, scrolled between
    by swiping and snapping to whichever is more than half shown. Overlays, such as menus and
    popups, are fixed, so they aren't scrolled. */
