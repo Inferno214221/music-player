@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory, except in its `.music-player` directory (see [Storage](#storage)). Only the application itself changes that directory.
-- Milestones 1 to 8 and 10 to 16 have been approved so far, and all of them are done. Milestone 9 was discarded. Later ones haven't been approved.
+- Milestones 1 to 8 and 10 to 17 have been approved so far, and all of them are done. Milestone 9 was discarded. Later ones haven't been approved.
 
 ## Library
 
@@ -581,7 +581,7 @@ Not reused:
     Steps, checking in after each:
     1. A `platform` module, with a trait for each of media controls, the tray, notifications, icon lookup, opening files and the app's data directory, and the Linux code moved behind them, including `src/desktop/`. No change in behaviour. (done 2026-12-12)
     2. Linux-only dependencies and cpal's features only on Linux, SQLite bundled elsewhere, desktop-only code behind `cfg`, and the implementations that do nothing, so that the app builds for Android. A `build.rs` sets `cfg(desktop)` on everything but Android. Until milestone 17, the app builds for Android but stops at startup, without a data directory. (done 2026-12-12)
-17. **Android support**: the app running and playing on Android, with the interface as it is. Covers:
+17. **Android support** (done 2026-12-12): the app running and playing on Android, with the interface as it is. Covers:
     - Asking for storage access, and choosing a library, as the webview's file pickers return URIs rather than paths. The same goes for playlist and query images.
     - Background playback through the foreground service, with a media notification. Media keys, the lock screen and Bluetooth controls go through the MediaSession, in place of MPRIS and the tray.
     - Saving the queue and position whenever the app is paused, as Android can stop it at any time without it exiting.
@@ -598,7 +598,7 @@ Not reused:
     1. Running on the phone: `Dioxus.toml`, with a custom `AndroidManifest.xml` and `MainActivity.kt` in `android/`, the JNI bridge in `platform/android/`, and the app's data directory given by Kotlin. Done when the app opens on the phone, at the library selection screen, having asked for all files access. Android has no command line, so the arguments are only read on desktops, and C code is built for Android 8, the oldest with AAudio. (done 2026-12-12)
     2. Choosing a library and playing from it: the folder picker, converted to a path, and the image picker for playlists and queries. A `Pickers` trait gives the system's pickers, which only Android has, as desktops use the webview's. The image picker hasn't been tried on the phone yet. (done 2026-12-12)
     3. Background playback: the foreground service and MediaSession as `MediaControls`, with the track's details, cover and position, and play, pause, next, previous and seeking. The wake lock is only held while playing. Rust sends the cover's bytes, which Kotlin decodes, so Android doesn't use the cover cache. A library reopened with a current track shows the notification at once, paused. (done 2026-12-12)
-    4. Saving the queue and position whenever the app is paused or stopped, and notices as Android notifications, asking for permission to send them.
+    4. Saving the queue and position whenever the app is paused or stopped, and notices as Android notifications, asking for permission to send them. The queue was already saved on every change, so only the position is saved when Android suspends the app, through a `SaveProgress` command. Notices go to a channel for each level, and permission to post them is asked once all files access is given. (done 2026-12-12)
 18. **Android interface**: a redesign of the interface for touch and phone screens, starting from the narrow layout. Covers:
     - Long-press in place of the right-click menu.
     - Reordering the queue and Lists, and adding to the queue, without HTML dragging, which the WebView doesn't start from touch.
