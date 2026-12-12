@@ -364,9 +364,13 @@ input[type="range"] {
     text-overflow: ellipsis;
 }
 
+.track-info .title {
+    font-size: 1.2em;
+}
+
 .track-info .detail {
     color: var(--inf-white2);
-    font-size: 0.9em;
+    font-size: 1em;
 }
 
 /* An icon from the system's theme, drawn in the text colour at the size of the text. */
@@ -468,6 +472,14 @@ input[type="range"] {
 
 .queue-expanded .now-playing .track-info {
     text-align: left;
+}
+
+.queue-expanded .now-playing .track-info .title  {
+    font-size: 1em;
+}
+
+.queue-expanded .now-playing .track-info .detail {
+    font-size: 0.9em;
 }
 
 /* Icons are a line shorter than text, so the padding makes up the difference. */
