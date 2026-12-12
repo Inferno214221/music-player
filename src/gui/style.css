@@ -580,8 +580,8 @@ input[type="range"] {
     min-height: 0;
     /* Always shown, so that the page doesn't narrow when it grows long enough to scroll. */
     overflow-y: scroll;
-    /* So that backgrounds can be sized from the page's height. */
-    container-type: size;
+    /* So that backgrounds can be sized from the page's height, and headers fit its width. */
+    container: page / size;
 }
 
 .status {
@@ -800,6 +800,17 @@ input[type="range"] {
     gap: 32px;
     /* The same inset from the bottom left as the artist page's name. */
     padding: 80px 30px 30px;
+}
+
+/* On a narrow page, such as on a phone, the details of album, artist songs, List, Set and query
+   pages are below the image, rather than beside it, which would leave them too little room. About
+   the cover, its gap and the page's padding, with room for the details. */
+@container page (max-width: 600px) {
+    .album-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 20px;
+    }
 }
 
 /* One row, below the page's details. */
@@ -1589,14 +1600,6 @@ input[type="range"] {
 
 .app.phone .tile {
     padding: 4px;
-}
-
-/* The details of album, artist songs, List, Set and query pages are below the image, rather than
-   beside it, which leaves them too little room. */
-.app.phone .album-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 20px;
 }
 
 /* Taller, to be easier to tap. */
