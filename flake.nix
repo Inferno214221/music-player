@@ -87,6 +87,9 @@
           includeSystemImages = false;
         };
         androidSdk = "${android.androidsdk}/libexec/android-sdk";
+        # The NDK's compilers, for the oldest Android that dx targets.
+        androidNdkBin = "${androidSdk}/ndk-bundle/toolchains/llvm/prebuilt/linux-x86_64/bin";
+        androidClang = "${androidNdkBin}/aarch64-linux-android24-clang";
         # The same toolchain, with the standard library for 64-bit ARM Android.
         androidToolchain = fenix.packages.${system}.combine [
           toolchain
@@ -107,7 +110,8 @@
           DATABASE_URL = "/home/inferno214221/projects/owned/music-player/main.sqlite";
         };
 
-        # `nix develop .#android`, for building for Android with `dx`.
+        # `nix develop .#android`, for building for Android with `dx`, or checking with
+        # `cargo check --target aarch64-linux-android`.
         devShells.android = mkShell {
           nativeBuildInputs = [
             androidToolchain
@@ -123,6 +127,10 @@
           JAVA_HOME = androidPkgs.jdk17.home;
           # Gradle downloads its own aapt2, which is built for other Linux distributions.
           GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${androidSdk}/build-tools/34.0.0/aapt2";
+          # For Cargo alone, as dx sets its own. C code, such as SQLite's, is built with the NDK.
+          CC_aarch64_linux_android = androidClang;
+          AR_aarch64_linux_android = "${androidNdkBin}/llvm-ar";
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = androidClang;
         };
       }
     );
