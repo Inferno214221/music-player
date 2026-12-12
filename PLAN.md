@@ -97,7 +97,7 @@ $XDG_DATA_HOME/music-player/
 
 ### SQL model
 
-The library's schema is `schema/library.sql`. Those of `history.sqlite` and `state.sqlite` are their migrations, in `migrations/`.
+The library's schema is `src/library/schema.sql`. Those of `history.sqlite` and `state.sqlite` are their migrations, in `migrations/`.
 
 - As simple as possible, because users query it directly. Most queries should need zero to two joins.
 - Three primary tables: `track`, `album` and `artist`. Each holds as much of its own information as possible.

@@ -14,7 +14,7 @@ extern "SQL" {
 pub struct Database(SqliteConnection);
 
 impl Database {
-    const SCHEMA: &str = include_str!("../../schema/library.sql");
+    const SCHEMA: &str = include_str!("schema.sql");
 
     /// Changes whenever the schema does, so that a database with another schema is recreated.
     const VERSION: i32 = Self::hash(Self::SCHEMA);

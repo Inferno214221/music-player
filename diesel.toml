@@ -1,13 +1,13 @@
 # For documentation on how to configure this file,
 # see https://diesel.rs/guides/configuring-diesel-cli
 #
-# library.sqlite has no migrations. After changing schema/library.sql, update its table definitions
-# from a new, empty database:
+# library.sqlite has no migrations. After changing src/library/schema.sql, update its table
+# definitions from a new, empty database:
 #
-#   sqlite3 "$DB" < schema/library.sql
+#   sqlite3 "$DB" < src/library/schema.sql
 #   diesel print-schema --database-url "$DB" > src/library/schema.rs
 
 [print_schema]
 file = "src/library/schema.rs"
-patch_file = "schema/library.patch"
+patch_file = "src/library/schema.patch"
 custom_type_derives = ["diesel::query_builder::QueryId", "Clone"]
