@@ -264,7 +264,7 @@ impl Player {
     /// position. Later commands fail. Does nothing if it has already stopped.
     pub fn shutdown(&self) {
         let _ = self.commands.0.send(Message::Shutdown);
-        let thread = self.thread.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
+        let thread = self.thread.lock().expect("the core's handle is never poisoned").take();
         if let Some(thread) = thread {
             let _ = thread.join();
         }

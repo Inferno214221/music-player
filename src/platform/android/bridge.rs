@@ -31,9 +31,10 @@ static MEDIA_ACTIONS: Mutex<Option<mpsc::UnboundedSender<MediaAction>>> = Mutex:
 /// Where to send presses of Back.
 static BACK_PRESSES: Mutex<Option<mpsc::UnboundedSender<()>>> = Mutex::new(None);
 
-/// Locks a mutex, which nothing here can leave in a bad state by panicking.
+/// Locks one of the senders above, which are only ever taken or replaced while locked, so a
+/// poisoned lock means a bug. The panic is passed on, which aborts the app if Kotlin called in.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    mutex.lock().expect("a sender's lock is never held while panicking")
 }
 
 /// Something that the MediaSession was asked to do, by the notification, the lock screen or a
