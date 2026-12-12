@@ -559,7 +559,7 @@ input[type="range"] {
 /* Somewhat wider than the tabs and the widest sort menus or playlist filters together, without
    labels. Flexbox can't tell when they've wrapped, so narrower than this, the sort menus always
    have their own row, and both rows are filled. */
-@container tabs (max-width: 780px) {
+@container tabs (max-width: 740px) {
     .sort {
         flex-basis: 100%;
     }
@@ -1582,6 +1582,7 @@ input[type="range"] {
 /* Taller, to be easier to tap. */
 .app.phone .tab {
     padding: 12px 16px;
+    border-radius: 6px;
 }
 
 .app.phone .sort select {
