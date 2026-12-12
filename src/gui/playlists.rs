@@ -21,6 +21,8 @@ use crate::{
     query::QueryFile,
     queue::Enqueue,
 };
+#[cfg(not(desktop))]
+use crate::platform::{Pickers, SystemPickers};
 
 /// Which kinds of playlist, or queries, the tab shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -634,24 +636,17 @@ pub(super) fn ImagePicker(file: SavedFile, image: Option<Image>, onchange: Event
 
     rsx! {
         div { class: "image-picker",
-            label { title: "Choose Image",
-                input {
-                    r#type: "file",
-                    accept: ".jpg,.jpeg,.png,.webp,.svg",
-                    onchange: {
-                        let (library, file) = (library.clone(), file.clone());
-                        move |event: FormEvent| {
-                            let Some(source) = event.files().first().map(|picked| picked.path()) else {
-                                return;
-                            };
-                            let file = file.clone();
-                            change_image(library.clone(), notices, onchange, move |library| {
-                                file.set_image(library.data_dir(), &source).map(drop)
-                            });
-                        }
-                    },
-                }
-                PlaylistImage { image, class: "album-cover" }
+            ImageChoice {
+                image,
+                onpicked: {
+                    let (library, file) = (library.clone(), file.clone());
+                    move |source: PathBuf| {
+                        let file = file.clone();
+                        change_image(library.clone(), notices, onchange, move |library| {
+                            file.set_image(library.data_dir(), &source).map(drop)
+                        });
+                    }
+                },
             }
             if has_image {
                 button {
@@ -669,6 +664,47 @@ pub(super) fn ImagePicker(file: SavedFile, image: Option<Image>, onchange: Event
                     ThemeIcon { icon: Icon::Close }
                 }
             }
+        }
+    }
+}
+
+/// An image, which picks another with the webview's picker when selected.
+#[cfg(desktop)]
+#[component]
+fn ImageChoice(image: Option<Image>, onpicked: EventHandler<PathBuf>) -> Element {
+    rsx! {
+        label { title: "Choose Image",
+            input {
+                r#type: "file",
+                accept: ".jpg,.jpeg,.png,.webp,.svg",
+                onchange: move |event: FormEvent| {
+                    if let Some(picked) = event.files().first() {
+                        onpicked.call(picked.path());
+                    }
+                },
+            }
+            PlaylistImage { image, class: "album-cover" }
+        }
+    }
+}
+
+/// An image, which picks another with the system's picker when selected, as the webview's gives no
+/// path.
+#[cfg(not(desktop))]
+#[component]
+fn ImageChoice(image: Option<Image>, onpicked: EventHandler<PathBuf>) -> Element {
+    rsx! {
+        // A label, as on desktops, so that it's styled the same.
+        label {
+            title: "Choose Image",
+            onclick: move |_| {
+                spawn(async move {
+                    if let Some(picked) = SystemPickers::pick_image().await {
+                        onpicked.call(picked);
+                    }
+                });
+            },
+            PlaylistImage { image, class: "album-cover" }
         }
     }
 }

@@ -5,9 +5,13 @@ use std::path::PathBuf;
 use dioxus::prelude::*;
 
 use super::LibrarySwitch;
+#[cfg(desktop)]
+use crate::gui::icons::ThemeIcon;
+#[cfg(not(desktop))]
+use crate::platform::{Pickers, SystemPickers};
 use crate::{
     app_data::KnownLibrary,
-    gui::{icons::{Icon, IconAction, ThemeIcon}, popup::{Popup, PopupButtons, PopupError}},
+    gui::{icons::{Icon, IconAction}, popup::{Popup, PopupButtons, PopupError}},
 };
 
 /// A popup over the screen, for one of its libraries.
@@ -31,26 +35,7 @@ pub(crate) fn LibrarySelection() -> Element {
         div { class: "library-selection",
             div { class: "library-header",
                 h1 { "Libraries" }
-                // Styled like an IconAction, but a label, so that it opens the picker.
-                label {
-                    class: "action icon-action add-library",
-                    title: "Add Library: pick the directory of a library to open",
-                    // Dioxus's own picker, which picks a directory with this.
-                    input {
-                        r#type: "file",
-                        directory: true,
-                        onchange: move |event: FormEvent| {
-                            if let Some(picked) = event.files().first() {
-                                switch.add(&picked.path());
-                            }
-                        },
-                    }
-                    if Icon::Enqueue.is_available() {
-                        ThemeIcon { icon: Icon::Enqueue }
-                    } else {
-                        "Add Library"
-                    }
-                }
+                AddLibrary {}
             }
             match &*known.read() {
                 None => rsx! { div { class: "status", "Loading..." } },
@@ -87,6 +72,57 @@ pub(crate) fn LibrarySelection() -> Element {
 }
 
 /// A library that the app knows, by its name and its path. Selecting it opens it.
+/// Adds a library, picking its directory with the webview's picker.
+#[cfg(desktop)]
+#[component]
+fn AddLibrary() -> Element {
+    let switch = use_context::<LibrarySwitch>();
+    rsx! {
+        // Styled like an IconAction, but a label, so that it opens the picker.
+        label {
+            class: "action icon-action add-library",
+            title: "Add Library: pick the directory of a library to open",
+            // Dioxus's own picker, which picks a directory with this.
+            input {
+                r#type: "file",
+                directory: true,
+                onchange: move |event: FormEvent| {
+                    if let Some(picked) = event.files().first() {
+                        switch.add(&picked.path());
+                    }
+                },
+            }
+            if Icon::Enqueue.is_available() {
+                ThemeIcon { icon: Icon::Enqueue }
+            } else {
+                "Add Library"
+            }
+        }
+    }
+}
+
+/// Adds a library, picking its directory with the system's picker, as the webview's gives no path.
+#[cfg(not(desktop))]
+#[component]
+fn AddLibrary() -> Element {
+    let switch = use_context::<LibrarySwitch>();
+    rsx! {
+        IconAction {
+            icon: Icon::Enqueue,
+            name: "Add Library",
+            description: "pick the directory of a library to open",
+            class: "action add-library",
+            onclick: move |_| {
+                spawn(async move {
+                    if let Some(dir) = SystemPickers::pick_directory().await {
+                        switch.add(&dir);
+                    }
+                });
+            },
+        }
+    }
+}
+
 #[component]
 fn LibraryRow(library: KnownLibrary, onpopup: EventHandler<LibraryPopup>) -> Element {
     let switch = use_context::<LibrarySwitch>();
