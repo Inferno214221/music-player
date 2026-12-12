@@ -130,9 +130,25 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
             }
         }
     };
-    // On phones, swiping the header expands or collapses the queue, as its toggle is hidden.
+    let status = match &opened {
+        _ if !entries.is_empty() => rsx! {},
+        Some(opened) => rsx! { div { class: "status", "This {kind_label(opened.kind)} is empty." } },
+        None => rsx! { div { class: "status", "Nothing is queued." } },
+    };
+    // On desktops, the status is last, as an item dragged to the end is shown below the last child.
+    #[cfg(desktop)]
+    let end = status;
+    // On phones, swiping the header or the space after the entries, which stretches to the bottom,
+    // expands or collapses the queue, as its toggle is hidden.
     #[cfg(not(desktop))]
-    let header = rsx! { super::panes::QueueSwipe { expanded, {header} } };
+    let (header, end) = (
+        rsx! { super::panes::QueueSwipe { expanded, {header} } },
+        rsx! {
+            super::panes::QueueSwipe { expanded,
+                div { class: "queue-end", {status} }
+            }
+        },
+    );
 
     rsx! {
         // An item from the content area dropped anywhere but on an entry or the header goes at the
@@ -154,14 +170,6 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
                 }
             },
             {header}
-            if entries.is_empty() {
-                match &opened {
-                    Some(opened) => rsx! {
-                        div { class: "status", "This {kind_label(opened.kind)} is empty." }
-                    },
-                    None => rsx! { div { class: "status", "Nothing is queued." } },
-                }
-            }
             for (index, entry) in entries.iter().enumerate() {
                 QueueEntry {
                     key: "{entry.id().number()}",
@@ -170,6 +178,7 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
                     drag,
                 }
             }
+            {end}
         }
     }
 }

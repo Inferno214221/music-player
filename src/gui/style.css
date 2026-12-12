@@ -1484,9 +1484,25 @@ input[type="range"] {
     display: contents;
 }
 
-/* Swiping the queue's header up or down expands or collapses it, rather than scrolling it. */
-.app.phone .queue-header {
+/* Swiping the queue's header, or the space after its entries, up or down expands or collapses it,
+   rather than scrolling it. */
+.app.phone .queue-header,
+.app.phone .queue-end {
     touch-action: pan-x;
+}
+
+/* The space after the entries stretches to the bottom, if they leave any. */
+.app.phone .queue {
+    display: flex;
+    flex-direction: column;
+}
+
+.app.phone .queue > * {
+    flex-shrink: 0;
+}
+
+.app.phone .queue-end {
+    flex-grow: 1;
 }
 
 /* The cover shrinks into the single row as the queue expands, and grows back as it collapses. */
