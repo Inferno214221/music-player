@@ -15,6 +15,8 @@ mod navigation;
 mod notices;
 mod now_playing;
 mod pages;
+#[cfg(not(desktop))]
+mod panes;
 mod playlist_page;
 mod playlists;
 mod popup;
@@ -295,7 +297,15 @@ fn App() -> Element {
     let queue_chosen = use_signal(|| layout.queue_expanded);
     let sidebar_width = SidebarWidth::use_new(layout.sidebar_width);
     let fit = WindowFit::use_current(sidebar_width.chosen.into());
-    let queue_expanded = fit().queue_expanded(queue_chosen());
+    // On phones, one pane fills the screen, so the queue is never expanded beside the panel.
+    #[cfg(desktop)]
+    let (class, queue_expanded) = (fit().class(), fit().queue_expanded(queue_chosen()));
+    #[cfg(not(desktop))]
+    let (class, queue_expanded) = {
+        let pane = use_signal(panes::Pane::default);
+        use_context_provider(|| pane);
+        (pane().class(), false)
+    };
     // Saves the width when the button is released, even if that was outside the window.
     let settings = use_context::<SharedSettings>();
     let finish_resize = move |settings: &SharedSettings| {
@@ -319,7 +329,7 @@ fn App() -> Element {
     rsx! {
         style { {STYLE} }
         div {
-            class: "{fit().class()}",
+            class: "{class}",
             class: if sidebar_width.dragging() { "resizing" },
             style: "--sidebar-width: {fit().sidebar}px",
             onmousemove: {
@@ -386,6 +396,10 @@ fn LibraryView(
     // Provided here rather than in the content area, so that the menu can open and leave pages.
     use_context_provider(|| Navigator::new(library.tab));
     let sidebar_class = if queue_expanded { "sidebar queue-expanded" } else { "sidebar" };
+    #[cfg(desktop)]
+    let pane_bar = rsx! {};
+    #[cfg(not(desktop))]
+    let pane_bar = rsx! { panes::PaneBar {} };
 
     rsx! {
         aside { class: sidebar_class,
@@ -404,6 +418,7 @@ fn LibraryView(
             Content { key: "{rescans}" }
         }
         ItemMenus {}
+        {pane_bar}
     }
 }
 

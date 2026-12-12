@@ -1412,22 +1412,27 @@ input[type="range"] {
     display: none;
 }
 
-/* Narrow and short: only the full now-playing panel, filling the sidebar. */
-.app.narrow.short .queue {
+/* Narrow and short, or the Playing pane on phones: only the full now-playing panel, filling the
+   sidebar. */
+.app.narrow.short .queue,
+.app.phone.on-playing .queue {
     display: none;
 }
 
-.app.narrow.short .now-playing {
+.app.narrow.short .now-playing,
+.app.phone.on-playing .now-playing {
     flex: 1;
     min-height: 0;
 }
 
-.app.narrow.short .now-playing > * {
+.app.narrow.short .now-playing > *,
+.app.phone.on-playing .now-playing > * {
     flex-shrink: 0;
 }
 
 /* The cover takes the height that the rest of the panel leaves. */
-.app.narrow.short .cover-frame {
+.app.narrow.short .cover-frame,
+.app.phone.on-playing .cover-frame {
     flex: 1;
     min-height: 0;
     display: flex;
@@ -1438,11 +1443,54 @@ input[type="range"] {
 }
 
 /* The largest square that fits. */
-.app.narrow.short .cover {
+.app.narrow.short .cover,
+.app.phone.on-playing .cover {
     width: min(100cqw, 100cqh);
     height: min(100cqw, 100cqh);
 }
 
-.app.narrow.short .cover.placeholder {
+.app.narrow.short .cover.placeholder,
+.app.phone.on-playing .cover.placeholder {
     font-size: min(96px, 30cqw, 30cqh);
+}
+
+/* Phones: one pane at a time, above the bar that switches between them. The Playing pane shares
+   the rules above. */
+.app.phone {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.app.phone .sidebar {
+    border-right: none;
+}
+
+.app.phone .sidebar,
+.app.phone .content {
+    grid-row: 1;
+}
+
+.app.phone .sidebar-edge,
+.app.phone .toggle,
+.app.phone.on-queue .now-playing,
+.app.phone.on-library .sidebar,
+.app.phone:not(.on-library) .content {
+    display: none;
+}
+
+.app.phone.on-queue .queue {
+    border-top: none;
+}
+
+.pane-bar {
+    grid-row: 2;
+    display: flex;
+    gap: 4px;
+    padding: 6px;
+    border-top: 1px solid #000;
+    background-color: var(--inf-grey1);
+}
+
+.pane-bar .tab {
+    flex: 1;
 }

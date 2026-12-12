@@ -62,6 +62,7 @@ impl WindowFit {
 
     /// Whether the queue is expanded, given the user's choice. While the window is short, the queue
     /// is expanded if it is shown, and otherwise hidden, leaving the full panel.
+    #[cfg(desktop)]
     pub(super) fn queue_expanded(self, chosen: bool) -> bool {
         match self {
             WindowFit { short: false, .. } => chosen,
@@ -69,7 +70,9 @@ impl WindowFit {
         }
     }
 
-    /// The classes of the app's root, which the stylesheet hides regions by.
+    /// The classes of the app's root, which the stylesheet hides regions by. Phones use their pane's
+    /// instead.
+    #[cfg(desktop)]
     pub(super) fn class(self) -> &'static str {
         match (self.narrow, self.short) {
             (false, false) => "app",
