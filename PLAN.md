@@ -572,6 +572,15 @@ Not reused:
     - MPRIS, the `ksni` tray, desktop notifications through `notify-rust`, the GTK icon theme, `xdg-open` and `XDG_DATA_HOME`.
     - Linux-only dependencies, and cpal's `pipewire` and `realtime-dbus` features, enabled only on Linux. SQLite bundled where there's no system library.
     - Desktop-only code, such as window geometry, hiding to the tray and the developer tools shortcut, kept out of other builds.
+
+    Approved 2026-12-12. Decided 2026-12-12:
+    - Each platform's implementations are chosen at compile time, with `cfg` and type aliases, never `dyn`.
+    - Other platforms get implementations that do nothing, until their own milestones. Icons fall back to the text characters that are shown when the theme lacks an icon.
+    - The Android dev shell is on main, so that the Android build can be checked.
+
+    Steps, checking in after each:
+    1. A `platform` module, with a trait for each of media controls, the tray, notifications, icon lookup, opening files and the app's data directory, and the Linux code moved behind them, including `src/desktop/`. No change in behaviour.
+    2. Linux-only dependencies and cpal's features only on Linux, SQLite bundled elsewhere, desktop-only code behind `cfg`, and the implementations that do nothing, so that the app builds for Android.
 17. **Android support**: the app running and playing on Android, with the interface as it is. Covers:
     - Asking for storage access, and choosing a library, as the webview's file pickers return URIs rather than paths. The same goes for playlist and query images.
     - Background playback through the foreground service, with a media notification. Media keys, the lock screen and Bluetooth controls go through the MediaSession, in place of MPRIS and the tray.
