@@ -3,15 +3,16 @@
 //! Only the functions that Kotlin calls need `unsafe`, for `no_mangle`, so that JNI finds them by
 //! name. Everything else uses them through the safe functions here.
 
-use std::{path::{Path, PathBuf}, sync::{Mutex, OnceLock}};
+use std::{path::{Path, PathBuf}, sync::{Mutex, MutexGuard, OnceLock}, time::Duration};
 
 use jni::{
     JNIEnv,
     JavaVM,
     errors::Result as JniResult,
-    objects::{GlobalRef, JClass, JString, JValue},
+    objects::{GlobalRef, JClass, JObject, JString, JValue},
+    sys::jlong,
 };
-use tokio::sync::oneshot;
+use tokio::sync::{mpsc, oneshot};
 
 /// What Kotlin gives Rust as the activity is created.
 struct Bridge {
@@ -25,6 +26,50 @@ struct Bridge {
 static BRIDGE: OnceLock<Bridge> = OnceLock::new();
 /// Where to send what the picker that's open picks.
 static PICKED: Mutex<Option<oneshot::Sender<Option<PathBuf>>>> = Mutex::new(None);
+/// Where to send what the MediaSession is asked to do.
+static MEDIA_ACTIONS: Mutex<Option<mpsc::UnboundedSender<MediaAction>>> = Mutex::new(None);
+
+/// Locks a mutex, which nothing here can leave in a bad state by panicking.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Something that the MediaSession was asked to do, by the notification, the lock screen or a
+/// Bluetooth device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaAction {
+    Play,
+    Pause,
+    Next,
+    Previous,
+    Stop,
+    Seek(Duration),
+}
+
+impl MediaAction {
+    fn parse(action: &str, position: jlong) -> Option<Self> {
+        match action {
+            "play" => Some(MediaAction::Play),
+            "pause" => Some(MediaAction::Pause),
+            "next" => Some(MediaAction::Next),
+            "previous" => Some(MediaAction::Previous),
+            "stop" => Some(MediaAction::Stop),
+            "seek" => Some(MediaAction::Seek(Duration::from_millis(position.try_into().unwrap_or(0)))),
+            _ => None,
+        }
+    }
+}
+
+/// What the media notification shows, as the MediaSession does.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NowPlaying<'a> {
+    pub title: &'a str,
+    pub artist: &'a str,
+    pub album: &'a str,
+    pub duration: Duration,
+    pub position: Duration,
+    pub playing: bool,
+}
 
 /// Called by `RustBridge.attach` as the activity is created, before Rust's `main` runs. Only the
 /// first call counts, as nothing it gives changes.
@@ -50,9 +95,69 @@ extern "system" fn Java_dev_dioxus_main_RustBridge_picked(mut env: JNIEnv, _clas
         .then(|| env.get_string(&path).ok())
         .flatten()
         .map(|path| PathBuf::from(String::from(path)));
-    if let Some(sender) = PICKED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take() {
+    if let Some(sender) = lock(&PICKED).take() {
         let _ = sender.send(path);
     }
+}
+
+/// Called by the MediaSession with "play", "pause", "next", "previous", "stop", or "seek", with the
+/// position to seek to, in milliseconds.
+#[unsafe(no_mangle)]
+extern "system" fn Java_dev_dioxus_main_RustBridge_onMediaAction(
+    mut env: JNIEnv,
+    _class: JClass,
+    action: JString,
+    position: jlong,
+) {
+    let Ok(action) = env.get_string(&action) else { return };
+    let Some(action) = MediaAction::parse(&String::from(action), position) else { return };
+    if let Some(sender) = &*lock(&MEDIA_ACTIONS) {
+        let _ = sender.send(action);
+    }
+}
+
+/// What the MediaSession is asked to do from now on, replacing whatever received it before.
+pub fn media_actions() -> mpsc::UnboundedReceiver<MediaAction> {
+    let (sender, received) = mpsc::unbounded_channel();
+    *lock(&MEDIA_ACTIONS) = Some(sender);
+    received
+}
+
+/// Shows what's playing in the media notification, starting the service that plays in the
+/// background if it isn't running, or stops it if nothing is.
+pub fn show(playing: Option<&NowPlaying>) -> Result<(), String> {
+    call(|env, class| {
+        let Some(playing) = playing else {
+            env.call_static_method(class, "stop", "()V", &[])?;
+            return Ok(());
+        };
+        let (title, artist, album) =
+            (env.new_string(playing.title)?, env.new_string(playing.artist)?, env.new_string(playing.album)?);
+        let millis = |duration: Duration| jlong::try_from(duration.as_millis()).unwrap_or(jlong::MAX);
+        let args = [
+            JValue::Object(&title),
+            JValue::Object(&artist),
+            JValue::Object(&album),
+            JValue::Long(millis(playing.duration)),
+            JValue::Long(millis(playing.position)),
+            JValue::Bool(playing.playing.into()),
+        ];
+        let signature = "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJZ)V";
+        env.call_static_method(class, "update", signature, &args)?;
+        Ok(())
+    })
+}
+
+/// Shows an image, from its file's bytes, as the cover in the media notification, or none.
+pub fn show_cover(image: Option<&[u8]>) -> Result<(), String> {
+    call(|env, class| {
+        let bytes = match image {
+            Some(image) => JObject::from(env.byte_array_from_slice(image)?),
+            None => JObject::null(),
+        };
+        env.call_static_method(class, "setCover", "([B)V", &[JValue::Object(&bytes)])?;
+        Ok(())
+    })
 }
 
 /// The app's own directory, if Kotlin has given it.
@@ -71,7 +176,7 @@ pub enum Pick {
 /// then picks nothing.
 pub async fn pick(pick: Pick) -> Option<PathBuf> {
     let (sender, picked) = oneshot::channel();
-    *PICKED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(sender);
+    *lock(&PICKED) = Some(sender);
     let opened = call(|env, class| {
         env.call_static_method(class, "pick", "(I)V", &[JValue::Int(pick as i32)])?;
         Ok(())

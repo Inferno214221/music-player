@@ -24,7 +24,7 @@ pub type SystemIcons = linux::GtkIconTheme;
 pub type SystemFiles = linux::Xdg;
 
 #[cfg(target_os = "android")]
-pub type SystemMediaControls = android::Unsupported;
+pub type SystemMediaControls = android::MediaSession;
 #[cfg(target_os = "android")]
 pub type SystemNotifier = android::Unsupported;
 #[cfg(target_os = "android")]

@@ -2,14 +2,14 @@
 //! [`Tray`](super::Tray).
 
 mod bridge;
+mod media_session;
 
-use std::{convert::Infallible, io, path::{Path, PathBuf}};
+use std::{io, path::{Path, PathBuf}};
 
-use tokio::sync::{mpsc, watch};
-
-use super::{AppRequest, Files, Icons, Level, MediaControls, Notifier, Pickers};
-use crate::{artwork::{CoverCache, CoverSource}, player::Player};
+use super::{Files, Icons, Level, Notifier, Pickers};
 use bridge::Pick;
+
+pub use media_session::MediaSession;
 
 /// Android's own pickers, through its storage framework. What they pick is turned into a path.
 pub struct DocumentPickers;
@@ -47,23 +47,6 @@ pub struct Unsupported;
 impl Unsupported {
     fn error() -> io::Error {
         io::Error::new(io::ErrorKind::Unsupported, "not supported on Android yet")
-    }
-}
-
-impl MediaControls for Unsupported {
-    type Error = Infallible;
-
-    async fn connect(
-        _: &Player,
-        _: watch::Receiver<CoverSource>,
-        _: CoverCache,
-        _: mpsc::UnboundedSender<AppRequest>,
-    ) -> Result<Self, Infallible> {
-        Ok(Unsupported)
-    }
-
-    async fn run(self) -> Result<(), Infallible> {
-        Ok(())
     }
 }
 
