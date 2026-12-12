@@ -1559,3 +1559,18 @@ input[type="range"] {
     flex-basis: 100%;
     justify-content: flex-end;
 }
+
+/* Taller, to be easier to tap. */
+.app.phone .tab {
+    padding: 12px 16px;
+}
+
+.app.phone .sort select {
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+.app.phone .sort .direction {
+    width: 2.4em;
+    padding: 8px 0;
+}
