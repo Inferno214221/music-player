@@ -5,7 +5,7 @@
 
 use dioxus::prelude::*;
 
-use super::{library::SharedSettings, notices::NoticeList};
+use super::{icons::{Icon, IconAction}, library::SharedSettings, notices::NoticeList};
 use crate::app_data::Settings;
 
 /// The region that fills the screen.
@@ -47,6 +47,20 @@ impl Pane {
         }
     }
 
+    /// The classes of its tab in the bar, while `shown` is shown.
+    fn class_in_bar(self, shown: Pane) -> &'static str {
+        if self == shown { "tab open" } else { "tab" }
+    }
+
+    const fn icon(self) -> Icon {
+        match self {
+            Pane::Playing => Icon::Playing,
+            Pane::Queue => Icon::Queue,
+            Pane::Library => Icon::Library,
+        }
+    }
+
+    /// Its name, which its tab is labelled with, though it shows only its icon.
     const fn label(self) -> &'static str {
         match self {
             Pane::Playing => "Playing",
@@ -75,8 +89,10 @@ pub(super) fn PaneBar() -> Element {
     rsx! {
         nav { class: "pane-bar",
             for pane in Pane::ALL {
-                button {
-                    class: if shown() == pane { "tab open" } else { "tab" },
+                IconAction {
+                    icon: pane.icon(),
+                    name: pane.label(),
+                    class: pane.class_in_bar(shown()),
                     onclick: {
                         let settings = settings.clone();
                         move |_| {
@@ -86,7 +102,6 @@ pub(super) fn PaneBar() -> Element {
                             }
                         }
                     },
-                    {pane.label()}
                 }
             }
         }
