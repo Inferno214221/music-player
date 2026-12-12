@@ -118,6 +118,9 @@ pub trait Output {
     /// is kept.
     fn reopen(&mut self) -> Result<(), OutputError>;
 
+    /// Stops whatever is playing and closes the device, until audio next starts.
+    fn release(&mut self);
+
     /// The position within whichever audio is playing.
     fn position(&self) -> Duration;
 }

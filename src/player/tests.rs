@@ -22,6 +22,8 @@ struct FakeState {
     events: VecDeque<AudioEvent>,
     /// How many times the device was reopened.
     reopened: usize,
+    /// How many times the device was released.
+    released: usize,
     /// Whether reopening fails, as though there were no device.
     no_device: bool,
 }
@@ -108,6 +110,13 @@ impl Output for FakeOutput {
         (state.playing, state.next) = (None, None);
     }
 
+    fn release(&mut self) {
+        self.stop();
+        let mut state = self.0.borrow_mut();
+        state.position = Duration::ZERO;
+        state.released += 1;
+    }
+
     fn reopen(&mut self) -> Result<(), OutputError> {
         self.stop();
         let mut state = self.0.borrow_mut();
@@ -153,7 +162,11 @@ impl Player {
     }
 
     fn config() -> Config {
-        Config { history_threshold: Duration::from_secs(1), ..Config::default() }
+        Config {
+            history_threshold: Duration::from_secs(1),
+            release_when_paused: false,
+            ..Config::default()
+        }
     }
 
     fn open(files: Fixture, config: Config) -> Self {
@@ -724,6 +737,35 @@ fn a_lost_device_is_reopened_and_plays_on_where_it_was() {
     assert_eq!(player.output.playing().as_deref(), Some("X1"));
     assert!(player.output.0.borrow().paused);
     assert!(player.core.state().paused);
+}
+
+#[test]
+fn the_device_is_released_while_paused_and_plays_on_where_it_was() {
+    let config = Config { release_when_paused: true, ..Player::config() };
+    let mut player = Player::new().restart_with(config);
+    player.enqueue("X", None);
+    player.send(Command::Play);
+    player.play_to(500);
+    player.assert_playing("X1", Some("X2"));
+
+    let released = player.output.0.borrow().released;
+    player.send(Command::Pause);
+    assert_eq!(player.output.0.borrow().released, released + 1);
+    assert_eq!((player.output.playing(), player.output.next()), (None, None));
+    assert_eq!(player.current().as_deref(), Some("X1"));
+    assert_eq!(player.core.position(), Duration::from_millis(500));
+
+    // Seeking while released only moves where it will play from.
+    player.send(Command::Seek(Duration::from_millis(800)));
+    assert_eq!(player.output.playing(), None);
+
+    player.send(Command::Play);
+    player.assert_playing("X1", Some("X2"));
+    assert_eq!(player.output.0.borrow().position, Duration::from_millis(800));
+    // It was the same playthrough, so it's recorded once.
+    player.play_to(1500);
+    player.finish();
+    assert_eq!(player.history(), ["X1"]);
 }
 
 #[test]

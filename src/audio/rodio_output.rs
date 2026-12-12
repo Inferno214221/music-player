@@ -17,8 +17,9 @@ pub struct RodioOutput {
     next_id: u64,
     /// Keeps the device open.
     _device: Option<MixerDeviceSink>,
-    /// Whether the device was lost and couldn't be reopened.
-    lost: bool,
+    /// Whether the device was released, or lost and couldn't be reopened, so that it's opened
+    /// again when audio next starts.
+    closed: bool,
 }
 
 /// A sequence of audio without gaps.
@@ -97,7 +98,7 @@ impl RodioOutput {
 
     fn with_mixer(mixer: Mixer, events: AudioEvents) -> Self {
         let volume = Arc::new(SharedVolume::new(Volume::FULL));
-        RodioOutput { mixer, events, session: None, volume, next_id: 0, _device: None, lost: false }
+        RodioOutput { mixer, events, session: None, volume, next_id: 0, _device: None, closed: false }
     }
 
     fn source(
@@ -139,7 +140,7 @@ impl Output for RodioOutput {
         position: Duration,
         paused: bool,
     ) -> Result<SourceId, OutputError> {
-        if self.lost {
+        if self.closed {
             self.reopen()?;
         }
         let controls = Arc::new(Controls {
@@ -203,14 +204,18 @@ impl Output for RodioOutput {
     /// The old device is closed first, as it may hold what the new one needs. If this fails, it's
     /// tried again when audio next starts.
     fn reopen(&mut self) -> Result<(), OutputError> {
-        self.stop();
-        self._device = None;
-        self.lost = true;
+        self.release();
         let sink = Self::open_device(&self.events)?;
         self.mixer = sink.mixer().clone();
         self._device = Some(sink);
-        self.lost = false;
+        self.closed = false;
         Ok(())
+    }
+
+    fn release(&mut self) {
+        self.stop();
+        self._device = None;
+        self.closed = true;
     }
 
     fn position(&self) -> Duration {

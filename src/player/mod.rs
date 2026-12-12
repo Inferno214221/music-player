@@ -20,6 +20,10 @@ pub struct Config {
     pub save_interval: Duration,
     /// The volume to start at, instead of the saved one.
     pub volume: Option<Volume>,
+    /// Whether the audio device is closed while paused, and opened again to play. Otherwise, it
+    /// plays silence, so the system and Bluetooth headphones take it to still be playing, and
+    /// headphones send pause rather than play.
+    pub release_when_paused: bool,
 }
 
 impl Default for Config {
@@ -28,6 +32,7 @@ impl Default for Config {
             history_threshold: Duration::from_secs(30),
             save_interval: Duration::from_secs(5),
             volume: None,
+            release_when_paused: cfg!(target_os = "android"),
         }
     }
 }

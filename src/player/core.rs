@@ -102,6 +102,10 @@ impl<O: Output> Core<O> {
     ) -> Self {
         let volume = config.volume.unwrap_or_else(|| Volume::load(&mut settings));
         output.set_volume(volume);
+        // It starts paused.
+        if config.release_when_paused {
+            output.release();
+        }
         Core {
             config,
             output,
@@ -398,11 +402,25 @@ impl<O: Output> Core<O> {
             return;
         }
         self.paused = paused;
+        if paused && self.config.release_when_paused {
+            self.release_output();
+        }
         if !paused && self.playing.is_none() {
             self.start(Direction::Forward);
         }
         self.output.set_paused(self.paused);
         self.save_progress();
+    }
+
+    /// Closes the device while paused, keeping the position, so that playing starts the track again
+    /// there, as it does after a restart.
+    fn release_output(&mut self) {
+        self.withdraw_upcoming();
+        let position = self.position();
+        self.output.release();
+        self.playing = None;
+        self.current = None;
+        self.progress.position = position;
     }
 
     fn go(&mut self, direction: Direction, step: impl FnOnce(&mut Queue)) {
@@ -447,12 +465,17 @@ impl<O: Output> Core<O> {
         self.save_progress();
     }
 
-    /// Stops the output. At the end of the queue, the player becomes paused.
+    /// Stops the output, closing the device if paused and it's released while paused. At the end of
+    /// the queue, the player becomes paused.
     fn finish_output(&mut self) {
-        self.output.stop();
         self.playing = None;
         self.current = None;
         self.paused |= self.queue.current_track().is_none();
+        if self.paused && self.config.release_when_paused {
+            self.output.release();
+        } else {
+            self.output.stop();
+        }
     }
 
     /// Plays the current track, or the first after it that can be.
