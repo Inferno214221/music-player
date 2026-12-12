@@ -1633,7 +1633,9 @@ input[type="range"] {
    the tracks more room. A Set's tracks are already within its groups' padding. */
 .app.phone .tracks:not(.set-tracks) {
     padding-left: 8px;
-    padding-right: 8px;
+    /* More than at the left, where the numbers, aligned to the right of their column, already
+       leave some space. */
+    padding-right: 16px;
 }
 
 .app.phone .tracklist-tabs {
