@@ -1,6 +1,6 @@
 use std::{error::Error, io::Cursor, mem, sync::{Arc, atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering}}, time::Duration};
 
-use rodio::{ChannelCount, Decoder, DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, Sample, SampleRate, Source, mixer::Mixer, nz, queue::{self, SourcesQueueInput, SourcesQueueOutput}, source::{SeekError, UniformSourceIterator}};
+use rodio::{ChannelCount, CpalErrorKind, Decoder, DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, Sample, SampleRate, Source, mixer::Mixer, nz, queue::{self, SourcesQueueInput, SourcesQueueOutput}, source::{SeekError, UniformSourceIterator}};
 
 use super::{Audio, AudioEvent, AudioEvents, Output, OutputError, SourceId, Volume};
 
@@ -66,7 +66,14 @@ impl RodioOutput {
             .map_err(device_error)?
             .with_channels(CHANNELS)
             .with_sample_rate(RATE)
-            .with_error_callback(move |error| on_error(AudioEvent::Failed(describe(&error))))
+            .with_error_callback(move |error| {
+                // Underruns and overruns are brief glitches, which are only worth telling the user
+                // about while developing.
+                if cfg!(not(debug_assertions)) && matches!(error.kind(), CpalErrorKind::Xrun) {
+                    return;
+                }
+                on_error(AudioEvent::Failed(describe(&error)));
+            })
             .open_stream()
             .map_err(device_error)?;
         sink.log_on_drop(false);
