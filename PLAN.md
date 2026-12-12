@@ -597,7 +597,7 @@ Not reused:
     Steps, checking in after each:
     1. Running on the phone: `Dioxus.toml`, with a custom `AndroidManifest.xml` and `MainActivity.kt` in `android/`, the JNI bridge in `platform/android/`, and the app's data directory given by Kotlin. Done when the app opens on the phone, at the library selection screen, having asked for all files access. Android has no command line, so the arguments are only read on desktops, and C code is built for Android 8, the oldest with AAudio. (done 2026-12-12)
     2. Choosing a library and playing from it: the folder picker, converted to a path, and the image picker for playlists and queries. A `Pickers` trait gives the system's pickers, which only Android has, as desktops use the webview's. The image picker hasn't been tried on the phone yet. (done 2026-12-12)
-    3. Background playback: the foreground service and MediaSession as `MediaControls`, with the track's details, cover and position, and play, pause, next, previous and seeking. The wake lock is only held while playing.
+    3. Background playback: the foreground service and MediaSession as `MediaControls`, with the track's details, cover and position, and play, pause, next, previous and seeking. The wake lock is only held while playing. Rust sends the cover's bytes, which Kotlin decodes, so Android doesn't use the cover cache. A library reopened with a current track shows the notification at once, paused. (done 2026-12-12)
     4. Saving the queue and position whenever the app is paused or stopped, and notices as Android notifications, asking for permission to send them.
 18. **Android interface**: a redesign of the interface for touch and phone screens, starting from the narrow layout. Covers:
     - Long-press in place of the right-click menu.
