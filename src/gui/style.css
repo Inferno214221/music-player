@@ -26,7 +26,8 @@ html {
     
     background-color: var(--inf-grey4);
     color: var(--inf-white3);
-    font-family: "Ubuntu", sans-serif;
+    /* The system's interface font, which WebKitGTK takes from GTK's settings. */
+    font-family: system-ui, sans-serif;
     /* No text can be selected anywhere, as in a native app. */
     -webkit-user-select: none;
     user-select: none;
