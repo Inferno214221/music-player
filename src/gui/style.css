@@ -1614,6 +1614,18 @@ input[type="range"] {
     padding: 4px;
 }
 
+/* Album, List and query pages' tracks, and an album's tracklists, are closer to the edges, leaving
+   the tracks more room. A Set's tracks are already within its groups' padding. */
+.app.phone .tracks:not(.set-tracks) {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+.app.phone .tracklist-tabs {
+    margin-left: 8px;
+    margin-right: 8px;
+}
+
 /* Taller, to be easier to tap. */
 .app.phone .tab {
     padding: 12px 16px;
