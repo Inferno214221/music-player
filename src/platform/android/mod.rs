@@ -6,7 +6,7 @@ mod media_session;
 
 use std::{io, path::{Path, PathBuf}};
 
-use super::{Files, Icons, Level, Notifier, Pickers};
+use super::{Files, Level, Notifier, Pickers};
 use bridge::Pick;
 
 pub use media_session::MediaSession;
@@ -64,12 +64,5 @@ impl Notifier for AndroidNotifier {
             Level::Error => 2,
         };
         bridge::notify(level, summary, body)
-    }
-}
-
-impl Icons for Unsupported {
-    /// None, so that the interface shows text in their place.
-    fn find(_: &str) -> Option<PathBuf> {
-        None
     }
 }

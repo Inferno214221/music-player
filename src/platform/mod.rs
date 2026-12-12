@@ -28,8 +28,6 @@ pub type SystemMediaControls = android::MediaSession;
 #[cfg(target_os = "android")]
 pub type SystemNotifier = android::AndroidNotifier;
 #[cfg(target_os = "android")]
-pub type SystemIcons = android::Unsupported;
-#[cfg(target_os = "android")]
 pub type SystemFiles = android::AppStorage;
 #[cfg(target_os = "android")]
 pub type SystemPickers = android::DocumentPickers;
@@ -98,7 +96,9 @@ pub trait Notifier {
     fn show(level: Level, summary: &str, body: Option<&str>) -> impl Future<Output = Result<(), Self::Error>>;
 }
 
-/// The system's icons, by their freedesktop names.
+/// The system's icons, by their freedesktop names. Only desktops have them, so the interface bundles
+/// its own elsewhere.
+#[cfg(desktop)]
 pub trait Icons {
     /// The file of the icon called `name`, which must be an SVG. Only called on the UI thread.
     fn find(name: &str) -> Option<PathBuf>;
