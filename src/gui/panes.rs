@@ -5,7 +5,7 @@
 
 use dioxus::prelude::*;
 
-use super::{layout::SavedLayout, library::SharedSettings, notices::NoticeList};
+use super::{back::BackStack, layout::SavedLayout, library::SharedSettings, navigation::Navigator, notices::NoticeList};
 use crate::app_data::Settings;
 
 /// The pane that fills the screen.
@@ -70,6 +70,10 @@ impl Panes {
         use_hook(|| Panes { shown: CopyValue::new(saved), settings: CopyValue::new(settings), notices })
     }
 
+    pub(super) fn shown(self) -> Pane {
+        self.shown.cloned()
+    }
+
     /// Follows the end of a scroll of the container of both panes, once it has snapped.
     pub(super) fn scrolled(mut self, event: &ScrollEvent) {
         let pane = Pane::at(&event.data());
@@ -88,6 +92,27 @@ impl Panes {
             });
         }
     }
+}
+
+/// Expands or collapses the queue, saving the choice, if it changes it.
+fn set_queue_expanded(mut expanded: Signal<bool>, expand: bool, settings: &SharedSettings, notices: NoticeList) {
+    if expand != expanded() {
+        expanded.set(expand);
+        SavedLayout::save_queue_expanded(settings.clone(), notices, expand);
+    }
+}
+
+/// Handles Back for the library that is open, after any popup: the content area goes back a page,
+/// and the sidebar's pane collapses the queue. Either does nothing if it can't.
+pub(super) fn use_library_back(queue_expanded: Signal<bool>) {
+    let panes = use_context::<Panes>();
+    let navigator = use_context::<Navigator>();
+    let settings = use_context::<SharedSettings>();
+    let notices = use_context::<NoticeList>();
+    BackStack::use_handler(move |()| match panes.shown() {
+        Pane::Content => navigator.back(),
+        Pane::Sidebar => set_queue_expanded(queue_expanded, false, &settings, notices),
+    });
 }
 
 /// The least distance, in pixels, that a swipe moves to count.
@@ -121,11 +146,7 @@ pub(super) fn QueueSwipe(expanded: Signal<bool>, children: Element) -> Element {
                 if down.abs() < SWIPE_DISTANCE || down.abs() < across.abs() {
                     return;
                 }
-                let expand = down < 0.0;
-                if expand != expanded() {
-                    expanded.set(expand);
-                    SavedLayout::save_queue_expanded(settings.clone(), notices, expand);
-                }
+                set_queue_expanded(expanded, down < 0.0, &settings, notices);
             },
             {children}
         }

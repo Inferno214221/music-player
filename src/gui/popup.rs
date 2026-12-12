@@ -4,8 +4,8 @@ use dioxus::prelude::*;
 
 use super::notices::sentence_case;
 
-/// A popup with a title, over the rest of the window, which is dimmed. Selecting outside it, or
-/// pressing Escape within it, cancels it.
+/// A popup with a title, over the rest of the window, which is dimmed. Selecting outside it,
+/// pressing Escape within it, or Android's Back, cancels it.
 ///
 /// It is fixed to the window, so it mustn't be within an element that contains its layout, such as
 /// the tab bar, which is a size container.
@@ -22,6 +22,9 @@ pub(super) fn Popup(
     // Whether the last press started outside the popup. A press that starts inside, such as to
     // select text, and is released outside is also a click outside, which mustn't cancel it.
     let mut pressed_outside = use_signal(|| false);
+    // On Android, Back cancels it, before anything else.
+    #[cfg(not(desktop))]
+    super::back::BackStack::use_handler(move |()| oncancel.call(()));
 
     rsx! {
         div {

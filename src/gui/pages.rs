@@ -21,9 +21,12 @@ use crate::{
     queue::Enqueue,
 };
 
-/// Returns to the previous view.
+/// Returns to the previous view. Android has its own Back instead.
 #[component]
 pub(super) fn BackButton() -> Element {
+    if cfg!(not(desktop)) {
+        return rsx! {};
+    }
     let navigator = use_context::<Navigator>();
     rsx! {
         button {

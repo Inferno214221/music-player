@@ -1,6 +1,8 @@
 //! The desktop interface, which sends commands to the player core and shows its state.
 
 mod artwork;
+#[cfg(not(desktop))]
+mod back;
 mod content;
 mod cover_choice;
 mod desktop;
@@ -313,6 +315,8 @@ fn App() -> Element {
     let onscrollend = {
         let panes = panes::Panes::use_new();
         use_context_provider(|| panes);
+        let back = back::BackStack::use_new();
+        use_context_provider(|| back);
         move |event: ScrollEvent| panes.scrolled(&event)
     };
     // Saves the width when the button is released, even if that was outside the window.
@@ -405,6 +409,8 @@ fn LibraryView(
     use_context_provider(|| Sorts::new(library.sorts));
     // Provided here rather than in the content area, so that the menu can open and leave pages.
     use_context_provider(|| Navigator::new(library.tab));
+    #[cfg(not(desktop))]
+    panes::use_library_back(queue_chosen);
     let sidebar_class = if queue_expanded { "sidebar queue-expanded" } else { "sidebar" };
     // On phones, swiping the panel expands or collapses the queue.
     #[cfg(desktop)]
