@@ -209,6 +209,7 @@ The library's schema is `src/library/schema.sql`. Those of `history.sqlite` and 
 - The app's arguments are `[--library <dir>] [--volume <percent>] [--clear] [--shuffle] [path]...`, where a path is an artist, album, track or tracklist to add to the queue. They come from the headless version, which the GUI replaced, and apply at startup. They are kept for now, but should be reconsidered.
 - `--library` opens that library instead of the last one, adding it to the list if it is new. The other arguments apply to whichever library opens. Paths with no library to open are an error **(proposed)**, as is a `--library` that can't be opened, since it was asked for. Otherwise, with no library to open, the library selection screen is shown.
 - The app exits without dropping anything, so the player core is shut down explicitly when the event loop ends, to save its position.
+- The interface uses the system's interface font (2026-12-12), through CSS's `menu` keyword, which WebKitGTK fills from GTK's font setting. `system-ui` and `sans-serif` give fontconfig's default instead. The keyword's size is replaced by the usual one.
 
 - Settings described below as saved in `state.sqlite` move to `app.sqlite` in milestone 11, except the last tab and how the grids are sorted, which stay with the library.
 
@@ -395,7 +396,7 @@ The layout drops regions as the window gets smaller:
 - Without the content area, the sidebar fills the window, and so does the cover. With only the now-playing panel, the cover instead grows or shrinks to fit the space that the rest of the panel leaves.
 - Expanding the queue because the window is too short lasts until it is resized again, and doesn't change the saved choice. Meanwhile, the queue's toggle is hidden. Once the window is tall enough, the saved choice applies, so a queue that the user expanded stays expanded.
 - Hidden regions keep their state, such as the pages that led to the current one.
-- The sort menus move below the tabs when they don't fit beside them.
+- The sort menus move below the tabs when they don't fit beside them. Since 2026-12-12, below a tab bar width somewhat over what the tabs and the widest sort menus or playlist filters need together, the sort menus always have their own row, and the tabs and the menus stretch to fill their rows. Flexbox can't tell when items have wrapped, so this is a fixed width, rather than wherever they would wrap.
 
 ### Open questions
 
@@ -617,6 +618,8 @@ Not reused:
     2. Actions without a menu or hovering: actions shown at all times, Add to Playlist in page headers and the queue's header, and Open in Editor and Reload left out. Actions shown only while hovered are always shown on devices that can't hover, rather than only on Android, and those of queue entries and a playlist's rows sit in their rows: before a track's duration, so that durations line up, and at the right of an item's title. The queue's Save button became Add to Playlist, on desktops too, and removing uses `window-close-symbolic`. A long press would open the menu, so it does nothing on Android. (done 2026-12-12)
     3. Reordering by touch: a handle on each row of the queue and of a List open in its place. Handles weren't needed, as the WebView already drags by touch. Instead, the queue's header became a drop target for entries, on desktops too, moving them to the start. (done 2026-12-12)
     4. Back button: Android's Back goes back through the content area's pages, in place of the app's own Back button, which isn't shown on Android. Where there's nothing to go back to, it does nothing, rather than closing the app. Decided 2026-12-12: an open popup, such as Rename, Delete or Add to Playlist, is closed first. On the sidebar's pane, Back collapses the queue if it's expanded, and otherwise does nothing. It doesn't close a playlist open in place of the queue. Kotlin hands every Back to Rust through an `OnBackPressedCallback`, and whatever handles it registers on a stack while it exists: the library view at the bottom, and each popup above it, through the shared `Popup` component. (done 2026-12-12)
+
+    Also changed on Android, outside the steps (2026-12-12): the content area's tabs are at the bottom of the screen, within reach, with the sort menus or playlist filters on their own row above them, and both rows are taller, to be easier to tap.
 19. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
