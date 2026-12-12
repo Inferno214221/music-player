@@ -68,6 +68,35 @@
           dioxus-cli
         ] ++ inputsCompile;
         LD_LIBRARY_PATH = nixpkgs.lib.makeLibraryPath inputsRun;
+
+        # The Android SDK is unfree, and its licence has to be accepted, so only the Android shell
+        # uses this.
+        androidPkgs = import nixpkgs {
+          inherit system;
+          config = {
+            allowUnfree = true;
+            android_sdk.accept_license = true;
+          };
+        };
+        # dx's Gradle template targets SDK 34, with the Android Gradle plugin 8.7.
+        android = androidPkgs.androidenv.composeAndroidPackages {
+          platformVersions = [ "34" "35" ];
+          buildToolsVersions = [ "34.0.0" "35.0.0" ];
+          includeNDK = true;
+          includeEmulator = false;
+          includeSystemImages = false;
+        };
+        androidSdk = "${android.androidsdk}/libexec/android-sdk";
+        # The same toolchain, with the standard library for 64-bit ARM Android.
+        androidToolchain = fenix.packages.${system}.combine [
+          toolchain
+          # The same channel as `rust-toolchain.toml`.
+          (fenix.packages.${system}.targets.aarch64-linux-android.toolchainOf {
+            channel = "nightly";
+            date = "2026-08-24";
+            sha256 = "sha256-Y7Q5o/eN4OOuwJ9W8XbLXVXkJEMxJg6RZz99pEEe8jg=";
+          }).rust-std
+        ];
       in with pkgs; rec
       {
         devShells.default = mkShell {
@@ -76,6 +105,24 @@
           nativeBuildInputs = inputsDev;
 
           DATABASE_URL = "/home/inferno214221/projects/owned/music-player/main.sqlite";
+        };
+
+        # `nix develop .#android`, for building for Android with `dx`.
+        devShells.android = mkShell {
+          nativeBuildInputs = [
+            androidToolchain
+            android.androidsdk
+            androidPkgs.jdk17
+            dioxus-cli
+            git
+          ];
+
+          ANDROID_HOME = androidSdk;
+          ANDROID_SDK_ROOT = androidSdk;
+          ANDROID_NDK_HOME = "${androidSdk}/ndk-bundle";
+          JAVA_HOME = androidPkgs.jdk17.home;
+          # Gradle downloads its own aapt2, which is built for other Linux distributions.
+          GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${androidSdk}/build-tools/34.0.0/aapt2";
         };
       }
     );
