@@ -3,7 +3,7 @@ use std::{mem, path::Path, sync::Arc, time::{Duration, Instant}};
 use diesel::QueryResult;
 
 use super::{Command, Config, Notice, OpenLibrary, PlayerState};
-use crate::{app_data::Settings, audio::{Audio, AudioEvent, Output, SourceId, Volume}, history::History, model::TrackPath, queue::{Queue, Slot}, state::{Progress, State}};
+use crate::{app_data::Settings, audio::{Audio, AudioEvent, Output, OutputError, SourceId, Volume}, history::History, model::TrackPath, queue::{Queue, Slot}, state::{Progress, State}};
 
 impl Volume {
     /// The volume's name in the settings.
@@ -307,7 +307,39 @@ impl<O: Output> Core<O> {
                 }
             },
             AudioEvent::Failed(error) => (self.notify)(Notice::Device { error }),
+            AudioEvent::Lost(_) => self.reopen(),
         }
+    }
+
+    /// Opens the device again after it was lost, such as when audio moved to Bluetooth headphones,
+    /// and carries on from where it was, paused or not.
+    fn reopen(&mut self) {
+        // What was next is lost with the device, and prepared again on the new one.
+        self.withdraw_upcoming();
+        let position = self.position();
+        if let Err(error) = self.output.reopen() {
+            self.stop_without_device(position, error);
+            return;
+        }
+        if let (Some(_), Some(current)) = (self.playing, &self.current) {
+            match self.output.start(&current.audio, position, self.paused) {
+                Ok(source) => self.playing = Some(source),
+                Err(error) => {
+                    self.stop_without_device(position, error);
+                    return;
+                },
+            }
+        }
+        self.prepare_upcoming();
+    }
+
+    /// Pauses where it was, as the device couldn't be reopened, so that playing tries again.
+    fn stop_without_device(&mut self, position: Duration, error: OutputError) {
+        (self.notify)(Notice::Device { error: error.to_string() });
+        self.finish_output();
+        self.progress.position = position;
+        self.paused = true;
+        self.changed = true;
     }
 
     /// Does whatever depends on the position. Called regularly.

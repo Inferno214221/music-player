@@ -20,6 +20,10 @@ struct FakeState {
     position: Duration,
     /// Sent to the core when the test says so.
     events: VecDeque<AudioEvent>,
+    /// How many times the device was reopened.
+    reopened: usize,
+    /// Whether reopening fails, as though there were no device.
+    no_device: bool,
 }
 
 /// An output in which time only passes when a test says so.
@@ -102,6 +106,17 @@ impl Output for FakeOutput {
     fn stop(&mut self) {
         let mut state = self.0.borrow_mut();
         (state.playing, state.next) = (None, None);
+    }
+
+    fn reopen(&mut self) -> Result<(), OutputError> {
+        self.stop();
+        let mut state = self.0.borrow_mut();
+        state.position = Duration::ZERO;
+        if state.no_device {
+            return Err(OutputError::Device("no device".to_owned()));
+        }
+        state.reopened += 1;
+        Ok(())
     }
 
     fn position(&self) -> Duration {
@@ -688,6 +703,47 @@ fn the_position_is_saved_when_asked_between_regular_saves() {
     let player = Player::open(files, Player::config());
     assert_eq!(player.current().as_deref(), Some("X1"));
     assert_eq!(player.core.position(), Duration::from_millis(1500));
+}
+
+#[test]
+fn a_lost_device_is_reopened_and_plays_on_where_it_was() {
+    let mut player = Player::playing();
+    player.play_to(500);
+    player.assert_playing("X1", Some("X2"));
+    player.core.audio(AudioEvent::Lost("disconnected".to_owned()));
+    player.deliver();
+
+    assert_eq!(player.output.0.borrow().reopened, 1);
+    player.assert_playing("X1", Some("X2"));
+    assert_eq!(player.output.0.borrow().position, Duration::from_millis(500));
+    assert!(player.notices.lock().unwrap().is_empty());
+
+    // Paused, it stays paused.
+    player.send(Command::Pause);
+    player.core.audio(AudioEvent::Lost("disconnected".to_owned()));
+    assert_eq!(player.output.playing().as_deref(), Some("X1"));
+    assert!(player.output.0.borrow().paused);
+    assert!(player.core.state().paused);
+}
+
+#[test]
+fn without_a_device_to_reopen_it_pauses_where_it_was() {
+    let mut player = Player::playing();
+    player.play_to(500);
+    player.output.0.borrow_mut().no_device = true;
+    player.core.audio(AudioEvent::Lost("disconnected".to_owned()));
+
+    assert_eq!(player.output.playing(), None);
+    assert!(player.core.state().paused);
+    assert_eq!(player.current().as_deref(), Some("X1"));
+    assert_eq!(player.core.position(), Duration::from_millis(500));
+    assert_eq!(*player.notices.lock().unwrap(), [Notice::Device { error: "can't open the audio device: no device".to_owned() }]);
+
+    // Playing tries again, once there is one.
+    player.output.0.borrow_mut().no_device = false;
+    player.send(Command::Play);
+    player.assert_playing("X1", Some("X2"));
+    assert_eq!(player.output.0.borrow().position, Duration::from_millis(500));
 }
 
 #[test]

@@ -17,6 +17,8 @@ pub struct RodioOutput {
     next_id: u64,
     /// Keeps the device open.
     _device: Option<MixerDeviceSink>,
+    /// Whether the device was lost and couldn't be reopened.
+    lost: bool,
 }
 
 /// A sequence of audio without gaps.
@@ -60,31 +62,42 @@ impl RodioOutput {
     /// Opens the default device, which is PipeWire's while it's running, with rodio's default
     /// buffer of about 50 ms.
     pub fn open(events: AudioEvents) -> Result<Self, OutputError> {
-        let on_error = Arc::clone(&events);
+        let sink = Self::open_device(&events)?;
+        let mut output = Self::with_mixer(sink.mixer().clone(), events);
+        output._device = Some(sink);
+        Ok(output)
+    }
+
+    fn open_device(events: &AudioEvents) -> Result<MixerDeviceSink, OutputError> {
+        let on_error = Arc::clone(events);
         let device_error = |error: DeviceSinkError| OutputError::Device(describe(&error));
         let mut sink = DeviceSinkBuilder::from_default_device()
             .map_err(device_error)?
             .with_channels(CHANNELS)
             .with_sample_rate(RATE)
             .with_error_callback(move |error| {
-                // Underruns and overruns are brief glitches, which are only worth telling the user
-                // about while developing.
-                if cfg!(not(debug_assertions)) && matches!(error.kind(), CpalErrorKind::Xrun) {
-                    return;
-                }
-                on_error(AudioEvent::Failed(describe(&error)));
+                let event = match error.kind() {
+                    // Underruns and overruns are brief glitches, which are only worth telling the
+                    // user about while developing.
+                    CpalErrorKind::Xrun if cfg!(not(debug_assertions)) => return,
+                    // Such as when Android moves audio to Bluetooth headphones, which AAudio
+                    // doesn't follow.
+                    CpalErrorKind::DeviceNotAvailable | CpalErrorKind::StreamInvalidated => {
+                        AudioEvent::Lost(describe(&error))
+                    },
+                    _ => AudioEvent::Failed(describe(&error)),
+                };
+                on_error(event);
             })
             .open_stream()
             .map_err(device_error)?;
         sink.log_on_drop(false);
-        let mut output = Self::with_mixer(sink.mixer().clone(), events);
-        output._device = Some(sink);
-        Ok(output)
+        Ok(sink)
     }
 
     fn with_mixer(mixer: Mixer, events: AudioEvents) -> Self {
         let volume = Arc::new(SharedVolume::new(Volume::FULL));
-        RodioOutput { mixer, events, session: None, volume, next_id: 0, _device: None }
+        RodioOutput { mixer, events, session: None, volume, next_id: 0, _device: None, lost: false }
     }
 
     fn source(
@@ -126,6 +139,9 @@ impl Output for RodioOutput {
         position: Duration,
         paused: bool,
     ) -> Result<SourceId, OutputError> {
+        if self.lost {
+            self.reopen()?;
+        }
         let controls = Arc::new(Controls {
             paused: AtomicBool::new(paused),
             stopped: AtomicBool::new(false),
@@ -182,6 +198,19 @@ impl Output for RodioOutput {
 
     fn stop(&mut self) {
         self.session = None;
+    }
+
+    /// The old device is closed first, as it may hold what the new one needs. If this fails, it's
+    /// tried again when audio next starts.
+    fn reopen(&mut self) -> Result<(), OutputError> {
+        self.stop();
+        self._device = None;
+        self.lost = true;
+        let sink = Self::open_device(&self.events)?;
+        self.mixer = sink.mixer().clone();
+        self._device = Some(sink);
+        self.lost = false;
+        Ok(())
     }
 
     fn position(&self) -> Duration {

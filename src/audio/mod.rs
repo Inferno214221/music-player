@@ -74,6 +74,9 @@ pub enum AudioEvent {
     Ended(SourceId),
     /// Something went wrong with the device.
     Failed(String),
+    /// The device went away, such as when the system moved audio to another, so the output must be
+    /// reopened. What was playing has stopped.
+    Lost(String),
 }
 
 /// Receives events on whichever thread they happen.
@@ -110,6 +113,10 @@ pub trait Output {
     fn set_volume(&mut self, volume: Volume);
 
     fn stop(&mut self);
+
+    /// Opens the default device again, after it was lost, stopping whatever was playing. The volume
+    /// is kept.
+    fn reopen(&mut self) -> Result<(), OutputError>;
 
     /// The position within whichever audio is playing.
     fn position(&self) -> Duration;
