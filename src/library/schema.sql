@@ -5,9 +5,9 @@
 
 -- Album artists only.
 CREATE TABLE artist (
-    artist_dir      TEXT    NOT NULL PRIMARY KEY,   -- Artist
+    artist_dir      TEXT    NOT NULL PRIMARY KEY,       -- Artist
     name            TEXT    NOT NULL,
-    sort_name       TEXT    NOT NULL COLLATE NOCASE, -- The same as name if there is no tag.
+    sort_name       TEXT    NOT NULL COLLATE NOCASE,    -- The same as name if there is no tag.
 
     mug             TEXT,
     background      TEXT,
@@ -16,7 +16,7 @@ CREATE TABLE artist (
 ) STRICT;
 
 CREATE TABLE album (
-    album_dir       TEXT    NOT NULL PRIMARY KEY,   -- Artist/Album
+    album_dir       TEXT    NOT NULL PRIMARY KEY,       -- Artist/Album
     artist_dir      TEXT    NOT NULL REFERENCES artist (artist_dir),
     title           TEXT    NOT NULL,
     original_date   TEXT,
@@ -28,13 +28,13 @@ CREATE TABLE album (
 ) STRICT;
 
 CREATE TABLE track (
-    track_path      TEXT    NOT NULL PRIMARY KEY,   -- Artist/Album/file
+    track_path      TEXT    NOT NULL PRIMARY KEY,       -- Artist/Album/file
     album_dir       TEXT    NOT NULL REFERENCES album (album_dir),
     artist_dir      TEXT    NOT NULL REFERENCES artist (artist_dir),
     title           TEXT    NOT NULL,
-    artist_text     TEXT    NOT NULL,               -- ARTIST, for display.
+    artist_text     TEXT    NOT NULL,                   -- ARTIST, for display.
     disc_number     INTEGER CHECK (disc_number >= 0),
-    track_number    INTEGER CHECK (track_number >= 0), -- Can be 0.
+    track_number    INTEGER CHECK (track_number >= 0),  -- Can be 0.
     duration_ms     INTEGER NOT NULL CHECK (duration_ms >= 0)
 ) STRICT;
 
@@ -63,9 +63,9 @@ CREATE TABLE track_performer (
 ) STRICT;
 
 CREATE TABLE tracklist (
-    tracklist_path  TEXT    NOT NULL PRIMARY KEY,   -- Artist/Album/file.m3u
+    tracklist_path  TEXT    NOT NULL PRIMARY KEY,       -- Artist/Album/file.m3u
     album_dir       TEXT    NOT NULL REFERENCES album (album_dir),
-    name            TEXT    NOT NULL,               -- The file name, without its extension.
+    name            TEXT    NOT NULL,                   -- The file name, without its extension.
     is_default      INTEGER NOT NULL CHECK (is_default IN (0, 1)),
     -- For a default, the first other tracklist by name with the same tracks in the same order.
     same_as        TEXT    REFERENCES tracklist (tracklist_path) DEFERRABLE INITIALLY DEFERRED,
