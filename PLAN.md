@@ -613,7 +613,7 @@ Not reused:
     - The queue, and Lists open in place of it, are reordered by dragging rows by a handle, with touch events, so that dragging doesn't get in the way of scrolling. Nothing is dragged from the library to the queue.
 
     Steps, checking in after each:
-    1. Panes: swiping between the sidebar and the content area, and swiping the now-playing panel to expand and collapse the queue. Done once as tabs, then changed to swiping.
+    1. Panes: swiping between the sidebar and the content area, and swiping the now-playing panel to expand and collapse the queue. Done once as tabs, then changed to swiping. The panes are a horizontal scroll container with CSS scroll snapping, one pane per swipe, and the pane shown is saved when a scroll ends. Swiping up or down also works on the queue's header and on the space after its entries, which stretches to the bottom, but not on its rows. The Papirus-Dark icons that the app uses are bundled on Android, from nixpkgs' `papirus-icon-theme`, through `PAPIRUS_SYMBOLIC` in the Android shell, and the app has a dark theme, so that Android doesn't darken it again. (done 2026-12-12)
     2. Actions without a menu or hovering: actions shown at all times, Add to Playlist in page headers and the queue's header, and Open in Editor and Reload left out.
     3. Reordering by touch: a handle on each row of the queue and of a List open in its place.
 19. **Windows support**: the app running on Windows, through WebView2. Covers:
