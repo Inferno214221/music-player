@@ -87,9 +87,9 @@
           includeSystemImages = false;
         };
         androidSdk = "${android.androidsdk}/libexec/android-sdk";
-        # The NDK's compilers, for the oldest Android that dx targets.
+        # The NDK's compilers, for Android 8, the oldest with AAudio, which cpal links to.
         androidNdkBin = "${androidSdk}/ndk-bundle/toolchains/llvm/prebuilt/linux-x86_64/bin";
-        androidClang = "${androidNdkBin}/aarch64-linux-android24-clang";
+        androidClang = "${androidNdkBin}/aarch64-linux-android26-clang";
         # The same toolchain, with the standard library for 64-bit ARM Android.
         androidToolchain = fenix.packages.${system}.combine [
           toolchain
