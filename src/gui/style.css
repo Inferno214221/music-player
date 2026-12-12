@@ -1454,15 +1454,22 @@ input[type="range"] {
         visibility: visible;
     }
 
-    /* In the entry's flow rather than over it, so that they don't cover its title or duration:
-       after a single track's duration, or on their own line below an item's title and details. */
+    /* In the entry's flow rather than over it, so that they don't cover its title or duration. */
     .entry-actions {
         position: static;
         background-color: transparent;
     }
 
-    .entry-item:not(.single) .entry-actions {
-        margin-top: 4px;
+    /* Before a single track's duration, so that durations line up. */
+    .entry-item.single .time {
+        order: 1;
+    }
+
+    /* At the right of an item's title and details, before its tracks. */
+    .entry-item:not(.single) {
+        display: flex;
+        align-items: flex-start;
+        gap: 4px;
     }
 }
 
