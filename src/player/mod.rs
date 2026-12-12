@@ -32,7 +32,7 @@ impl Default for Config {
             history_threshold: Duration::from_secs(30),
             save_interval: Duration::from_secs(5),
             volume: None,
-            release_when_paused: cfg!(target_os = "android"),
+            release_when_paused: true,
         }
     }
 }
