@@ -1453,6 +1453,11 @@ input[type="range"] {
     .library-actions {
         visibility: visible;
     }
+
+    /* In a single track's row, after its duration, rather than over it. */
+    .entry-item.single .entry-actions {
+        position: static;
+    }
 }
 
 /* Phones: the sidebar and the content area side by side, each filling the screen, scrolled between
