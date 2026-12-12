@@ -6,7 +6,9 @@
 //! selection screen is shown. The arguments other than `--library` come from before there was a
 //! GUI, and might not stay.
 
-use std::{env, error::Error, path::{self, Path, PathBuf}};
+#[cfg(desktop)]
+use std::env;
+use std::{error::Error, path::{self, Path, PathBuf}};
 
 use music_player::{app_data::{AppDir, Libraries, Settings}, audio::{RodioOutput, Volume}, gui::{self, Startup}, library::Library, player::{Command, Config, Player}, queue::{Enqueue, Entry}, scanned_library::ScannedLibrary};
 
@@ -22,6 +24,7 @@ struct Args {
 }
 
 impl Args {
+    #[cfg(desktop)]
     fn parse(mut args: impl Iterator<Item = String>) -> Result<Self> {
         let mut parsed = Args::default();
         while let Some(arg) = args.next() {
@@ -44,6 +47,7 @@ impl Args {
         Ok(parsed)
     }
 
+    #[cfg(desktop)]
     fn item(path: &str) -> Result<Enqueue> {
         let path = path.trim_end_matches('/');
         match path.split('/').count() {
@@ -100,7 +104,11 @@ impl Args {
 }
 
 fn main() -> Result<()> {
+    // Android loads the app as a library, without a command line, so reading one crashes.
+    #[cfg(desktop)]
     let args = Args::parse(env::args().skip(1))?;
+    #[cfg(not(desktop))]
+    let args = Args::default();
     let app_dir = AppDir::locate()?;
     let mut libraries = Libraries::open(&app_dir)?;
     let (scanned, error) = args.open_library(&mut libraries)?;
