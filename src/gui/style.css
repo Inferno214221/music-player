@@ -485,14 +485,14 @@ input[type="range"] {
 
 .tabs {
     display: flex;
-    /* The sort menus move below the tabs when they don't fit beside them. */
+    /* The sort menus move below the tabs when they don't fit beside them, as set out further on. */
     flex-wrap: wrap;
     gap: 4px;
     padding: 6px;
     border-bottom: 1px solid #000;
     background-color: var(--inf-grey1);
     /* So that the sort menus can drop their labels as it narrows. */
-    container-type: inline-size;
+    container: tabs / inline-size;
     z-index: 2;
 }
 
@@ -550,9 +550,28 @@ input[type="range"] {
 }
 
 /* About the width of the tabs and the sort menus together, with their labels. */
-@container (max-width: 840px) {
+@container tabs (max-width: 840px) {
     .sort .label {
         display: none;
+    }
+}
+
+/* Somewhat wider than the tabs and the widest sort menus or playlist filters together, without
+   labels. Flexbox can't tell when they've wrapped, so narrower than this, the sort menus always
+   have their own row, and both rows are filled. */
+@container tabs (max-width: 780px) {
+    .sort {
+        flex-basis: 100%;
+    }
+
+    .tab {
+        flex: 1;
+    }
+
+    .sort select {
+        flex: 1;
+        width: auto;
+        min-width: 0;
     }
 }
 
