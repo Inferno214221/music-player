@@ -1591,6 +1591,14 @@ input[type="range"] {
     padding: 4px;
 }
 
+/* The details of album, artist songs, List, Set and query pages are below the image, rather than
+   beside it, which leaves them too little room. */
+.app.phone .album-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+}
+
 /* Taller, to be easier to tap. */
 .app.phone .tab {
     padding: 12px 16px;
