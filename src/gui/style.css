@@ -1579,6 +1579,11 @@ input[type="range"] {
     justify-content: flex-end;
 }
 
+/* Narrower tiles, so that three fit across a phone held upright. */
+.app.phone .grid {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+}
+
 /* Taller, to be easier to tap. */
 .app.phone .tab {
     padding: 12px 16px;
