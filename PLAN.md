@@ -561,6 +561,29 @@ Not reused:
     Steps, checking in after each:
     1. PNG artwork for `cover`, `mug` and `bg`. Tests. (done 2026-12-10)
     2. WAV tracks: scanning, tags, playback and embedded covers. Tests.
+15. **Android spikes**: Dioxus on Android through the system WebView, playback through cpal's AAudio backend, reading a library through "all files access", and a foreground service with a MediaSession, reached through JNI. *Done when each is confirmed or replaced.* Whether a library can stay a plain directory, or needs Android's storage framework and its `content://` URIs instead of paths, is decided here, as the scanner, path identity and tag reading all assume paths.
+16. **Platform separation**: the Linux-only features behind traits, as audio already is behind `Output`, so that other platforms can provide their own. No change on Linux. Covers:
+    - MPRIS, the `ksni` tray, desktop notifications through `notify-rust`, the GTK icon theme, `xdg-open` and `XDG_DATA_HOME`.
+    - Linux-only dependencies, and cpal's `pipewire` and `realtime-dbus` features, enabled only on Linux. SQLite bundled where there's no system library.
+    - Desktop-only code, such as window geometry, hiding to the tray and the developer tools shortcut, kept out of other builds.
+17. **Android support**: the app running and playing on Android, with the interface as it is. Covers:
+    - Asking for storage access, and choosing a library, as the webview's file pickers return URIs rather than paths. The same goes for playlist and query images.
+    - Background playback through the foreground service, with a media notification. Media keys, the lock screen and Bluetooth controls go through the MediaSession, in place of MPRIS and the tray.
+    - Saving the queue and position whenever the app is paused, as Android can stop it at any time without it exiting.
+    - Notices as Android notifications.
+    - Building with the NDK and `dx`.
+18. **Android interface**: a redesign of the interface for touch and phone screens, starting from the narrow layout. Covers:
+    - Long-press in place of the right-click menu.
+    - Reordering the queue and Lists, and adding to the queue, without HTML dragging, which the WebView doesn't start from touch.
+    - Actions that only appear on hover shown at all times, or moved into menus.
+    - Whether the query editor and Open in Editor are kept, changed or left out.
+19. **Windows support**: the app running on Windows, through WebView2. Covers:
+    - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
+    - Media controls through Windows' own system media controls, in place of MPRIS.
+    - The tray through Dioxus's `tray-icon`, which gets clicks on Windows.
+    - A bundled icon set, as Windows has no freedesktop icon theme.
+    - Notifications as Windows toasts, opening files, and the data directory in `%APPDATA%`.
+    - Retesting what was built around WebKitGTK, such as `drag.js`, timers while hidden and hiding to the tray, and checking that wry's file drops don't get in the way of HTML dragging.
 
 ### Future, low priority
 
