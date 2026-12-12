@@ -21,7 +21,7 @@ pub enum Error {
     Migration(Box<dyn error::Error + Send + Sync>),
     #[display("the saved queue has an unknown {what}, {value}")]
     Unknown { what: &'static str, value: String },
-    #[display("neither XDG_DATA_HOME nor the home directory is set")]
+    #[display("the system has no directory for the app's data, such as XDG_DATA_HOME")]
     NoDataHome,
     #[display("{_0}")]
     Query(QueryError),

@@ -1,6 +1,8 @@
 //! What the app needs of the system it runs on, such as media controls and notifications, as a trait
 //! for each. Each platform's implementations are chosen at compile time, as the `System` types.
 
+#[cfg(target_os = "android")]
+mod android;
 #[cfg(target_os = "linux")]
 mod linux;
 
@@ -20,6 +22,15 @@ pub type SystemNotifier = linux::FreedesktopNotifier;
 pub type SystemIcons = linux::GtkIconTheme;
 #[cfg(target_os = "linux")]
 pub type SystemFiles = linux::Xdg;
+
+#[cfg(target_os = "android")]
+pub type SystemMediaControls = android::Unsupported;
+#[cfg(target_os = "android")]
+pub type SystemNotifier = android::Unsupported;
+#[cfg(target_os = "android")]
+pub type SystemIcons = android::Unsupported;
+#[cfg(target_os = "android")]
+pub type SystemFiles = android::Unsupported;
 
 /// Something asked of the app or its window. Playback is controlled without the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

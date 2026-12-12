@@ -4,20 +4,19 @@
 use std::sync::{Arc, Mutex};
 
 use diesel::QueryResult;
-use dioxus::{
-    desktop::{
-        LogicalSize,
-        WindowBuilder,
-        tao::{
-            dpi::{PhysicalPosition, PhysicalSize},
-            event::{Event, WindowEvent},
-            monitor::MonitorHandle,
-            window::Window,
-        },
-        use_wry_event_handler,
-        window,
+use dioxus::prelude::*;
+
+use super::webview::{
+    LogicalSize,
+    WindowBuilder,
+    tao::{
+        dpi::{PhysicalPosition, PhysicalSize},
+        event::{Event, WindowEvent},
+        monitor::MonitorHandle,
+        window::Window,
     },
-    prelude::*,
+    use_wry_event_handler,
+    window,
 };
 
 use crate::app_data::Settings;
@@ -227,7 +226,7 @@ impl WindowTracker {
 
 #[cfg(test)]
 mod tests {
-    use dioxus::desktop::{LogicalSize, tao::dpi::PhysicalPosition};
+    use crate::gui::webview::{LogicalSize, tao::dpi::PhysicalPosition};
 
     use super::{Seen, WindowGeometry};
     use crate::{app_data::Settings, fixture::Fixture};

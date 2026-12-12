@@ -5,25 +5,37 @@ edition = "2024"
 
 [dependencies]
 arcstr = { version = "1.2.0", features = ["std"] }
-# Only for features of rodio's cpal: its PipeWire backend, which is preferred over ALSA when it's
-# running, and real-time priority for the audio thread, through rtkit.
-cpal = { version = "0.18.2", features = ["pipewire", "realtime-dbus"] }
 derive_more = { version = "2.1.1", features = ["deref", "deref_mut", "display", "error", "from", "into"] }
 diesel = { version = "2.4.0", features = ["sqlite"] }
 diesel_migrations = { version = "2.4.0", features = ["sqlite"] }
-dioxus = { version = "0.7.10", default-features = false, features = ["desktop", "document", "hooks", "html", "launch", "macro", "signals"] }
+dioxus = { version = "0.7.10", default-features = false, features = ["document", "hooks", "html", "launch", "macro", "signals"] }
 fastrand = "2.5.0"
-gtk = "0.18.2"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
-ksni = "0.3.8"
 lofty = "0.25.5"
-mpris-server = { version = "0.11.0", default-features = false, features = ["tokio"] }
-# zbus on Tokio, rather than its own runtime, as for mpris-server and ksni.
-notify-rust = { version = "4.19.0", default-features = false, features = ["z-with-tokio"] }
 percent-encoding = "2.3.2"
 rodio = { version = "0.23.0", default-features = false, features = ["flac", "mp3", "playback", "wav"] }
 # Dioxus provides the runtime. rt is only for spawn_blocking, and macros for select.
 tokio = { version = "1.54.1", features = ["macros", "rt", "sync"] }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+dioxus = { version = "0.7.10", default-features = false, features = ["desktop"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+dioxus = { version = "0.7.10", default-features = false, features = ["mobile"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Only for features of rodio's cpal: its PipeWire backend, which is preferred over ALSA when it's
+# running, and real-time priority for the audio thread, through rtkit.
+cpal = { version = "0.18.2", features = ["pipewire", "realtime-dbus"] }
+gtk = "0.18.2"
+ksni = "0.3.8"
+mpris-server = { version = "0.11.0", default-features = false, features = ["tokio"] }
+# zbus on Tokio, rather than its own runtime, as for mpris-server and ksni.
+notify-rust = { version = "4.19.0", default-features = false, features = ["z-with-tokio"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+# Built in, as other systems have no SQLite library to link to.
+libsqlite3-sys = { version = "0.38.2", features = ["bundled"] }
 
 [dev-dependencies]
 tempfile = "3.27.0"

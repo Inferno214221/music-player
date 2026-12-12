@@ -1,23 +1,63 @@
-//! The tray icon and media controls, and what they ask of the app. The tray icon lets the window be
-//! hidden while the player carries on.
+//! The system's controls, which are the media controls and, on desktops, the tray icon, and what
+//! they ask of the app. The tray icon lets the window be hidden while the player carries on.
 
+#[cfg(desktop)]
 use std::rc::Rc;
 
-use dioxus::{
-    desktop::{WindowCloseBehaviour, tao::event::{Event, WindowEvent}, use_wry_event_handler, window},
-    prelude::*,
+use dioxus::prelude::*;
+use tokio::sync::mpsc;
+#[cfg(desktop)]
+use tokio::sync::watch;
+
+use super::{Session, cover_choice::CoverChoice, notices::NoticeList};
+#[cfg(desktop)]
+use super::{
+    library::SharedSettings,
+    quit,
+    webview::{WindowCloseBehaviour, tao::event::{Event, WindowEvent}, use_wry_event_handler, window},
+    window_geometry::WindowTracker,
 };
-use tokio::sync::{mpsc, watch};
+use crate::platform::{AppRequest, MediaControls, SystemMediaControls};
+#[cfg(desktop)]
+use crate::platform::{SystemTray, Tray};
 
-use crate::platform::{AppRequest, MediaControls, SystemMediaControls, SystemTray, Tray};
+/// Connects the media controls, which send what they ask of the app to `requests`.
+fn spawn_media_controls(
+    session: &Session,
+    cover_choice: &CoverChoice,
+    mut notices: NoticeList,
+    requests: mpsc::UnboundedSender<AppRequest>,
+) {
+    let (session, cover_source) = (session.clone(), cover_choice.subscribe());
+    spawn(async move {
+        let (player, covers) = (&session.player, session.covers.clone());
+        match SystemMediaControls::connect(player, cover_source, covers, requests).await {
+            Ok(controls) => if let Err(error) = controls.run().await {
+                notices.error(format!("media controls: {error}"));
+            },
+            Err(error) => notices.error(format!("can't connect media controls: {error}")),
+        }
+    });
+}
 
-use super::{Session, cover_choice::CoverChoice, library::SharedSettings, notices::NoticeList, quit, window_geometry::WindowTracker};
+/// Connects the media controls, for as long as the component exists. What they ask of the app is
+/// ignored, as there's no window to raise, and Android ends the app itself.
+#[cfg(not(desktop))]
+pub(super) fn use_system_controls(notices: NoticeList) {
+    let session = use_context::<Session>();
+    let cover_choice = use_context::<CoverChoice>();
+    use_hook(move || {
+        let (requests, _) = mpsc::unbounded_channel();
+        spawn_media_controls(&session, &cover_choice, notices, requests);
+    });
+}
 
 /// Connects the media controls and shows the tray icon, for as long as the component exists, and
 /// acts on what they ask. Closing the window only hides it once the icon is shown, so that it can
 /// always be brought back. The window's geometry is saved whenever it is hidden, and restored
 /// whenever it is shown again.
-pub(super) fn use_desktop_controls(mut notices: NoticeList) {
+#[cfg(desktop)]
+pub(super) fn use_system_controls(mut notices: NoticeList) {
     let shown = use_hook(|| Rc::new(watch::Sender::new(true)));
     let tracker = use_context::<WindowTracker>();
     let settings = use_context::<SharedSettings>();
@@ -45,19 +85,7 @@ pub(super) fn use_desktop_controls(mut notices: NoticeList) {
     });
     use_hook(move || {
         let (requests, mut received) = mpsc::unbounded_channel();
-        spawn({
-            let (session, requests) = (session.clone(), requests.clone());
-            let cover_source = cover_choice.subscribe();
-            async move {
-                let (player, covers) = (&session.player, session.covers.clone());
-                match SystemMediaControls::connect(player, cover_source, covers, requests).await {
-                    Ok(controls) => if let Err(error) = controls.run().await {
-                        notices.error(format!("media controls: {error}"));
-                    },
-                    Err(error) => notices.error(format!("can't connect media controls: {error}")),
-                }
-            }
-        });
+        spawn_media_controls(&session, &cover_choice, notices, requests.clone());
         spawn({
             let (shown, cover_source) = (shown.subscribe(), cover_choice.subscribe());
             async move {
@@ -86,6 +114,7 @@ pub(super) fn use_desktop_controls(mut notices: NoticeList) {
 }
 
 /// Shows the window, with the geometry it was last seen with, if it's hidden, and focuses it.
+#[cfg(desktop)]
 fn raise(tracker: &WindowTracker, shown: &watch::Sender<bool>) {
     let window = window();
     if !window.is_visible() {

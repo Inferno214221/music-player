@@ -116,7 +116,8 @@ impl SharedSettings {
     }
 
     /// Reads or saves settings on this thread, waiting for any other query of them to finish. Only
-    /// for as the app exits, when nothing else would run.
+    /// for as the app exits, when nothing else would run, which only desktops save anything for.
+    #[cfg(desktop)]
     pub(super) fn with_now<T>(&self, query: impl FnOnce(&mut Settings) -> QueryResult<T>) -> QueryResult<T> {
         query(&mut lock(&self.0))
     }

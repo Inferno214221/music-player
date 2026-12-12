@@ -1,15 +1,9 @@
 //! How the window is laid out: whether the queue is expanded and the sidebar's width, which are
 //! saved and restored at the next launch, and which regions fit in the window.
 
-use dioxus::{
-    desktop::{
-        LogicalSize,
-        tao::event::{Event, WindowEvent},
-        use_wry_event_handler,
-        window,
-    },
-    prelude::*,
-};
+use dioxus::prelude::*;
+
+use super::webview::{LogicalSize, tao::event::{Event, WindowEvent}, use_wry_event_handler, window};
 
 use super::{library::SharedSettings, notices::NoticeList};
 use crate::app_data::Settings;
@@ -161,7 +155,7 @@ impl SavedLayout {
 
 #[cfg(test)]
 mod tests {
-    use dioxus::desktop::LogicalSize;
+    use crate::gui::webview::LogicalSize;
 
     use super::{SavedLayout, WindowFit};
     use crate::{app_data::Settings, fixture::Fixture};

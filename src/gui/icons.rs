@@ -2,15 +2,9 @@
 
 use std::{fs, path::PathBuf};
 
-use dioxus::{
-    desktop::{
-        RequestAsyncResponder,
-        use_asset_handler,
-        wry::http::{Response, StatusCode},
-    },
-    prelude::*,
-};
+use dioxus::prelude::*;
 
+use super::webview::{RequestAsyncResponder, use_asset_handler, wry::http::{Response, StatusCode}};
 use crate::platform::{Icons, SystemIcons};
 
 /// An icon that the interface shows, from the system's icons.

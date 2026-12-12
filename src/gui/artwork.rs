@@ -6,15 +6,9 @@ use std::{
     sync::Arc,
 };
 
-use dioxus::{
-    desktop::{
-        RequestAsyncResponder,
-        use_asset_handler,
-        window,
-        wry::http::{Response, StatusCode, Uri},
-    },
-    prelude::*,
-};
+use dioxus::prelude::*;
+
+use super::webview::{RequestAsyncResponder, use_asset_handler, window, wry::http::{Response, StatusCode, Uri}};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 
 use super::icons::{Icon, ThemeIcon};

@@ -22,15 +22,23 @@ mod queries;
 mod queue_list;
 mod sidebar_playlist;
 mod sorting;
+#[cfg(desktop)]
 mod window_geometry;
 
 use std::{fmt, sync::{Arc, Mutex}, time::Duration};
 
-use dioxus::{
-    desktop::{Config, WindowBuilder, WindowCloseBehaviour, tao::event::Event, window},
-    prelude::*,
-};
+use dioxus::prelude::*;
 use tokio::sync::watch;
+
+/// Dioxus's webview platform, which is the same crate on desktops and on Android, under other names.
+#[cfg(desktop)]
+use dioxus::desktop as webview;
+#[cfg(not(desktop))]
+use dioxus::mobile as webview;
+
+use webview::{Config, WindowBuilder, tao::event::Event, window};
+#[cfg(desktop)]
+use webview::WindowCloseBehaviour;
 
 use crate::{
     app_data::{AppDir, Libraries, Settings},
@@ -41,7 +49,9 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::{LibraryDrag, LibrarySelection, LibrarySession, LibrarySwitch, SharedSettings}, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::Sorts, window_geometry::{WindowGeometry, WindowTracker}};
+use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::{LibraryDrag, LibrarySelection, LibrarySession, LibrarySwitch, SharedSettings}, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::Sorts};
+#[cfg(desktop)]
+use self::window_geometry::{WindowGeometry, WindowTracker};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -56,6 +66,7 @@ const HEAD: &str = concat!(
 );
 
 /// Tells the app whenever Ctrl+Shift+I is pressed, and keeps running so that it can.
+#[cfg(desktop)]
 const DEVTOOLS_SHORTCUT: &str = r#"
     document.addEventListener('keydown', event => {
         if (event.ctrlKey && event.shiftKey && event.code === 'KeyI') {
@@ -145,17 +156,22 @@ pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), 
     // Read before the window opens, so that the window starts in the right layout. The library's own,
     // such as how its grids are sorted, are read as it opens.
     let layout = SavedLayout::load(&mut settings);
+    #[cfg(desktop)]
     let geometry = WindowGeometry::load(&mut settings);
     let cover_choice = CoverChoice::load(&mut settings);
     let covers = CoverCache::new(app_dir);
     let settings = SharedSettings::new(settings);
     let player = Arc::new(player);
+    #[cfg(desktop)]
     let tracker = WindowTracker::new(geometry);
-    let (on_exit, tracker_on_exit, settings_on_exit) =
-        (Arc::clone(&player), tracker.clone(), settings.clone());
-    let window = geometry.build(WindowBuilder::new()
+    #[cfg(desktop)]
+    let (tracker_on_exit, settings_on_exit) = (tracker.clone(), settings.clone());
+    let on_exit = Arc::clone(&player);
+    let window = WindowBuilder::new()
         .with_title(window_title(library.as_ref()))
-        .with_min_inner_size(WindowFit::MIN_SIZE));
+        .with_min_inner_size(WindowFit::MIN_SIZE);
+    #[cfg(desktop)]
+    let window = geometry.build(window);
     let config = Config::new()
         .with_window(window)
         .with_menu(None)
@@ -168,17 +184,20 @@ pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), 
         .with_custom_event_handler(move |event, _| {
             if let Event::LoopDestroyed = event {
                 on_exit.shutdown();
+                #[cfg(desktop)]
                 tracker_on_exit.save_now(&settings_on_exit);
             }
         });
-    LaunchBuilder::desktop()
+    // Chooses the platform whose feature is enabled.
+    let builder = LaunchBuilder::new()
         .with_cfg(config)
         .with_context(Session { player, covers, libraries, library, problems, error })
         .with_context(settings)
-        .with_context(tracker)
         .with_context(cover_choice)
-        .with_context(layout)
-        .launch(App);
+        .with_context(layout);
+    #[cfg(desktop)]
+    let builder = builder.with_context(tracker);
+    builder.launch(App);
     Ok(())
 }
 
@@ -212,6 +231,7 @@ struct Live {
 
 /// Opens the webview's developer tools whenever Ctrl+Shift+I is pressed, for as long as the
 /// component exists.
+#[cfg(desktop)]
 fn use_devtools_shortcut() {
     use_hook(|| {
         spawn(async {
@@ -224,6 +244,7 @@ fn use_devtools_shortcut() {
 }
 
 /// Exits the app, even once closing the window would only hide it.
+#[cfg(desktop)]
 fn quit() {
     let window = window();
     window.set_close_behavior(WindowCloseBehaviour::WindowCloses);
@@ -249,8 +270,11 @@ fn use_watch<T: Clone + 'static>(receiver: impl FnOnce() -> watch::Receiver<T>) 
 fn App() -> Element {
     let session = use_context::<Session>();
     icons::Icon::use_handler();
-    use_devtools_shortcut();
-    use_context::<WindowTracker>().use_following();
+    #[cfg(desktop)]
+    {
+        use_devtools_shortcut();
+        use_context::<WindowTracker>().use_following();
+    }
     let focus = WindowFocus::use_new();
     use_context_provider(|| focus);
     let remote = use_context_provider(|| Remote(CopyValue::new(session.player.commands().clone())));
@@ -290,7 +314,7 @@ fn App() -> Element {
             }
         });
     });
-    desktop::use_desktop_controls(notices);
+    desktop::use_system_controls(notices);
 
     rsx! {
         style { {STYLE} }
