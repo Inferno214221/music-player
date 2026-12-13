@@ -39,9 +39,10 @@ impl Source {
         }
     }
 
-    /// Whether its images have thumbnails, which only the library's do.
+    /// Whether its images have thumbnails, which only the library's do. Android has none for now,
+    /// as making them there holds up the UI.
     const fn has_thumbnails(self) -> bool {
-        matches!(self, Source::Library)
+        matches!(self, Source::Library) && !cfg!(target_os = "android")
     }
 
     /// Whether it serves the file at `path`: an image, or a track for embedded covers.
