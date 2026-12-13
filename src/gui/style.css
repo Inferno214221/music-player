@@ -1110,6 +1110,18 @@ input[type="range"] {
     grid-template-columns: minmax(0, 1fr);
 }
 
+/* Only as wide as the name, so that the button that removes the artist is over the name's corner,
+   as an album's is over its image's. It takes the name's width limit, which the name can't pass
+   on to it, being sized from the name. */
+.artist-heading {
+    position: relative;
+    max-width: min(100%, 500px);
+}
+
+.artist-heading .link {
+    max-width: 100%;
+}
+
 /* Without a stylised name, their name, larger than an album's. */
 .set-heading .artist-name {
     min-width: 0;
@@ -1716,6 +1728,7 @@ input[type="range"] {
     padding: 8px 0;
 }
 
-.app.phone .set-heading .link {
+.app.phone .set-heading .link,
+.app.phone .artist-heading {
     max-width: min(100%, 700px);
 }
