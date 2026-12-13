@@ -149,12 +149,17 @@
           '';
           # Installs the APK on the phone connected over USB, keeping the app's data.
           android-install = androidCommand "android-install" ''
-            dx build --platform android --target aarch64-linux-android "$@" &&
             adb install -r target/dx/music-player/debug/android/app/app/build/outputs/apk/debug/app-debug.apk
           '';
           # Opens the app on the phone.
           android-launch = androidCommand "android-launch" ''
             adb shell monkey -p com.inferno214221.musicplayer -c android.intent.category.LAUNCHER 1 > /dev/null
+          '';
+          # Builds the APK, installs it and opens the app, stopping at the first that fails.
+          android = androidCommand "android" ''
+            ${androidCommands.android-build}/bin/android-build "$@"
+            ${androidCommands.android-install}/bin/android-install
+            ${androidCommands.android-launch}/bin/android-launch
           '';
         };
 
@@ -188,7 +193,12 @@
           program = "${packages.default}/bin/music-player";
         };
 
-        # `nix run .#android-build`, `.#android-install` and `.#android-launch`.
+        # `nix run .#android-build`, `.#android-install` and `.#android-launch`, or `.#android` for
+        # all three.
+        apps.android = {
+          type = "app";
+          program = "${androidCommands.android}/bin/android";
+        };
         apps.android-build = {
           type = "app";
           program = "${androidCommands.android-build}/bin/android-build";
