@@ -373,7 +373,7 @@ fn artist_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
     let removal = Removal::Artist(artist.dir().clone());
 
     rsx! {
-        div { key: "{artist.dir()}", class: "set-group",
+        div { key: "{artist.dir()}", class: "set-group artist-group",
             div {
                 class: "set-heading",
                 oncontextmenu: rows.menu(Enqueue::Artist(artist.dir().clone()), removal.clone()),

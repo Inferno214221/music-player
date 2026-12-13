@@ -1107,6 +1107,23 @@ input[type="range"] {
     margin-bottom: 4px;
 }
 
+/* An artist's heading is centred above their albums, rather than beside them, leaving the albums
+   and their tracks the whole width. It's only as wide as its image, so that the button that
+   removes the artist stays on the image's corner. */
+.artist-group {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.artist-group > .set-heading {
+    justify-self: center;
+    align-items: center;
+    width: clamp(120px, 12.75cqw, 180px);
+}
+
+.artist-group > .set-heading .link {
+    text-align: center;
+}
+
 .set-tracks {
     padding: 0;
 }
@@ -1664,9 +1681,9 @@ input[type="range"] {
     padding-right: 8px;
 }
 
-/* The images beside a Set's and an artist songs page's groups are smaller, as a Set's artist and
-   album images are side by side, and would leave their tracks too little room. */
-.app.phone .set-group {
+/* The images beside albums' tracks, in a Set and on an artist songs page, are smaller, leaving the
+   tracks more room. An artist's image is above their albums instead. */
+.app.phone .set-group:not(.artist-group) {
     grid-template-columns: 64px minmax(0, 1fr);
     gap: 12px;
 }
