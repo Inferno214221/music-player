@@ -1664,6 +1664,13 @@ input[type="range"] {
     padding-right: 8px;
 }
 
+/* The images beside a Set's and an artist songs page's groups are smaller, as a Set's artist and
+   album images are side by side, and would leave their tracks too little room. */
+.app.phone .set-group {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 12px;
+}
+
 .app.phone .tracklist-tabs {
     margin-left: 8px;
     margin-right: 8px;
