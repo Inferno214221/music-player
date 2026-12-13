@@ -4,6 +4,18 @@ Firstly, this software is almost entirely vibe coded. I designed and reviewed th
 
 This music player, was designed with the intent to produce a powerful but intuitive way to listen to music in your collection. Operating entirely offline, it uses your local collection and metadata, expecting a format similar to the one produced using [`whipper`](https://github.com/whipper-team/whipper) and Music Brainz Picard.
 
+This app aims to combine all of the benefits of streaming with those of a CD collection and six stacker:
+Streaming:
+- Portable playback.
+- Advanced queue control.
+- Play history.
+- Libraries, sets and SQL queries.
+- Artist images.
+
+- Complete control over release versions and tracklists.
+  - Deluxe versions and extras are optional, not forced.
+- Queue and group albums as their own item.
+
 ## Main Features
 
 - Queue

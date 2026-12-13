@@ -1091,10 +1091,7 @@ input[type="range"] {
 }
 
 .set-heading .link {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    max-width: min(100%, 500px);
     text-align: left;
 }
 
@@ -1111,12 +1108,6 @@ input[type="range"] {
    the albums and their tracks the whole width. */
 .artist-group {
     grid-template-columns: minmax(0, 1fr);
-}
-
-/* Centred, with the button that removes the artist in the heading's corner, as an album heading's is
-   in its image's. */
-.artist-group > .set-heading {
-    align-items: center;
 }
 
 /* Without a stylised name, their name, larger than an album's. */
@@ -1136,7 +1127,7 @@ input[type="range"] {
 /* Shorter than on their page, as it heads only some of a Set. */
 .set-stylised-name {
     display: block;
-    max-width: min(100%, 700px);
+    max-width: 100%;
     max-height: 150px;
 }
 
@@ -1723,4 +1714,8 @@ input[type="range"] {
 .app.phone .sort .direction {
     width: 2.4em;
     padding: 8px 0;
+}
+
+.app.phone .set-heading .link {
+    max-width: min(100%, 700px);
 }
