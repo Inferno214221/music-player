@@ -23,10 +23,11 @@
         pkgs = import nixpkgs {
           inherit system overlays;
         };
-        toolchain = fenix.packages.${system}.fromToolchainFile {
+        toolchainFile = {
           file = ./rust-toolchain.toml;
-          sha256 = "sha256-Y7Q5o/eN4OOuwJ9W8XbLXVXkJEMxJg6RZz99pEEe8jg=";
+          sha256 = "sha256-HFQQkUqtj6HNdKJPcKX6quYNasriQ7s1tgYJ2TSCSGM=";
         };
+        toolchain = fenix.packages.${system}.fromToolchainFile toolchainFile;
         naersk = pkgs.callPackage naersk-pkg {
           cargo = toolchain;
           rustc = toolchain;
@@ -53,8 +54,7 @@
           toolchain
           pkg-config
           gcc
-          makeWrapper
-          git
+          # makeWrapper
           cmake
           # libclang, for the bindings that the pipewire crate generates.
           rustPlatform.bindgenHook
@@ -94,11 +94,7 @@
         androidToolchain = fenix.packages.${system}.combine [
           toolchain
           # The same channel as `rust-toolchain.toml`.
-          (fenix.packages.${system}.targets.aarch64-linux-android.toolchainOf {
-            channel = "nightly";
-            date = "2026-08-24";
-            sha256 = "sha256-Y7Q5o/eN4OOuwJ9W8XbLXVXkJEMxJg6RZz99pEEe8jg=";
-          }).rust-std
+          (fenix.packages.${system}.targets.aarch64-linux-android.toolchainOf toolchainFile).rust-std
         ];
         # Papirus-Dark's symbolic icons, the theme used on the desktop, in one directory by name, for
         # the app to bundle the ones it uses on Android. The 16 px ones are what GTK finds on desktops.
@@ -177,12 +173,9 @@
           pname = "music-player";
           src = linuxSrc;
           nativeBuildInputs = [
-            pkg-config
-            cmake
-            rustPlatform.bindgenHook
             # Sets up GTK's and WebKitGTK's environment, such as their settings' schemas.
             wrapGAppsHook3
-          ];
+          ] ++ inputsCompile;
           buildInputs = inputsRun;
         };
 
@@ -210,8 +203,6 @@
           inherit LD_LIBRARY_PATH;
 
           nativeBuildInputs = inputsDev;
-
-          DATABASE_URL = "/home/inferno214221/projects/owned/music-player/main.sqlite";
         };
 
         # `nix develop .#android`, for building for Android with `dx`, or checking with
