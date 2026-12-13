@@ -1592,6 +1592,16 @@ input[type="range"] {
     touch-action: pan-x;
 }
 
+/* Larger, as the tabs are, to be easier to tap and to swipe. */
+.app.phone .queue-header {
+    padding: 10px 10px 10px 14px;
+    font-size: 1.1em;
+}
+
+.app.phone .queue-action {
+    padding: 8px 10px;
+}
+
 /* The space after the entries stretches to the bottom, if they leave any. */
 .app.phone .queue {
     display: flex;
