@@ -54,7 +54,6 @@
           toolchain
           pkg-config
           gcc
-          # makeWrapper
           cmake
           # libclang, for the bindings that the pipewire crate generates.
           rustPlatform.bindgenHook
@@ -93,8 +92,11 @@
         # The same toolchain, with the standard library for 64-bit ARM Android.
         androidToolchain = fenix.packages.${system}.combine [
           toolchain
-          # The same channel as `rust-toolchain.toml`.
-          (fenix.packages.${system}.targets.aarch64-linux-android.toolchainOf toolchainFile).rust-std
+          # The same channel as `rust-toolchain.toml`, whose manifest has the same hash.
+          (fenix.packages.${system}.targets.aarch64-linux-android.fromToolchainName {
+            name = (builtins.fromTOML (builtins.readFile toolchainFile.file)).toolchain.channel;
+            inherit (toolchainFile) sha256;
+          }).rust-std
         ];
         # Papirus-Dark's symbolic icons, the theme used on the desktop, in one directory by name, for
         # the app to bundle the ones it uses on Android. The 16 px ones are what GTK finds on desktops.
@@ -147,6 +149,7 @@
           '';
           # Installs the APK on the phone connected over USB, keeping the app's data.
           android-install = androidCommand "android-install" ''
+            dx build --platform android --target aarch64-linux-android "$@" &&
             adb install -r target/dx/music-player/debug/android/app/app/build/outputs/apk/debug/app-debug.apk
           '';
           # Opens the app on the phone.
