@@ -109,49 +109,17 @@
             [ -e "$out/$name" ] || ln -s "$icon" "$out/$name"
           done
         '';
-        # Commands for the Android shell, rather than aliases, so that they work in any shell. Each
-        # runs from the repository's root.
-        androidCommand = name: script: pkgs.writeShellScriptBin name ''
-          set -e
-          cd "$(git rev-parse --show-toplevel)"
-          ${script}
-        '';
-        androidCommands = [
-          # Builds the APK.
-          (androidCommand "android-build" ''
-            dx build --platform android --target aarch64-linux-android "$@"
-          '')
-          # Installs the APK on the phone connected over USB, keeping the app's data.
-          (androidCommand "android-install" ''
-            adb install -r target/dx/music-player/debug/android/app/app/build/outputs/apk/debug/app-debug.apk
-          '')
-          # Opens the app on the phone.
-          (androidCommand "android-launch" ''
-            adb shell monkey -p com.inferno214221.musicplayer -c android.intent.category.LAUNCHER 1 > /dev/null
-          '')
+        # What building for Android needs, for the Android shell and its commands.
+        androidInputs = [
+          androidToolchain
+          android.androidsdk
+          androidPkgs.jdk17
+          pkgs.dioxus-cli
+          pkgs.git
+          # For build scripts, which run on the build machine.
+          pkgs.stdenv.cc
         ];
-      in with pkgs; rec
-      {
-        devShells.default = mkShell {
-          inherit LD_LIBRARY_PATH;
-
-          nativeBuildInputs = inputsDev;
-
-          DATABASE_URL = "/home/inferno214221/projects/owned/music-player/main.sqlite";
-        };
-
-        # `nix develop .#android`, for building for Android with `dx`, or checking with
-        # `cargo check --target aarch64-linux-android`. `android-build`, `android-install` and
-        # `android-launch` build the APK, install it on the phone and open the app.
-        devShells.android = mkShell {
-          nativeBuildInputs = [
-            androidToolchain
-            android.androidsdk
-            androidPkgs.jdk17
-            dioxus-cli
-            git
-          ] ++ androidCommands;
-
+        androidEnv = {
           ANDROID_HOME = androidSdk;
           ANDROID_SDK_ROOT = androidSdk;
           ANDROID_NDK_HOME = "${androidSdk}/ndk-bundle";
@@ -165,6 +133,93 @@
           # The icons that the app bundles, from `src/gui/icons.rs`.
           PAPIRUS_SYMBOLIC = papirusSymbolic;
         };
+        # Commands for Android, which are the flake's apps, and are in the Android shell. Each sets up
+        # the same environment as the shell, so that it works outside it, and runs from the
+        # repository's root.
+        androidCommand = name: script: pkgs.writeShellScriptBin name ''
+          set -e
+          export PATH=${pkgs.lib.makeBinPath androidInputs}:$PATH
+          ${pkgs.lib.concatLines (pkgs.lib.mapAttrsToList
+            (name: value: "export ${name}=${pkgs.lib.escapeShellArg value}") androidEnv)}
+          cd "$(git rev-parse --show-toplevel)"
+          ${script}
+        '';
+        androidCommands = {
+          # Builds the APK.
+          android-build = androidCommand "android-build" ''
+            dx build --platform android --target aarch64-linux-android "$@"
+          '';
+          # Installs the APK on the phone connected over USB, keeping the app's data.
+          android-install = androidCommand "android-install" ''
+            adb install -r target/dx/music-player/debug/android/app/app/build/outputs/apk/debug/app-debug.apk
+          '';
+          # Opens the app on the phone.
+          android-launch = androidCommand "android-launch" ''
+            adb shell monkey -p com.inferno214221.musicplayer -c android.intent.category.LAUNCHER 1 > /dev/null
+          '';
+        };
+
+        # Only what the Linux build reads, so that the music, `target` and the rest aren't copied.
+        linuxSrc = pkgs.lib.fileset.toSource {
+          root = ./.;
+          fileset = pkgs.lib.fileset.unions [
+            ./Cargo.toml
+            ./Cargo.lock
+            ./build.rs
+            ./src
+            ./migrations
+          ];
+        };
+      in with pkgs; rec
+      {
+        # `nix build`, for the Linux app, in release.
+        packages.default = naersk.buildPackage {
+          pname = "music-player";
+          src = linuxSrc;
+          nativeBuildInputs = [
+            pkg-config
+            cmake
+            rustPlatform.bindgenHook
+            # Sets up GTK's and WebKitGTK's environment, such as their settings' schemas.
+            wrapGAppsHook3
+          ];
+          buildInputs = inputsRun;
+        };
+
+        # `nix run`, for the Linux app.
+        apps.default = {
+          type = "app";
+          program = "${packages.default}/bin/music-player";
+        };
+
+        # `nix run .#android-build`, `.#android-install` and `.#android-launch`.
+        apps.android-build = {
+          type = "app";
+          program = "${androidCommands.android-build}/bin/android-build";
+        };
+        apps.android-install = {
+          type = "app";
+          program = "${androidCommands.android-install}/bin/android-install";
+        };
+        apps.android-launch = {
+          type = "app";
+          program = "${androidCommands.android-launch}/bin/android-launch";
+        };
+
+        devShells.default = mkShell {
+          inherit LD_LIBRARY_PATH;
+
+          nativeBuildInputs = inputsDev;
+
+          DATABASE_URL = "/home/inferno214221/projects/owned/music-player/main.sqlite";
+        };
+
+        # `nix develop .#android`, for building for Android with `dx`, or checking with
+        # `cargo check --target aarch64-linux-android`. `android-build`, `android-install` and
+        # `android-launch` build the APK, install it on the phone and open the app, as the apps do.
+        devShells.android = mkShell ({
+          nativeBuildInputs = androidInputs ++ builtins.attrValues androidCommands;
+        } // androidEnv);
       }
     );
 }
