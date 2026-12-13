@@ -1107,21 +1107,34 @@ input[type="range"] {
     margin-bottom: 4px;
 }
 
-/* An artist's heading is centred above their albums, rather than beside them, leaving the albums
-   and their tracks the whole width. It's only as wide as its image, so that the button that
-   removes the artist stays on the image's corner. */
+/* An artist's heading is above their albums, rather than beside them, leaving the albums and their
+   tracks the whole width. Their image is in line with the albums', with their name to its right. */
 .artist-group {
+    --artist-image: clamp(120px, 12.75cqw, 180px);
     grid-template-columns: minmax(0, 1fr);
 }
 
 .artist-group > .set-heading {
-    justify-self: center;
+    flex-direction: row;
     align-items: center;
-    width: clamp(120px, 12.75cqw, 180px);
+    gap: 20px;
+}
+
+.artist-group > .set-heading .set-image {
+    flex-shrink: 0;
+    width: var(--artist-image);
+    margin-bottom: 0;
 }
 
 .artist-group > .set-heading .link {
-    text-align: center;
+    min-width: 0;
+    font-size: 1.2em;
+}
+
+/* On the image's corner, rather than at the end of the heading. */
+.artist-group > .set-heading .remove {
+    right: auto;
+    left: calc(var(--artist-image) - 32px);
 }
 
 .set-tracks {
