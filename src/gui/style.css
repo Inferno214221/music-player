@@ -1574,9 +1574,20 @@ input[type="range"] {
 }
 
 /* Swiping replaces resizing the sidebar and the queue's toggle. */
-.app.phone .sidebar-edge,
-.app.phone .toggle {
+.app.phone .sidebar-edge {
     display: none;
+}
+
+/* The toggle takes no width and can't be seen or tapped, but stays as tall as the other actions, so
+   that the queue's header keeps its height without them, such as while the queue is empty. Its
+   negative margin takes back the gap before it. */
+.app.phone .toggle {
+    visibility: hidden;
+    width: 0;
+    /* As tall as the actions on phones, further on. */
+    padding: 8px 0;
+    margin-left: -4px;
+    overflow: hidden;
 }
 
 /* Takes no space, so that the panel and the queue's header stay children of the sidebar and the
