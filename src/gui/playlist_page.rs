@@ -387,7 +387,7 @@ fn artist_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
                     onclick: rows.open(View::Artist(artist.dir().clone())),
                     ArtworkImage {
                         path: artist.stylised_name().map(|name| name.to_path_buf()),
-                        class: "stylised-name",
+                        class: "set-stylised-name",
                         fallback: rsx! { "{artist.name()}" },
                     }
                 }

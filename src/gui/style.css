@@ -1133,6 +1133,13 @@ input[type="range"] {
     filter: brightness(0.85);
 }
 
+/* Shorter than on their page, as it heads only some of a Set. */
+.set-stylised-name {
+    display: block;
+    max-width: min(100%, 700px);
+    max-height: 150px;
+}
+
 .set-tracks {
     padding: 0;
 }
