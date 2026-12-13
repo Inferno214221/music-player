@@ -380,14 +380,16 @@ fn artist_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
                 draggable: "true",
                 ondragstart: rows.library_drag.starter(Enqueue::Artist(artist.dir().clone())),
                 ondragend: rows.library_drag.ender(),
-                ArtworkImage {
-                    path: artist.mug().map(|mug| mug.to_path_buf()),
-                    class: "set-image",
-                }
+                // Their stylised name, as on their page, or their name without one.
                 button {
-                    class: "link",
+                    class: "link artist-name",
+                    title: "{artist.name()}",
                     onclick: rows.open(View::Artist(artist.dir().clone())),
-                    "{artist.name()}"
+                    ArtworkImage {
+                        path: artist.stylised_name().map(|name| name.to_path_buf()),
+                        class: "set-stylised-name",
+                        fallback: rsx! { "{artist.name()}" },
+                    }
                 }
                 {rows.remove_button(removal.clone(), "Remove the artist's tracks from the playlist")}
             }

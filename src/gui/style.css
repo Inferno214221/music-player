@@ -1107,34 +1107,41 @@ input[type="range"] {
     margin-bottom: 4px;
 }
 
-/* An artist's heading is above their albums, rather than beside them, leaving the albums and their
-   tracks the whole width. Their image is in line with the albums', with their name to its right. */
+/* An artist's heading is their stylised name, above their albums, rather than beside them, leaving
+   the albums and their tracks the whole width. */
 .artist-group {
-    --artist-image: clamp(120px, 12.75cqw, 180px);
     grid-template-columns: minmax(0, 1fr);
 }
 
 .artist-group > .set-heading {
     flex-direction: row;
     align-items: center;
-    gap: 20px;
+    gap: 12px;
 }
 
-.artist-group > .set-heading .set-image {
-    flex-shrink: 0;
-    width: var(--artist-image);
-    margin-bottom: 0;
-}
-
-.artist-group > .set-heading .link {
+/* Without a stylised name, their name, larger than an album's. */
+.artist-name {
     min-width: 0;
-    font-size: 1.2em;
+    font-size: 1.4em;
+    font-weight: bold;
 }
 
-/* On the image's corner, rather than at the end of the heading. */
+/* Brightens rather than being underlined, as the stylised name on their page does. */
+.artist-name:hover {
+    text-decoration: none;
+    filter: brightness(0.85);
+}
+
+.set-stylised-name {
+    display: block;
+    max-width: min(100%, 400px);
+    max-height: 72px;
+}
+
+/* After the name, rather than over the corner of an image. */
 .artist-group > .set-heading .remove {
-    right: auto;
-    left: calc(var(--artist-image) - 32px);
+    position: static;
+    flex-shrink: 0;
 }
 
 .set-tracks {
