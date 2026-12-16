@@ -9,6 +9,7 @@ diesel::table! {
         date -> Nullable<Text>,
         media -> Nullable<Text>,
         cover -> Nullable<Text>,
+        background -> Nullable<Text>,
         track_count -> Integer,
     }
 }

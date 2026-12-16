@@ -351,8 +351,9 @@ fn finds_artwork_with_fallbacks() {
         assert_eq!(image.unwrap().as_path(), text);
     }
     assert_eq!(artist.background(), None);
-    let cover = library.albums(artist.dir()).unwrap()[0].cover().unwrap().to_path_buf();
-    assert_eq!(cover, Path::new("A/X/cover.jpg"));
+    let album = &library.albums(artist.dir()).unwrap()[0];
+    assert_eq!(album.cover().unwrap().as_path(), Path::new("A/X/cover.jpg"));
+    assert_eq!(album.background(), None);
 }
 
 #[test]
@@ -364,6 +365,7 @@ fn photos_may_be_pngs_but_jpegs_are_preferred() {
         .write("A/mug.png", "")
         .write("A/bg.jpg", "")
         .write("A/bg.png", "")
+        .write("A/X/bg.png", "")
         .write("B/text.jpg", "")
         .write("B/icon.jpg", "");
     let (mut library, _) = fixture.scan();
@@ -372,8 +374,9 @@ fn photos_may_be_pngs_but_jpegs_are_preferred() {
     let a = &artists[0];
     assert_eq!(path(a.mug()), Some("A/mug.png".into()));
     assert_eq!(path(a.background()), Some("A/bg.jpg".into()));
-    let cover = library.albums(a.dir()).unwrap()[0].cover().map(|cover| cover.to_path_buf());
-    assert_eq!(cover, Some("A/X/cover.png".into()));
+    let album = &library.albums(a.dir()).unwrap()[0];
+    assert_eq!(path(album.cover()), Some("A/X/cover.png".into()));
+    assert_eq!(path(album.background()), Some("A/X/bg.png".into()));
     // Images that need transparency are only PNGs.
     let b = &artists[1];
     assert_eq!((path(b.stylised_name()), path(b.icon()), path(b.mug())), (None, None, None));

@@ -13,6 +13,7 @@ pub struct Album {
     pub(crate) date: Option<Date>,
     pub(crate) media: Option<ArcStr>,
     pub(crate) cover: Option<PathBuf>,
+    pub(crate) background: Option<PathBuf>,
     pub(crate) track_count: i32,
 }
 
@@ -45,6 +46,11 @@ impl Album {
 
     pub fn cover(&self) -> Option<&PathBuf> {
         self.cover.as_ref()
+    }
+
+    /// The album's own background, which its page shows in place of the artist's.
+    pub fn background(&self) -> Option<&PathBuf> {
+        self.background.as_ref()
     }
 
     /// The number of tracks in the default tracklist, or of every track if there isn't one.

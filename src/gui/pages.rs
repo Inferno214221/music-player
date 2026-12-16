@@ -67,13 +67,13 @@ pub(super) fn EnqueueButtons(item: Enqueue) -> Element {
     }
 }
 
-/// The artist's background, fading into the page's colour, without a placeholder.
+/// A background, such as the artist's, fading into the page's colour, without a placeholder.
 #[component]
-fn Backdrop(artist: Artist) -> Element {
+fn Backdrop(path: Option<std::path::PathBuf>) -> Element {
     rsx! {
         div { class: "backdrop",
             ArtworkImage {
-                path: artist.background().map(|background| background.to_path_buf()),
+                path,
                 class: "backdrop-image",
                 // Shown nearly as wide as the window.
                 full_size: true,
@@ -113,7 +113,7 @@ pub(super) fn ArtistPage(dir: ArtistDir) -> Element {
                 div {
                     class: "hero",
                     oncontextmenu: item_menu.opener(Enqueue::Artist(dir.clone())),
-                    Backdrop { artist: artist.clone() }
+                    Backdrop { path: artist.background().map(|background| background.to_path_buf()) }
                     BackButton {}
                     // The actions are just to the right of the name.
                     div { class: "hero-foot",
@@ -196,7 +196,7 @@ pub(super) fn ArtistSongsPage(dir: ArtistDir) -> Element {
                     div {
                         class: "album-page",
                         oncontextmenu: item_menu.opener(Enqueue::Artist(dir.clone())),
-                        Backdrop { artist: artist.clone() }
+                        Backdrop { path: artist.background().map(|background| background.to_path_buf()) }
                         BackButton {}
                         div { class: "album-header",
                             ArtworkImage {
@@ -293,7 +293,12 @@ pub(super) fn AlbumPage(dir: AlbumDir) -> Element {
                     div {
                         class: "album-page",
                         oncontextmenu: item_menu.opener(item.clone()),
-                        Backdrop { artist: artist.clone() }
+                        // The album's own background, else the artist's.
+                        Backdrop {
+                            path: album.background()
+                                .or(artist.background())
+                                .map(|background| background.to_path_buf()),
+                        }
                         BackButton {}
                         div { class: "album-header",
                             ArtworkImage {

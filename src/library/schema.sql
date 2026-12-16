@@ -23,6 +23,7 @@ CREATE TABLE album (
     date            TEXT,
     media           TEXT,
     cover           TEXT,
+    background      TEXT,                               -- Shown in place of the artist's.
     -- In the default tracklist, or every track if there isn't one.
     track_count     INTEGER NOT NULL CHECK (track_count >= 0)
 ) STRICT;

@@ -194,9 +194,11 @@ impl Scanner<'_> {
         };
         let default_count = self.scan_tracklists(&album_dir, dir_name, &listing, &track_paths);
         let track_count = default_count.unwrap_or(track_paths.len());
+        let artwork = |names| listing.artwork(album_dir.as_str(), names);
         self.scan.albums.push(ScannedAlbum {
             album: Album {
-                cover: listing.artwork(album_dir.as_str(), ArtworkNames::COVER),
+                cover: artwork(ArtworkNames::COVER),
+                background: artwork(ArtworkNames::BACKGROUND),
                 album_dir,
                 artist_dir: artist_dir.clone(),
                 title,
