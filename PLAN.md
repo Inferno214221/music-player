@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory, except in its `.music-player` directory (see [Storage](#storage)). Only the application itself changes that directory.
-- Milestones 1 to 8 and 10 to 18 have been approved so far, and all but 18 are done. Milestone 9 was discarded. Later ones haven't been approved.
+- Milestones 1 to 8 and 10 to 18 have been approved so far, and all are done. Milestone 9 was discarded. Later ones haven't been approved.
 
 ## Library
 
@@ -602,7 +602,7 @@ Not reused:
     2. Choosing a library and playing from it: the folder picker, converted to a path, and the image picker for playlists and queries. A `Pickers` trait gives the system's pickers, which only Android has, as desktops use the webview's. The image picker hasn't been tried on the phone yet. (done 2026-12-12)
     3. Background playback: the foreground service and MediaSession as `MediaControls`, with the track's details, cover and position, and play, pause, next, previous and seeking. The wake lock is only held while playing. Rust sends the cover's bytes, which Kotlin decodes, so Android doesn't use the cover cache. A library reopened with a current track shows the notification at once, paused. (done 2026-12-12)
     4. Saving the queue and position whenever the app is paused or stopped, and notices as Android notifications, asking for permission to send them. The queue was already saved on every change, so only the position is saved when Android suspends the app, through a `SaveProgress` command. Notices go to a channel for each level, and permission to post them is asked once all files access is given. (done 2026-12-12)
-18. **Android interface**: a redesign of the interface for touch and phone screens, starting from the narrow layout. Covers:
+18. **Android interface** (done 2026-12-16): a redesign of the interface for touch and phone screens, starting from the narrow layout. Covers:
     - Long-press in place of the right-click menu.
     - Reordering the queue and Lists, and adding to the queue, without HTML dragging, which the WebView doesn't start from touch.
     - Actions that only appear on hover shown at all times, or moved into menus.
@@ -627,6 +627,7 @@ Not reused:
     9. Queue header and Sets: on phones, the queue's header and its actions are larger, and the header keeps its height without actions, such as while the queue is empty, as the hidden toggle stays as tall as them without any width. The images beside albums' tracks, in a Set and on an artist songs page, are smaller on phones. A Set's artists are headed by their stylised names, on desktops too, as on their pages but shorter, or their names without them, above their albums rather than beside them. The button that removes an artist is over their name's corner, as an album's is over its image's. (done 2026-12-13)
     10. Library selection padding: on phones, the library selection screen has padding at its sides, as filling the screen, like the panes, took the place of its narrower width. (done 2026-12-16)
     11. Scroll on Back: Back, on desktops too, returns to where the previous page was scrolled, once it has read enough to reach there. Each page records how far it is scrolled in the navigation history, and on Back tries again whenever its contents change size, so the History tab keeps reading older plays until it gets there. (done 2026-12-16)
+    12. Wrapping: titles in rows wrap, and their details are cut short with an ellipsis, on desktops too. Titles in grids, the now-playing panel and the queue's header stay on one line. Queue entries' details, the album artists and albums of List, query and History rows, and library paths are cut short, while the titles of History rows, of an entry's tracks in the queue, of playlists in Add to Playlist and of libraries wrap. History rows show the track's artist after the title, only where it differs from the album artist, as album pages do. (done 2026-12-16)
 19. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
