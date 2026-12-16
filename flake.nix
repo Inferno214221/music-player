@@ -142,26 +142,40 @@
           cd "$(git rev-parse --show-toplevel)"
           ${script}
         '';
-        androidCommands = {
-          # Builds the APK.
-          android-build = androidCommand "android-build" ''
-            dx build --platform android --target aarch64-linux-android "$@"
-          '';
-          # Installs the APK on the phone connected over USB, keeping the app's data.
-          android-install = androidCommand "android-install" ''
-            adb install -r target/dx/music-player/debug/android/app/app/build/outputs/apk/debug/app-debug.apk
-          '';
-          # Opens the app on the phone.
-          android-launch = androidCommand "android-launch" ''
-            adb shell monkey -p com.inferno214221.musicplayer -c android.intent.category.LAUNCHER 1 > /dev/null
-          '';
-          # Builds the APK, installs it and opens the app, stopping at the first that fails.
-          android = androidCommand "android" ''
-            ${androidCommands.android-build}/bin/android-build "$@"
-            ${androidCommands.android-install}/bin/android-install
-            ${androidCommands.android-launch}/bin/android-launch
-          '';
-        };
+        # Opens the app on the phone.
+        androidLaunch = androidCommand "android-launch" ''
+          adb shell monkey -p com.inferno214221.musicplayer -c android.intent.category.LAUNCHER 1 > /dev/null
+        '';
+        # Building, installing, and both then opening the app, for a profile, `debug` or `release`,
+        # whose commands end in `-release`. Either way, dx packages the APK as Gradle's debug
+        # variant, signed with the debug key, so `--release` only builds the Rust in release, and
+        # either APK installs over the other.
+        androidProfileCommands = profile:
+          let
+            suffix = if profile == "release" then "-release" else "";
+            # Builds the APK.
+            build = androidCommand "android-build${suffix}" ''
+              dx build --platform android --target aarch64-linux-android ${
+                if profile == "release" then "--release" else ""} "$@"
+            '';
+            # Installs the APK on the phone connected over USB, keeping the app's data.
+            install = androidCommand "android-install${suffix}" ''
+              adb install -r target/dx/music-player/${profile}/android/app/app/build/outputs/apk/debug/app-debug.apk
+            '';
+            # Builds the APK, installs it and opens the app, stopping at the first that fails.
+            all = androidCommand "android${suffix}" ''
+              ${build}/bin/android-build${suffix} "$@"
+              ${install}/bin/android-install${suffix}
+              ${androidLaunch}/bin/android-launch
+            '';
+          in {
+            "android-build${suffix}" = build;
+            "android-install${suffix}" = install;
+            "android${suffix}" = all;
+          };
+        androidCommands = { android-launch = androidLaunch; }
+          // androidProfileCommands "debug"
+          // androidProfileCommands "release";
 
         # Only what the Linux build reads, so that the music, `target` and the rest aren't copied.
         linuxSrc = pkgs.lib.fileset.toSource {
@@ -187,30 +201,17 @@
           buildInputs = inputsRun;
         };
 
-        # `nix run`, for the Linux app.
-        apps.default = {
+        # `nix run`, for the Linux app, and `nix run .#android-build`, `.#android-install` and
+        # `.#android-launch`, or `.#android` for all three, and the same ending in `-release`.
+        apps = {
+          default = {
+            type = "app";
+            program = "${packages.default}/bin/music-player";
+          };
+        } // builtins.mapAttrs (name: command: {
           type = "app";
-          program = "${packages.default}/bin/music-player";
-        };
-
-        # `nix run .#android-build`, `.#android-install` and `.#android-launch`, or `.#android` for
-        # all three.
-        apps.android = {
-          type = "app";
-          program = "${androidCommands.android}/bin/android";
-        };
-        apps.android-build = {
-          type = "app";
-          program = "${androidCommands.android-build}/bin/android-build";
-        };
-        apps.android-install = {
-          type = "app";
-          program = "${androidCommands.android-install}/bin/android-install";
-        };
-        apps.android-launch = {
-          type = "app";
-          program = "${androidCommands.android-launch}/bin/android-launch";
-        };
+          program = "${command}/bin/${name}";
+        }) androidCommands;
 
         devShells.default = mkShell {
           inherit LD_LIBRARY_PATH;
@@ -220,7 +221,8 @@
 
         # `nix develop .#android`, for building for Android with `dx`, or checking with
         # `cargo check --target aarch64-linux-android`. `android-build`, `android-install` and
-        # `android-launch` build the APK, install it on the phone and open the app, as the apps do.
+        # `android-launch` build the APK, install it on the phone and open the app, as the apps do,
+        # with `-release` variants of all but `android-launch`.
         devShells.android = mkShell ({
           nativeBuildInputs = androidInputs ++ builtins.attrValues androidCommands;
         } // androidEnv);
