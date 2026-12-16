@@ -364,6 +364,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Enqueue and Shuffle buttons sit over the image at the bottom right. They add the artist, or the artist shuffled, to the end of the queue, without changing what is playing.
 - The artist's albums are a grid below, on the solid colour, with their years, sorted as chosen. Selecting one opens its album page.
 - A Back button at the top left returns to the previous view. It follows the full navigation history, which opening a tab clears.
+- Back returns to where the previous view was scrolled, once it has read enough to reach there. The History tab keeps reading older plays until it does (2026-12-16).
 
 ### Album page
 
