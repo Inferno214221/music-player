@@ -127,7 +127,8 @@ pub(super) fn use_system_controls(mut notices: NoticeList) {
     });
 }
 
-/// Shows the window, with the geometry it was last seen with, if it's hidden, and focuses it.
+/// Shows the window, with the geometry it was last seen with, if it's hidden, un-minimises it, and
+/// focuses it.
 #[cfg(desktop)]
 fn raise(tracker: &WindowTracker, shown: &watch::Sender<bool>) {
     let window = window();
@@ -135,5 +136,6 @@ fn raise(tracker: &WindowTracker, shown: &watch::Sender<bool>) {
         tracker.show(&window.window);
         shown.send_replace(true);
     }
+    window.set_minimized(false);
     window.set_focus();
 }
