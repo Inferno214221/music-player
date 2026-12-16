@@ -246,9 +246,12 @@ input[type="range"] {
     overflow: hidden;
 }
 
+/* The title wraps, and its details are cut short. */
 .entry-detail {
     color: var(--inf-white2);
     font-size: 0.9em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .entry.played .entry-detail,
@@ -305,9 +308,6 @@ input[type="range"] {
 .queue-track-title {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .content {
@@ -1369,12 +1369,6 @@ input[type="range"] {
     text-align: left;
 }
 
-.popup-row-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .popup-image {
     display: flex;
     width: 40px;
@@ -1473,7 +1467,7 @@ input[type="range"] {
     font-weight: bold;
 }
 
-.library-name,
+/* The name wraps, and its path is cut short. */
 .library-text .detail {
     overflow: hidden;
     text-overflow: ellipsis;
