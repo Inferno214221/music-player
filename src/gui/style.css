@@ -1728,6 +1728,13 @@ input[type="range"] {
     padding: 8px 0;
 }
 
+/* Filling the screen, as the panes do, which takes the place of its narrower width, so its padding
+   leaves the space at the sides instead. */
+.app.phone .library-selection {
+    box-sizing: border-box;
+    padding: 24px;
+}
+
 .app.phone .set-heading .link,
 .app.phone .artist-heading {
     max-width: min(100%, 700px);
