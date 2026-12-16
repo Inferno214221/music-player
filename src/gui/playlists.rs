@@ -10,7 +10,7 @@ use super::{
     icons::{Icon, ThemeIcon},
     item_menu::ItemMenu,
     library::{LibraryDrag, SharedLibrary, loaded, use_query},
-    navigation::{Navigator, View},
+    navigation::{Navigator, Page, View},
     notices::NoticeList,
     popup::{Popup, PopupButtons, PopupError},
     sidebar_playlist::SidebarPlaylist,
@@ -400,7 +400,7 @@ pub(super) fn PlaylistGrid() -> Element {
     });
 
     rsx! {
-        div { class: "page",
+        Page {
             if creating() {
                 NewPlaylistPopup { onclose: move |_| creating.set(false) }
             }

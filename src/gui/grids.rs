@@ -6,7 +6,7 @@ use super::{
     artwork::ArtworkImage,
     item_menu::ItemMenu,
     library::{LibraryDrag, loaded, use_query},
-    navigation::{Navigator, View},
+    navigation::{Navigator, Page, View},
     sorting::Sorts,
 };
 use crate::{library::Library, model::{Album, ArcStr, Artist}, queue::Enqueue};
@@ -21,7 +21,7 @@ pub(super) fn ArtistGrid() -> Element {
     });
 
     rsx! {
-        div { class: "page",
+        Page {
             {loaded(&artists.read(), |artists: &Vec<Artist>| rsx! {
                 div { class: "grid",
                     for artist in artists {
@@ -67,7 +67,7 @@ pub(super) fn AlbumGrid() -> Element {
     });
 
     rsx! {
-        div { class: "page",
+        Page {
             {loaded(&albums.read(), |albums: &Vec<(Album, Artist)>| rsx! {
                 div { class: "grid",
                     for (album, artist) in albums {

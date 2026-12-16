@@ -12,7 +12,7 @@ use super::{
     icons::{Icon, IconAction, ThemeIcon},
     item_menu::{ItemMenu, Remove},
     library::{LibraryDrag, loaded, use_query},
-    navigation::{Navigator, View},
+    navigation::{Navigator, Page, View},
     pages::{BackButton, EnqueueButtons, several_discs, track_number},
     playlists::{DeletePopup, EntryChange, Image, ImagePicker, PlaylistChanges, PlaylistEditor, RenamePopup, SavedFile, kind_label},
     sidebar_playlist::SidebarPlaylist,
@@ -98,7 +98,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
     });
 
     rsx! {
-        div { class: "page",
+        Page {
             {loaded(&details.read(), |PlaylistDetails { name, kind, image, tracks, missing, unknown_type }| {
                 let item = Enqueue::playlist(*kind, file.clone(), name.clone());
                 let open_menu = rows.item_menu.opener(item.clone());

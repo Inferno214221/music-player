@@ -8,7 +8,7 @@ use super::{
     enqueue::Enqueuer,
     item_menu::ItemMenu,
     library::{LibraryDrag, SharedLibrary},
-    navigation::{Navigator, View},
+    navigation::{Navigator, Page, View},
     notices::NoticeList,
 };
 use crate::{
@@ -124,7 +124,7 @@ pub(super) fn HistoryTab() -> Element {
 
     let loaded = loaded.read();
     rsx! {
-        div { class: "page history",
+        Page { class: "history",
             if loaded.hidden > 0 {
                 div { class: "status",
                     "{loaded.hidden} plays aren't shown, because their tracks aren't in the library."

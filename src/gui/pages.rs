@@ -12,7 +12,7 @@ use super::{
     icons::{Icon, IconAction, ThemeIcon},
     item_menu::{ItemMenu, Target},
     library::{LibraryDrag, loaded, use_query},
-    navigation::{Navigator, View},
+    navigation::{Navigator, Page, View},
     sorting::Sorts,
 };
 use crate::{
@@ -107,7 +107,7 @@ pub(super) fn ArtistPage(dir: ArtistDir) -> Element {
     });
 
     rsx! {
-        div { class: "page artist-page",
+        Page { class: "artist-page",
             {loaded(&details.read(), |ArtistDetails { artist, albums }| rsx! {
                 // Its background, stylised name and buttons open the artist's menu.
                 div {
@@ -185,7 +185,7 @@ pub(super) fn ArtistSongsPage(dir: ArtistDir) -> Element {
     });
 
     rsx! {
-        div { class: "page",
+        Page {
             {loaded(&songs.read(), |ArtistSongs { artist, albums }| {
                 let summary = TrackSummary::of(
                     albums.iter().flat_map(|(_, tracks)| tracks).map(|track| *track.duration()),
@@ -284,7 +284,7 @@ pub(super) fn AlbumPage(dir: AlbumDir) -> Element {
     };
 
     rsx! {
-        div { class: "page",
+        Page {
             {loaded(&details.read(), |AlbumDetails { album, artist, tracks, tracklists }| {
                 let artist_view = View::Artist(artist.dir().clone());
                 rsx! {

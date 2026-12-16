@@ -596,6 +596,12 @@ input[type="range"] {
     container: page / size;
 }
 
+/* Wraps the page's contents, so that their size can be followed. Keeps its children's margins
+   within it, as the page itself would. */
+.page-body {
+    display: flow-root;
+}
+
 .status {
     padding: 24px;
     color: var(--inf-white2);

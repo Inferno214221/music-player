@@ -15,7 +15,7 @@ use super::{
     icons::{Icon, IconAction},
     item_menu::ItemMenu,
     library::{LibraryDrag, SharedLibrary, loaded, use_query},
-    navigation::{Navigator, View},
+    navigation::{Navigator, Page, View},
     notices::{NoticeList, sentence_case},
     pages::{BackButton, EnqueueButtons},
     playlists::{DeletePopup, Image, ImagePicker, PlaylistChanges, RenamePopup, SavedFile},
@@ -147,7 +147,7 @@ pub(super) fn QueryPage(file: QueryFile) -> Element {
     let item = Enqueue::Query(file.clone());
 
     rsx! {
-        div { class: "page",
+        Page {
             {loaded(&page.read(), |QueryDetails { image, sql, results }| rsx! {
                 match popup() {
                     Some(PagePopup::Rename) => rsx! {

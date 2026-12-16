@@ -1,4 +1,6 @@
-use dioxus::prelude::*;
+use std::rc::Rc;
+
+use dioxus::{html::geometry::PixelsVector2D, prelude::*};
 
 use super::{library::LibrarySettings, notices::NoticeList};
 use crate::{app_data::Settings, model::{AlbumDir, ArtistDir}, playlist::PlaylistFile, query::QueryFile};
@@ -68,17 +70,34 @@ pub(super) enum View {
     Query(QueryFile),
 }
 
-/// Every view that led to the current one, so that Back can return to each. Cheap to copy.
+/// Every view that led to the current one, so that Back can return to each, scrolled as it was.
+/// Cheap to copy.
 #[derive(Clone, Copy)]
 pub(super) struct Navigator {
     /// Never empty, and always starts with a tab.
     history: Signal<Vec<View>>,
+    /// How far each view in the history is scrolled, in the same order. Not a signal, as nothing
+    /// is shown from it, so that scrolling doesn't show anything again.
+    offsets: CopyValue<Vec<f64>>,
 }
 
 impl Navigator {
     /// Starts on a tab.
     pub(super) fn new(tab: Tab) -> Self {
-        Navigator { history: Signal::new(vec![View::Tab(tab)]) }
+        Navigator { history: Signal::new(vec![View::Tab(tab)]), offsets: CopyValue::new(vec![0.0]) }
+    }
+
+    /// How far the current view is scrolled, or was when it was left, if it has just been returned
+    /// to.
+    pub(super) fn offset(self) -> f64 {
+        self.offsets.read().last().copied().unwrap_or_default()
+    }
+
+    /// Follows the current view being scrolled.
+    pub(super) fn scrolled(mut self, offset: f64) {
+        if let Some(last) = self.offsets.write().last_mut() {
+            *last = offset;
+        }
     }
 
     pub(super) fn current(self) -> View {
@@ -95,27 +114,71 @@ impl Navigator {
 
     pub(super) fn open(mut self, view: View) {
         self.history.write().push(view);
+        self.offsets.write().push(0.0);
     }
 
-    /// Replaces the current view, such as with a playlist's new file once it is renamed. A tab is
-    /// never replaced.
+    /// Replaces the current view, such as with a playlist's new file once it is renamed, which
+    /// starts at the top. A tab is never replaced.
     pub(super) fn replace(mut self, view: View) {
         let mut history = self.history.write();
+        let mut offsets = self.offsets.write();
         if history.len() > 1 {
             history.pop();
+            offsets.pop();
         }
         history.push(view);
+        offsets.push(0.0);
     }
 
-    /// Opens a tab, forgetting the history.
+    /// Opens a tab, forgetting the history. The tab that is already open stays as it is scrolled.
     pub(super) fn open_tab(mut self, tab: Tab) {
-        self.history.set(vec![View::Tab(tab)]);
+        let view = View::Tab(tab);
+        if *self.history.peek() != [view.clone()] {
+            self.offsets.set(vec![0.0]);
+        }
+        self.history.set(vec![view]);
     }
 
+    /// Returns to the previous view, which is scrolled as it was once it is shown again.
     pub(super) fn back(mut self) {
         let mut history = self.history.write();
         if history.len() > 1 {
             history.pop();
+            self.offsets.write().pop();
+        }
+    }
+}
+
+/// A page of the content area, which scrolls by itself. Returning to it with Back scrolls it as it
+/// was, once enough of it has been read to reach there. Until then, it is tried again whenever its
+/// contents change size, such as when its rows are read, or the history reads more plays because
+/// the end of those read so far is in view.
+#[component]
+pub(super) fn Page(#[props(default)] class: &'static str, children: Element) -> Element {
+    let navigator = use_context::<Navigator>();
+    // Taken as the page is made, so that a page that wasn't returned to starts at the top.
+    let mut target = use_hook(|| CopyValue::new(Some(navigator.offset()).filter(|&offset| offset > 0.0)));
+    let mut element = use_hook(|| CopyValue::new(None::<Rc<MountedData>>));
+    let restore = move || {
+        let (Some(offset), Some(element)) = (target.cloned(), element.cloned()) else { return };
+        spawn(async move {
+            _ = element.scroll(PixelsVector2D::new(0.0, offset), ScrollBehavior::Instant).await;
+            // Short of it, the page isn't tall enough yet.
+            if element.get_scroll_offset().await.is_ok_and(|reached| reached.y >= offset - 1.0) {
+                target.set(None);
+            }
+        });
+    };
+
+    rsx! {
+        div {
+            class: "page {class}",
+            onmounted: move |event: MountedEvent| {
+                element.set(Some(event.data()));
+                restore();
+            },
+            onscroll: move |event: ScrollEvent| navigator.scrolled(event.scroll_top()),
+            div { class: "page-body", onresize: move |_| restore(), {children} }
         }
     }
 }
