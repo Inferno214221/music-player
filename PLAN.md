@@ -369,7 +369,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 ### Album page
 
 - Opens when an album is selected, from the Albums grid or an artist page.
-- The background is the album artist's image, fading into the same theme colour as the artist page. It fades sooner than on the artist page, so that the tracks over it are easy to read.
+- The background is the album's own `bg.jpg` or `bg.png`, if it has one, else the album artist's image, fading into the same theme colour as the artist page. It fades sooner than on the artist page, so that the tracks over it are easy to read.
 - The album's cover is shown large, over the background. Beside it are the title, the album artist, which opens their page, and the date. Enqueue and Shuffle buttons, which work as on the artist page, are at the bottom right, in the same place as the artist page's.
 - A list of the tracks in the album's default tracklist, each with its track number, so tracks that it leaves out are hidden. Without a default, every track is listed. Selecting a track adds it alone to the end of the queue.
 - An album with alternate tracklists has a row of tabs below the album's details, above the tracks: the default first, selected whenever the page opens, then one for each alternate. The tabs replace the "Other tracklists:" list and the tracklists' sub-pages.
