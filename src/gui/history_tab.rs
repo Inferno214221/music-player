@@ -151,9 +151,13 @@ pub(super) fn HistoryTab() -> Element {
                                 path: played.track.album().cover().map(|cover| cover.to_path_buf()),
                                 class: "history-cover",
                             }
+                            // The track's artist only where it differs from the album's, as on
+                            // album pages.
                             div { class: "history-title",
-                                div { "{played.track.title()}" }
-                                div { class: "detail", "{played.track.artist_text()}" }
+                                "{played.track.title()}"
+                                if *played.track.artist_text() != *played.track.artist().name() {
+                                    span { class: "detail", " - {played.track.artist_text()}" }
+                                }
                             }
                             span {
                                 class: "link",
