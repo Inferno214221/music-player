@@ -290,7 +290,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 ### History tab
 
 - Every play, newest first, grouped under a heading for each day, in local time. More are read as the list is scrolled to its end.
-- Each row has the time, a small cover, the title and track artist, and the album artist and album, which open their pages. Selecting a row adds its track alone to the end of the queue.
+- Each row has the time, a small cover, the title and track artist, and the album artist and album, which open their pages. The track artist follows the title, only where it differs from the album artist, as on album pages (2026-12-16). Selecting a row adds its track alone to the end of the queue.
 - New plays appear at the top as they are recorded. The player's state counts them, so the tab reads only those after the newest it has.
 - The number of plays hidden, because their tracks aren't in the library, is shown at the top.
 - The interface reads the history through its own connection, while the player core writes through another.
