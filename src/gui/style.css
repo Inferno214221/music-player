@@ -1246,7 +1246,8 @@ input[type="range"] {
     font-size: 20px;
 }
 
-.history-title > div,
+/* The title wraps, and its details are cut short. */
+.history-title .detail,
 .history-row .link {
     overflow: hidden;
     text-overflow: ellipsis;
