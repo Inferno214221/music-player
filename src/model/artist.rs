@@ -30,7 +30,7 @@ impl Artist {
     }
 
     pub fn mug(&self) -> Option<&PathBuf> {
-        self.mug.as_ref().or_else(|| self.icon())
+        self.mug.as_ref()
     }
 
     pub fn background(&self) -> Option<&PathBuf> {

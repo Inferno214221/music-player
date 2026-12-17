@@ -347,9 +347,11 @@ fn finds_artwork_with_fallbacks() {
     let (mut library, _) = fixture.scan();
     let artist = &library.artists().unwrap()[0];
     let text = Path::new("A/text.png");
-    for image in [artist.stylised_name(), artist.icon(), artist.mug()] {
+    for image in [artist.stylised_name(), artist.icon()] {
         assert_eq!(image.unwrap().as_path(), text);
     }
+    // A mug doesn't fall back to the icon, but to the placeholder.
+    assert_eq!(artist.mug(), None);
     assert_eq!(artist.background(), None);
     let album = &library.albums(artist.dir()).unwrap()[0];
     assert_eq!(album.cover().unwrap().as_path(), Path::new("A/X/cover.jpg"));
