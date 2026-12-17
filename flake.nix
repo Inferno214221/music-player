@@ -189,6 +189,10 @@
             wrapGAppsHook3
           ] ++ inputsCompile;
           buildInputs = inputsRun;
+          # Links with the C compiler's linker, which Nix wraps to record where each library is, rather
+          # than Rust's own LLD, which fenix's stable toolchain doesn't wrap. Without this, the binary
+          # can't find its libraries outside the dev shell.
+          RUSTFLAGS = "-C linker-features=-lld";
         };
 
         # `nix run`, for the Linux app, and `nix run .#android-build`, `.#android-install` and
