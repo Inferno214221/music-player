@@ -8,7 +8,7 @@ Items marked **(proposed)** are suggestions that have not been explicitly confir
 
 - `./music` is the real collection. Don't change it, or recommend changes to it, unless asked.
 - The application never writes inside a library's directory, except in its `.music-player` directory (see [Storage](#storage)). Only the application itself changes that directory.
-- Milestones 1 to 8 and 10 to 18 have been approved so far, and all are done. Milestone 9 was discarded. Later ones haven't been approved.
+- Milestones 1 to 8 and 10 to 18 have been approved so far, and all are done. Milestone 9 was discarded. Milestone 19 was started 2026-12-17, but isn't done. Later ones haven't been approved.
 
 ## Library
 
@@ -61,6 +61,7 @@ Missing dates and numbers come first, and any remaining ties are by path. Orderi
 
 - Album covers, plus artist mugs, backgrounds stylised names and icons, all from local files.
 - The files are `cover.jpg` for albums, and `mug.jpg`, `bg.jpg`, `text.png` and `icon.png` for artists. `logo.png` isn't used.
+- From milestone 19, an album may also have its own `bg.jpg`, which its page shows in place of the artist's.
 - From milestone 14, each `.jpg` may be a `.png` of the same name instead, such as `cover.png`. With both, the `.jpg` is used, without a report. `text.png` and `icon.png` are only PNGs.
 - Stylised name and icon fall back to each other, and mug falls back to icon, before the placeholder.
 - Any image can be missing, wherever it is used, and gets a placeholder for now.
@@ -628,7 +629,10 @@ Not reused:
     10. Library selection padding: on phones, the library selection screen has padding at its sides, as filling the screen, like the panes, took the place of its narrower width. (done 2026-12-16)
     11. Scroll on Back: Back, on desktops too, returns to where the previous page was scrolled, once it has read enough to reach there. Each page records how far it is scrolled in the navigation history, and on Back tries again whenever its contents change size, so the History tab keeps reading older plays until it gets there. (done 2026-12-16)
     12. Wrapping: titles in rows wrap, and their details are cut short with an ellipsis, on desktops too. Titles in grids, the now-playing panel and the queue's header stay on one line. Queue entries' details, the album artists and albums of List, query and History rows, and library paths are cut short, while the titles of History rows, of an entry's tracks in the queue, of playlists in Add to Playlist and of libraries wrap. History rows show the track's artist after the title, only where it differs from the album artist, as album pages do. (done 2026-12-16)
-19. **Windows support**: the app running on Windows, through WebView2. Covers:
+19. **Tweaks** (started 2026-12-17): small changes made as they come up. Done so far:
+    - Album backgrounds: an album's own `bg.jpg` or `bg.png`, in its directory, is shown on its page in place of the artist's background. (done 2026-12-17)
+    - Un-minimising the window: showing or raising the window, such as from the tray, also un-minimises it, and left-clicking the tray icon restores a minimised window instead of hiding it. Wayland doesn't tell the app that its window is minimised, nor let it un-minimise it, so there this may not work, and the tray hides it as before. (done 2026-12-17)
+20. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
     - The tray through Dioxus's `tray-icon`, which gets clicks on Windows.
