@@ -633,6 +633,7 @@ Not reused:
     - Album backgrounds: an album's own `bg.jpg` or `bg.png`, in its directory, is shown on its page in place of the artist's background. (done 2026-12-17)
     - Un-minimising the window: showing or raising the window, such as from the tray, also un-minimises it, and left-clicking the tray icon restores a minimised window instead of hiding it. Wayland doesn't tell the app that its window is minimised, nor let it un-minimise it, so there this may not work, and the tray hides it as before. (done 2026-12-17)
     - No mug fallback: an artist without a mug shows the placeholder, in the Artists grid and on their songs page, rather than their icon or stylised name. (done 2026-12-17)
+    - Double stop: two Stops through MPRIS within 500 ms, such as a double press of the media key, quit the app. The first still stops, and a third starts a new pair. MPRIS can't tell a key from another client, such as a desktop widget, so theirs count too, but the app's own Stop button doesn't. Desktop only. (done 2026-12-17)
 20. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
