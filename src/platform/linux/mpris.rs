@@ -1,6 +1,6 @@
 //! Media keys and other desktop controls, through MPRIS.
 
-use std::time::Duration;
+use std::{sync::Mutex, time::{Duration, Instant}};
 
 use mpris_server::{LoopStatus, Metadata, PlaybackRate, PlaybackStatus, PlayerInterface, Property, RootInterface, Server, Signal, Time, TrackId, zbus::{Result, fdo}};
 use tokio::sync::{mpsc, watch};
@@ -30,6 +30,28 @@ struct Remote {
     position: watch::Receiver<Duration>,
     art_url: watch::Receiver<Option<String>>,
     requests: mpsc::UnboundedSender<AppRequest>,
+    double_stop: DoubleStop,
+}
+
+/// Notices two Stops in quick succession, such as a double press of a media key, which quits.
+#[derive(Default)]
+struct DoubleStop {
+    /// When the last Stop that wasn't the second of a pair arrived.
+    last: Mutex<Option<Instant>>,
+}
+
+impl DoubleStop {
+    const WINDOW: Duration = Duration::from_millis(500);
+
+    /// Records a Stop, returning whether it is the second of a pair.
+    fn press(&self) -> bool {
+        let now = Instant::now();
+        let mut last = self.last.lock().expect("an earlier Stop panicked");
+        let double = last.is_some_and(|last| now.duration_since(last) <= Self::WINDOW);
+        // A third Stop starts a new pair, rather than quitting again.
+        *last = (!double).then_some(now);
+        double
+    }
 }
 
 impl Mpris {
@@ -60,6 +82,7 @@ impl MediaControls for Mpris {
             position: position.clone(),
             art_url: art_url.subscribe(),
             requests,
+            double_stop: DoubleStop::default(),
         }).await?;
         Ok(Mpris { server, state, position, cover_source, covers, art_url })
     }
@@ -244,8 +267,13 @@ impl PlayerInterface for Remote {
         self.send(Command::PlayPause)
     }
 
+    /// Stops, or quits if the last Stop was just before. The first of a pair has already stopped.
     async fn stop(&self) -> fdo::Result<()> {
-        self.send(Command::Stop)
+        if self.double_stop.press() {
+            self.request(AppRequest::Quit)
+        } else {
+            self.send(Command::Stop)
+        }
     }
 
     async fn play(&self) -> fdo::Result<()> {
@@ -353,5 +381,28 @@ impl PlayerInterface for Remote {
 
     async fn can_control(&self) -> fdo::Result<bool> {
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::DoubleStop;
+
+    #[test]
+    fn a_second_stop_soon_after_quits_and_a_third_starts_again() {
+        let double_stop = DoubleStop::default();
+        assert!(!double_stop.press());
+        assert!(double_stop.press());
+        assert!(!double_stop.press());
+    }
+
+    #[test]
+    fn stops_further_apart_are_separate() {
+        let double_stop = DoubleStop::default();
+        let earlier = Instant::now() - DoubleStop::WINDOW - Duration::from_millis(1);
+        *double_stop.last.lock().unwrap() = Some(earlier);
+        assert!(!double_stop.press());
     }
 }
