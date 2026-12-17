@@ -40,8 +40,6 @@ pub enum Problem {
     #[display("{first} and {second}: both are {title} by {artist}, kept as separate albums")]
     SameAlbum { first: AlbumDir, second: AlbumDir, title: ArcStr, artist: ArcStr },
 
-    #[display("{album}: has no default tracklist")]
-    NoDefaultTracklist { album: AlbumDir },
     #[display("{tracklist}: skipped an entry that is not a track: {entry}")]
     UnresolvedEntry { tracklist: TracklistPath, entry: String },
 }
@@ -62,9 +60,9 @@ impl Problem {
             Problem::Tags { track, .. } | Problem::Ignored { track, .. } => {
                 Subject::Album(track.album())
             },
-            Problem::NoTracks { album }
-            | Problem::AlbumDisagrees { album, .. }
-            | Problem::NoDefaultTracklist { album } => Subject::Album(album.clone()),
+            Problem::NoTracks { album } | Problem::AlbumDisagrees { album, .. } => {
+                Subject::Album(album.clone())
+            },
             Problem::UnresolvedEntry { tracklist, .. } => Subject::Album(tracklist.album()),
             Problem::ArtistDisagrees { artist, .. } => Subject::Artist(artist.clone()),
             Problem::Unreadable { .. }
@@ -91,7 +89,6 @@ impl Problem {
                 "{} disagrees on the artist's {what}, {found} instead of {used}",
                 track.within_artist(),
             ),
-            Problem::NoDefaultTracklist { .. } => "Has no default tracklist".to_owned(),
             Problem::UnresolvedEntry { tracklist, entry } => {
                 format!("{}: skipped an entry that is not a track: {entry}", tracklist.file_name())
             },

@@ -319,9 +319,9 @@ fn reports_unusual_layouts() {
     };
     assert_eq!(count(|p| matches!(p, Problem::Misplaced { .. })), 3, "{report}");
     assert_eq!(count(|p| matches!(p, Problem::NoTracks { .. })), 1, "{report}");
-    assert_eq!(count(|p| matches!(p, Problem::NoDefaultTracklist { .. })), 1, "{report}");
     assert_eq!(count(|p| matches!(p, Problem::Unreadable { .. })), 1, "{report}");
-    assert_eq!(report.problems.len(), 6, "{report}");
+    // A/X has no default tracklist, which isn't reported.
+    assert_eq!(report.problems.len(), 5, "{report}");
 }
 
 #[test]

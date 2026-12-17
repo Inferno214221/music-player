@@ -291,9 +291,7 @@ impl Scanner<'_> {
             });
         }
         ScannedTracklist::link_default(&mut self.scan.tracklists[first..]);
-        if default_count.is_none() {
-            self.scan.problems.push(Problem::NoDefaultTracklist { album: album_dir.clone() });
-        }
+        // An album without a default isn't reported, as every track is used in its place.
         default_count
     }
 
