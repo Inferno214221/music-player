@@ -2,7 +2,7 @@
   description = "Music Player";
 
   inputs = {
-    nixpkgs.url = "nixpkgs/nixos-26.05";
+    nixpkgs.url = "nixpkgs/nixos-26.11";
     flake-utils.url = "github:numtide/flake-utils";
 
     fenix = {
@@ -23,11 +23,8 @@
         pkgs = import nixpkgs {
           inherit system overlays;
         };
-        toolchainFile = {
-          file = ./rust-toolchain.toml;
-          sha256 = "sha256-HFQQkUqtj6HNdKJPcKX6quYNasriQ7s1tgYJ2TSCSGM=";
-        };
-        toolchain = fenix.packages.${system}.fromToolchainFile toolchainFile;
+        fenix-pkgs = fenix.packages.${system};
+        toolchain = fenix-pkgs.stable.toolchain;
         naersk = pkgs.callPackage naersk-pkg {
           cargo = toolchain;
           rustc = toolchain;
@@ -60,9 +57,6 @@
         ] ++ inputsRun;
         inputsDev = with pkgs; [
           cargo-expand
-          cargo-public-api
-          # rust-analyzer-nightly
-          cargo-llvm-cov
           diesel-cli
           dioxus-cli
         ] ++ inputsCompile;
@@ -90,13 +84,9 @@
         androidNdkBin = "${androidSdk}/ndk-bundle/toolchains/llvm/prebuilt/linux-x86_64/bin";
         androidClang = "${androidNdkBin}/aarch64-linux-android26-clang";
         # The same toolchain, with the standard library for 64-bit ARM Android.
-        androidToolchain = fenix.packages.${system}.combine [
+        androidToolchain = fenix-pkgs.combine [
           toolchain
-          # The same channel as `rust-toolchain.toml`, whose manifest has the same hash.
-          (fenix.packages.${system}.targets.aarch64-linux-android.fromToolchainName {
-            name = (builtins.fromTOML (builtins.readFile toolchainFile.file)).toolchain.channel;
-            inherit (toolchainFile) sha256;
-          }).rust-std
+          fenix-pkgs.targets.aarch64-linux-android.stable.rust-std
         ];
         # Papirus-Dark's symbolic icons, the theme used on the desktop, in one directory by name, for
         # the app to bundle the ones it uses on Android. The 16 px ones are what GTK finds on desktops.
