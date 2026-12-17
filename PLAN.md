@@ -63,7 +63,7 @@ Missing dates and numbers come first, and any remaining ties are by path. Orderi
 - The files are `cover.jpg` for albums, and `mug.jpg`, `bg.jpg`, `text.png` and `icon.png` for artists. `logo.png` isn't used.
 - From milestone 19, an album may also have its own `bg.jpg`, which its page shows in place of the artist's.
 - From milestone 14, each `.jpg` may be a `.png` of the same name instead, such as `cover.png`. With both, the `.jpg` is used, without a report. `text.png` and `icon.png` are only PNGs.
-- Stylised name and icon fall back to each other, and mug falls back to icon, before the placeholder.
+- Stylised name and icon fall back to each other, before the placeholder. Until milestone 19, mug also fell back to icon, but now it goes straight to the placeholder.
 - Any image can be missing, wherever it is used, and gets a placeholder for now.
 - Images are served to the webview by a Dioxus asset handler. It runs on the UI thread, so files are read with `spawn_blocking`.
 - Paths leaving the library are refused by looking at the path alone, because canonicalising would break symlinked albums.
@@ -632,6 +632,7 @@ Not reused:
 19. **Tweaks** (started 2026-12-17): small changes made as they come up. Done so far:
     - Album backgrounds: an album's own `bg.jpg` or `bg.png`, in its directory, is shown on its page in place of the artist's background. (done 2026-12-17)
     - Un-minimising the window: showing or raising the window, such as from the tray, also un-minimises it, and left-clicking the tray icon restores a minimised window instead of hiding it. Wayland doesn't tell the app that its window is minimised, nor let it un-minimise it, so there this may not work, and the tray hides it as before. (done 2026-12-17)
+    - No mug fallback: an artist without a mug shows the placeholder, in the Artists grid and on their songs page, rather than their icon or stylised name. (done 2026-12-17)
 20. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
