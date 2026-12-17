@@ -115,7 +115,8 @@ pub(super) fn use_system_controls(mut notices: NoticeList) {
         spawn(async move {
             while let Some(request) = received.recv().await {
                 match request {
-                    AppRequest::ToggleWindow if window().is_visible() => {
+                    // A minimised window is restored instead, where that can be known.
+                    AppRequest::ToggleWindow if window().is_visible() && !window().is_minimized() => {
                         window().set_visible(false);
                         shown.send_replace(false);
                     },
