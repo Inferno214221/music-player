@@ -12,12 +12,11 @@ use super::bridge::{self, LogPriority};
 pub fn install() {
     let filter = Targets::new()
         .with_default(Level::WARN)
-        // Says that logging has started, so that its absence shows it hasn't.
-        .with_target("music_player", Level::INFO)
         // Only logs a closed connection below warnings, which is needed to find why the app's view
         // sometimes stops updating when the phone is unlocked. Kept only while that is investigated.
         .with_target("dioxus_desktop::edits", Level::TRACE);
-    let installed = tracing_subscriber::fmt()
+    // Fails only if a subscriber is already set, which is then left as it is.
+    let _ = tracing_subscriber::fmt()
         .with_max_level(Level::TRACE)
         .with_ansi(false)
         // Android's log stamps each line itself.
@@ -27,10 +26,6 @@ pub fn install() {
         .finish()
         .with(filter)
         .try_init();
-    // Fails only if a subscriber is already set, which is then left as it is.
-    if installed.is_ok() {
-        tracing::info!("logging to logcat");
-    }
 
     let previous = panic::take_hook();
     panic::set_hook(Box::new(move |info| {
