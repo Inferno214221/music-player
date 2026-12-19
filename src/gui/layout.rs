@@ -263,6 +263,8 @@ mod tests {
         assert_eq!(fit(1200.0, 789.0, 500.0), (false, true, 500.0));
     }
 
+    /// Phones follow the choice alone, as each pane fills the screen.
+    #[cfg(desktop)]
     #[test]
     fn the_queue_follows_the_choice_unless_the_window_is_short() {
         for chosen in [false, true] {
