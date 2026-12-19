@@ -12,7 +12,7 @@ use super::{
     library::{LibrarySwitch, SharedSettings},
     notices::NoticeList,
 };
-use crate::{artwork::CoverSource, audio::Volume, player::Command};
+use crate::{artwork::CoverSource, audio::Volume, player::{Command, PlayerState}};
 
 /// The current track and its controls, at the top of the sidebar. While the queue is expanded, it
 /// is a single row, without the stop and settings buttons, seek bar or settings.
@@ -147,6 +147,23 @@ fn volume_icon(volume: Volume) -> Icon {
     }
 }
 
+/// A position sought, which is shown until the player has handled the seek, rather than the old
+/// position flashing up meanwhile.
+#[derive(Clone, Copy, PartialEq)]
+struct Sought {
+    position: Duration,
+    /// The player's count of seeks when it was sought, which changes once it's handled, whether or
+    /// not it succeeded.
+    seeks: u64,
+}
+
+impl Sought {
+    /// The position sought, if the player hasn't handled the seek yet.
+    fn pending(self, state: &PlayerState) -> Option<Duration> {
+        (state.seeks == self.seeks).then_some(self.position)
+    }
+}
+
 /// The position in the current track, which is only sought once the slider is released. This is
 /// the only part that changes as the track plays.
 #[component]
@@ -155,9 +172,11 @@ fn SeekBar() -> Element {
     let Live { state, position } = use_context();
     // A position being dragged to.
     let mut dragging = use_signal(|| None::<Duration>);
+    let mut sought = use_signal(|| None::<Sought>);
 
     let length = state.read().current_track().map(|track| *track.duration());
-    let shown = dragging().unwrap_or(position()).min(length.unwrap_or_default());
+    let pending = sought().and_then(|sought| sought.pending(&state.read()));
+    let shown = dragging().or(pending).unwrap_or(position()).min(length.unwrap_or_default());
     // How much of the bar is filled, which the stylesheet draws, as it draws the bar itself.
     let progress = length
         .filter(|length| !length.is_zero())
@@ -176,6 +195,7 @@ fn SeekBar() -> Element {
                 oninput: move |event| dragging.set(parse_millis(&event.value())),
                 onchange: move |event| {
                     if let Some(position) = parse_millis(&event.value()) {
+                        sought.set(Some(Sought { position, seeks: state.peek().seeks }));
                         remote.send(Command::Seek(position));
                     }
                     dragging.set(None);
