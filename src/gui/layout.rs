@@ -1,5 +1,5 @@
-//! How the window is laid out: whether the queue is expanded and the sidebar's width, which are
-//! saved and restored at the next launch, and which regions fit in the window.
+//! How the window is laid out: how much of the sidebar the queue takes and the sidebar's width,
+//! which are saved and restored at the next launch, and which regions fit in the window.
 
 use dioxus::prelude::*;
 
@@ -83,6 +83,77 @@ impl WindowFit {
     }
 }
 
+/// How much of the sidebar the queue takes, beside the now-playing panel.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum QueueMode {
+    /// Below the full panel.
+    #[default]
+    Collapsed,
+    /// Taking space from the panel, which is reduced to a single row.
+    Expanded,
+    /// Only its header, at the bottom, with the full panel centred above it, larger. Phones only,
+    /// where it's reached by swiping.
+    Hidden,
+}
+
+impl QueueMode {
+    const ALL: [QueueMode; 3] = [QueueMode::Collapsed, QueueMode::Expanded, QueueMode::Hidden];
+
+    /// How it's saved.
+    const fn name(self) -> &'static str {
+        match self {
+            QueueMode::Collapsed => "collapsed",
+            QueueMode::Expanded => "expanded",
+            QueueMode::Hidden => "hidden",
+        }
+    }
+
+    fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|mode| mode.name() == value)
+    }
+
+    pub(super) fn expanded(self) -> bool {
+        self == QueueMode::Expanded
+    }
+
+    /// What the toggle in the queue's header changes it to: expanded, or collapsed if it was.
+    pub(super) fn toggled(self) -> Self {
+        match self {
+            QueueMode::Expanded => QueueMode::Collapsed,
+            QueueMode::Collapsed | QueueMode::Hidden => QueueMode::Expanded,
+        }
+    }
+
+    /// What a swipe changes it to: up takes it a step from hidden, through collapsed, to expanded,
+    /// and down a step back. Beyond either end, it stays. Tested on desktops too.
+    #[cfg(any(not(desktop), test))]
+    pub(super) fn swiped(self, up: bool) -> Self {
+        match (self, up) {
+            (QueueMode::Hidden, true) | (QueueMode::Expanded, false) => QueueMode::Collapsed,
+            (QueueMode::Collapsed, true) => QueueMode::Expanded,
+            (QueueMode::Collapsed, false) => QueueMode::Hidden,
+            (mode, _) => mode,
+        }
+    }
+
+    /// The sidebar's classes, which the stylesheet lays the panel and the queue out by.
+    pub(super) fn sidebar_class(self) -> &'static str {
+        match self {
+            QueueMode::Collapsed => "sidebar",
+            QueueMode::Expanded => "sidebar queue-expanded",
+            QueueMode::Hidden => "sidebar queue-hidden",
+        }
+    }
+
+    /// Makes this the mode chosen, saving it in the background, if it changes it.
+    pub(super) fn choose(self, mut chosen: Signal<QueueMode>, settings: &SharedSettings, notices: NoticeList) {
+        if self != chosen() {
+            chosen.set(self);
+            settings.save_later(notices, SavedLayout::QUEUE_MODE, self.name().to_owned(), "how much the queue shows");
+        }
+    }
+}
+
 /// The sidebar's width, which is chosen by dragging its edge. Cheap to copy.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct SidebarWidth {
@@ -121,11 +192,14 @@ impl SidebarWidth {
 /// The layout that was saved, which is shared between libraries, read before the window opens.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct SavedLayout {
-    pub(super) queue_expanded: bool,
+    pub(super) queue_mode: QueueMode,
     pub(super) sidebar_width: f64,
 }
 
 impl SavedLayout {
+    const QUEUE_MODE: &str = "queue.mode";
+    /// Whether the queue was expanded, saved before the queue could be hidden, which is read if
+    /// its mode wasn't saved.
     const QUEUE_EXPANDED: &str = "queue.expanded";
     const SIDEBAR_WIDTH: &str = "sidebar.width";
 
@@ -133,21 +207,19 @@ impl SavedLayout {
     /// read.
     pub(super) fn load(settings: &mut Settings) -> Self {
         let mut read = |name| settings.get(name).ok().flatten();
-        SavedLayout {
-            queue_expanded: read(Self::QUEUE_EXPANDED)
+        let queue_mode = match read(Self::QUEUE_MODE) {
+            Some(mode) => QueueMode::parse(&mode),
+            None => read(Self::QUEUE_EXPANDED)
                 .and_then(|value| value.parse().ok())
-                .unwrap_or_default(),
+                .map(|expanded| if expanded { QueueMode::Expanded } else { QueueMode::Collapsed }),
+        };
+        SavedLayout {
+            queue_mode: queue_mode.unwrap_or_default(),
             sidebar_width: read(Self::SIDEBAR_WIDTH)
                 .and_then(|value| value.parse().ok())
                 .filter(|width: &f64| width.is_finite())
                 .unwrap_or(WindowFit::MIN_SIDEBAR),
         }
-    }
-
-    /// Saves whether the queue is expanded, in the background.
-    pub(super) fn save_queue_expanded(settings: SharedSettings, notices: NoticeList, expanded: bool) {
-        let what = "whether the queue is expanded";
-        settings.save_later(notices, Self::QUEUE_EXPANDED, expanded.to_string(), what);
     }
 
     /// Saves the sidebar's width, in the background.
@@ -160,7 +232,7 @@ impl SavedLayout {
 mod tests {
     use crate::gui::webview::LogicalSize;
 
-    use super::{SavedLayout, WindowFit};
+    use super::{QueueMode, SavedLayout, WindowFit};
     use crate::{app_data::Settings, fixture::Fixture};
 
     fn fit(width: f64, height: f64, sidebar: f64) -> (bool, bool, f64) {
@@ -213,26 +285,54 @@ mod tests {
         SavedLayout::load(&mut settings)
     }
 
-    fn parts(layout: SavedLayout) -> (bool, f64) {
-        (layout.queue_expanded, layout.sidebar_width)
+    fn parts(layout: SavedLayout) -> (QueueMode, f64) {
+        (layout.queue_mode, layout.sidebar_width)
     }
 
     #[test]
     fn defaults_when_nothing_is_saved() {
-        assert_eq!(parts(load(&[])), (false, 360.0));
+        assert_eq!(parts(load(&[])), (QueueMode::Collapsed, 360.0));
     }
 
     #[test]
     fn restores_what_was_saved() {
-        let layout = load(&[(SavedLayout::QUEUE_EXPANDED, "true"), (SavedLayout::SIDEBAR_WIDTH, "480")]);
-        assert_eq!(parts(layout), (true, 480.0));
+        let layout = load(&[(SavedLayout::QUEUE_MODE, "hidden"), (SavedLayout::SIDEBAR_WIDTH, "480")]);
+        assert_eq!(parts(layout), (QueueMode::Hidden, 480.0));
+        for mode in QueueMode::ALL {
+            assert_eq!(load(&[(SavedLayout::QUEUE_MODE, mode.name())]).queue_mode, mode);
+        }
+    }
+
+    #[test]
+    fn reads_whether_the_queue_was_expanded_without_a_mode() {
+        assert_eq!(load(&[(SavedLayout::QUEUE_EXPANDED, "true")]).queue_mode, QueueMode::Expanded);
+        assert_eq!(load(&[(SavedLayout::QUEUE_EXPANDED, "false")]).queue_mode, QueueMode::Collapsed);
+        let layout = load(&[(SavedLayout::QUEUE_MODE, "hidden"), (SavedLayout::QUEUE_EXPANDED, "true")]);
+        assert_eq!(layout.queue_mode, QueueMode::Hidden);
     }
 
     #[test]
     fn defaults_when_values_can_not_be_read() {
-        let layout = load(&[(SavedLayout::QUEUE_EXPANDED, "1"), (SavedLayout::SIDEBAR_WIDTH, "wide")]);
-        assert_eq!(parts(layout), (false, 360.0));
+        let layout = load(&[(SavedLayout::QUEUE_MODE, "tall"), (SavedLayout::SIDEBAR_WIDTH, "wide")]);
+        assert_eq!(parts(layout), (QueueMode::Collapsed, 360.0));
+        let layout = load(&[(SavedLayout::QUEUE_EXPANDED, "1")]);
+        assert_eq!(layout.queue_mode, QueueMode::Collapsed);
         let layout = load(&[(SavedLayout::SIDEBAR_WIDTH, "inf")]);
         assert_eq!(layout.sidebar_width, 360.0);
+    }
+
+    #[test]
+    fn the_toggle_expands_or_collapses() {
+        assert_eq!(QueueMode::Collapsed.toggled(), QueueMode::Expanded);
+        assert_eq!(QueueMode::Hidden.toggled(), QueueMode::Expanded);
+        assert_eq!(QueueMode::Expanded.toggled(), QueueMode::Collapsed);
+    }
+
+    #[test]
+    fn swipes_step_between_modes() {
+        let swipes = |mode: QueueMode| (mode.swiped(true), mode.swiped(false));
+        assert_eq!(swipes(QueueMode::Hidden), (QueueMode::Collapsed, QueueMode::Hidden));
+        assert_eq!(swipes(QueueMode::Collapsed), (QueueMode::Expanded, QueueMode::Hidden));
+        assert_eq!(swipes(QueueMode::Expanded), (QueueMode::Expanded, QueueMode::Collapsed));
     }
 }

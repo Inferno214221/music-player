@@ -9,7 +9,7 @@ use super::{
     format_time,
     icons::{Icon, IconAction, ThemeIcon},
     item_menu::{ItemMenu, Remove, Target},
-    layout::SavedLayout,
+    layout::QueueMode,
     library::{DropTarget, LibraryDrag, SharedSettings},
     notices::NoticeList,
     playlists::{EntryChange, PlaylistEditor, kind_label},
@@ -80,10 +80,10 @@ impl Drag {
     }
 }
 
-/// `expanded` is whether the user chose to expand the queue, taking space from the now-playing
-/// panel. A short window overrides it, and hides the toggle.
+/// `mode` is how much of the sidebar the user chose for the queue. A short window overrides it, and
+/// hides the toggle.
 #[component]
-pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
+pub(super) fn QueueList(mode: Signal<QueueMode>) -> Element {
     let remote = use_context::<Remote>();
     let item_menu = use_context::<ItemMenu>();
     let sidebar_playlist = use_context::<SidebarPlaylist>();
@@ -168,7 +168,7 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
                         onclick: move |_| remote.send(Command::Clear),
                     }
                 }
-                QueueToggle { expanded }
+                QueueToggle { mode }
             }
         }
     };
@@ -181,12 +181,12 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
     #[cfg(desktop)]
     let end = status;
     // On phones, swiping the header or the space after the entries, which stretches to the bottom,
-    // expands or collapses the queue, as its toggle is hidden.
+    // steps the queue's mode, as its toggle is hidden.
     #[cfg(not(desktop))]
     let (header, end) = (
-        rsx! { super::panes::QueueSwipe { expanded, {header} } },
+        rsx! { super::panes::QueueSwipe { mode, {header} } },
         rsx! {
-            super::panes::QueueSwipe { expanded,
+            super::panes::QueueSwipe { mode,
                 div { class: "queue-end", {status} }
             }
         },
@@ -227,19 +227,17 @@ pub(super) fn QueueList(expanded: Signal<bool>) -> Element {
 
 /// Expands the queue upward, reducing the now-playing panel to a single row, or collapses it again.
 #[component]
-fn QueueToggle(expanded: Signal<bool>) -> Element {
+fn QueueToggle(mode: Signal<QueueMode>) -> Element {
     let settings = use_context::<SharedSettings>();
     let notices = use_context::<NoticeList>();
+    let expanded = mode().expanded();
 
     rsx! {
         button {
             class: "toggle",
-            title: if expanded() { "Collapse Queue" } else { "Expand Queue" },
-            onclick: move |_| {
-                expanded.toggle();
-                SavedLayout::save_queue_expanded(settings.clone(), notices, expanded());
-            },
-            ThemeIcon { icon: if expanded() { Icon::Down } else { Icon::Up } }
+            title: if expanded { "Collapse Queue" } else { "Expand Queue" },
+            onclick: move |_| mode().toggled().choose(mode, &settings, notices),
+            ThemeIcon { icon: if expanded { Icon::Down } else { Icon::Up } }
         }
     }
 }

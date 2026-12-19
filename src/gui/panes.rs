@@ -1,11 +1,11 @@
 //! On phones, the sidebar and the content area side by side, each filling the screen, as on
 //! desktops. Swiping sideways scrolls between them, snapping to whichever is more than half shown,
 //! and the one shown is saved, and shown again at the next launch. Swiping the now-playing panel up
-//! or down expands or collapses the queue.
+//! or down steps the queue between hidden, collapsed and expanded.
 
 use dioxus::prelude::*;
 
-use super::{back::BackStack, layout::SavedLayout, library::SharedSettings, navigation::Navigator, notices::NoticeList};
+use super::{back::BackStack, layout::QueueMode, library::SharedSettings, navigation::Navigator, notices::NoticeList};
 use crate::app_data::Settings;
 
 /// The pane that fills the screen.
@@ -94,34 +94,27 @@ impl Panes {
     }
 }
 
-/// Expands or collapses the queue, saving the choice, if it changes it.
-fn set_queue_expanded(mut expanded: Signal<bool>, expand: bool, settings: &SharedSettings, notices: NoticeList) {
-    if expand != expanded() {
-        expanded.set(expand);
-        SavedLayout::save_queue_expanded(settings.clone(), notices, expand);
-    }
-}
-
 /// Handles Back for the library that is open, after any popup: the content area goes back a page,
-/// and the sidebar's pane collapses the queue. Either does nothing if it can't.
-pub(super) fn use_library_back(queue_expanded: Signal<bool>) {
+/// and the sidebar's pane collapses the queue, whether it was expanded or hidden. Either does
+/// nothing if it can't.
+pub(super) fn use_library_back(queue_mode: Signal<QueueMode>) {
     let panes = use_context::<Panes>();
     let navigator = use_context::<Navigator>();
     let settings = use_context::<SharedSettings>();
     let notices = use_context::<NoticeList>();
     BackStack::use_handler(move |()| match panes.shown() {
         Pane::Content => navigator.back(),
-        Pane::Sidebar => set_queue_expanded(queue_expanded, false, &settings, notices),
+        Pane::Sidebar => QueueMode::Collapsed.choose(queue_mode, &settings, notices),
     });
 }
 
 /// The least distance, in pixels, that a swipe moves to count.
 const SWIPE_DISTANCE: f64 = 40.0;
 
-/// Swiping its children up expands the queue, and down collapses it, once the finger lifts. Its
-/// element takes no space of its own.
+/// Swiping its children up or down steps the queue's mode, once the finger lifts. Its element takes
+/// no space of its own.
 #[component]
-pub(super) fn QueueSwipe(expanded: Signal<bool>, children: Element) -> Element {
+pub(super) fn QueueSwipe(mode: Signal<QueueMode>, children: Element) -> Element {
     let mut start = use_signal(|| None::<(f64, f64)>);
     let settings = use_context::<SharedSettings>();
     let notices = use_context::<NoticeList>();
@@ -146,7 +139,7 @@ pub(super) fn QueueSwipe(expanded: Signal<bool>, children: Element) -> Element {
                 if down.abs() < SWIPE_DISTANCE || down.abs() < across.abs() {
                     return;
                 }
-                set_queue_expanded(expanded, down < 0.0, &settings, notices);
+                mode().swiped(down < 0.0).choose(mode, &settings, notices);
             },
             {children}
         }

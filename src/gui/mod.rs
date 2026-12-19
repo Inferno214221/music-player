@@ -53,7 +53,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{SavedLayout, SidebarWidth, WindowFit}, library::{LibraryDrag, LibrarySelection, LibrarySession, LibrarySwitch, SharedSettings}, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::Sorts};
+use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{QueueMode, SavedLayout, SidebarWidth, WindowFit}, library::{LibraryDrag, LibrarySelection, LibrarySession, LibrarySwitch, SharedSettings}, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::Sorts};
 #[cfg(desktop)]
 use self::window_geometry::{WindowGeometry, WindowTracker};
 
@@ -298,19 +298,23 @@ fn App() -> Element {
     use_effect(move || window().set_title(&window_title(switch.current().as_ref())));
     let library_drag = use_context_provider(LibraryDrag::new);
     let layout = use_context::<SavedLayout>();
-    // Whether the user chose to expand the queue, taking space from the now-playing panel. Its toggle
-    // is in the queue's header. A short window can override the choice without changing it.
-    let queue_chosen = use_signal(|| layout.queue_expanded);
+    // How much of the sidebar the user chose for the queue, such as expanding it to take space from
+    // the now-playing panel. Its toggle is in the queue's header. A short window can override the
+    // choice without changing it.
+    let queue_chosen = use_signal(|| layout.queue_mode);
     let sidebar_width = SidebarWidth::use_new(layout.sidebar_width);
     let fit = WindowFit::use_current(sidebar_width.chosen.into());
     // On phones, each pane fills the screen, so the queue follows the choice alone, and the panes
-    // are scrolled between.
+    // are scrolled between. Only phones hide the queue.
     #[cfg(desktop)]
-    let (class, queue_expanded) = (fit().class(), fit().queue_expanded(queue_chosen()));
+    let (class, queue_mode) = (
+        fit().class(),
+        if fit().queue_expanded(queue_chosen().expanded()) { QueueMode::Expanded } else { QueueMode::Collapsed },
+    );
     #[cfg(desktop)]
     let onscrollend = |_: ScrollEvent| {};
     #[cfg(not(desktop))]
-    let (class, queue_expanded) = ("app phone", queue_chosen());
+    let (class, queue_mode) = ("app phone", queue_chosen());
     #[cfg(not(desktop))]
     let onscrollend = {
         let panes = panes::Panes::use_new();
@@ -368,7 +372,7 @@ fn App() -> Element {
             onscrollend,
             match switch.current() {
                 Some(library) => rsx! {
-                    LibraryView { library, queue_expanded, queue_chosen, sidebar_width }
+                    LibraryView { library, queue_mode, queue_chosen, sidebar_width }
                 },
                 None => rsx! { LibrarySelection {} },
             }
@@ -381,8 +385,8 @@ fn App() -> Element {
 #[component]
 fn LibraryView(
     library: LibrarySession,
-    queue_expanded: bool,
-    queue_chosen: Signal<bool>,
+    queue_mode: QueueMode,
+    queue_chosen: Signal<QueueMode>,
     sidebar_width: SidebarWidth,
 ) -> Element {
     Artwork::use_handler(Source::Library, Arc::clone(&library.root), Some(library.thumbnails.clone()));
@@ -411,24 +415,24 @@ fn LibraryView(
     use_context_provider(|| Navigator::new(library.tab));
     #[cfg(not(desktop))]
     panes::use_library_back(queue_chosen);
-    let sidebar_class = if queue_expanded { "sidebar queue-expanded" } else { "sidebar" };
-    // On phones, swiping the panel expands or collapses the queue.
+    let queue_expanded = queue_mode.expanded();
+    // On phones, swiping the panel steps the queue's mode.
     #[cfg(desktop)]
     let now_playing = rsx! { NowPlaying { queue_expanded } };
     #[cfg(not(desktop))]
     let now_playing = rsx! {
-        panes::QueueSwipe { expanded: queue_chosen, NowPlaying { queue_expanded } }
+        panes::QueueSwipe { mode: queue_chosen, NowPlaying { queue_expanded } }
     };
 
     rsx! {
-        aside { class: sidebar_class,
+        aside { class: queue_mode.sidebar_class(),
             div {
                 class: "sidebar-edge",
                 title: "Resize",
                 onmousedown: move |_| sidebar_width.start(),
             }
             {now_playing}
-            QueueList { expanded: queue_chosen }
+            QueueList { mode: queue_chosen }
         }
         // Made again after a rescan, so that every page reads the library again. The pages that led
         // to the current one are kept, by the navigator. It's a list of one, as only a list's keys

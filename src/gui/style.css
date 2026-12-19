@@ -433,6 +433,7 @@ input[type="range"] {
    centre is by less than its radius, so the ball covers its end when shown. */
 .seek input[type="range"] {
     --ball: 12px;
+    --bar: 4px;
     -webkit-appearance: none;
     appearance: none;
     height: var(--ball);
@@ -440,8 +441,8 @@ input[type="range"] {
 }
 
 .seek input[type="range"]::-webkit-slider-runnable-track {
-    height: 4px;
-    border-radius: 2px;
+    height: var(--bar);
+    border-radius: calc(var(--bar) / 2);
     background: linear-gradient(
         to right,
         var(--inf-white3) calc(100% * var(--progress, 0)),
@@ -455,7 +456,7 @@ input[type="range"] {
     width: var(--ball);
     height: var(--ball);
     /* Centred on the track. */
-    margin-top: calc((4px - var(--ball)) / 2);
+    margin-top: calc((var(--bar) - var(--ball)) / 2);
     border-radius: 50%;
     background-color: var(--inf-white3);
     opacity: 0;
@@ -1726,6 +1727,52 @@ input[type="range"] {
 /* The cover shrinks into the single row as the queue expands, and grows back as it collapses. */
 .app.phone .cover-frame {
     transition: width 0.2s ease;
+}
+
+/* Hidden: only the queue's header, at the bottom, with the full panel centred in the space above
+   it, larger, as it's all that's shown. If it's taller than the space, it scrolls from its top. */
+.app.phone .queue-hidden .now-playing {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    justify-content: safe center;
+    gap: 12px;
+}
+
+.app.phone .queue-hidden .now-playing > * {
+    flex-shrink: 0;
+}
+
+.app.phone .queue-hidden .queue {
+    flex: none;
+    overflow: hidden;
+}
+
+.app.phone .queue-hidden .entry,
+.app.phone .queue-hidden .queue-end {
+    display: none;
+}
+
+.app.phone .queue-hidden .track-info .title {
+    font-size: 1.5em;
+}
+
+.app.phone .queue-hidden .track-info .detail {
+    font-size: 1.15em;
+}
+
+.app.phone .queue-hidden .buttons button {
+    font-size: 2.2em;
+    padding: 10px 16px;
+}
+
+.app.phone .queue-hidden .seek input[type="range"] {
+    --ball: 18px;
+    --bar: 6px;
+}
+
+.app.phone .queue-hidden .seek .time {
+    font-size: 1em;
 }
 
 /* The tabs are at the bottom, within reach, with the sort menus on their own row just above. */
