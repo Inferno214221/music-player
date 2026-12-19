@@ -158,12 +158,17 @@ fn SeekBar() -> Element {
 
     let length = state.read().current_track().map(|track| *track.duration());
     let shown = dragging().unwrap_or(position()).min(length.unwrap_or_default());
+    // How much of the bar is filled, which the stylesheet draws, as it draws the bar itself.
+    let progress = length
+        .filter(|length| !length.is_zero())
+        .map_or(0.0, |length| shown.as_secs_f64() / length.as_secs_f64());
 
     rsx! {
         div { class: "seek",
             span { class: "time", {format_time(shown)} }
             input {
                 r#type: "range",
+                style: "--progress: {progress}",
                 min: 0,
                 max: millis(length.unwrap_or_default()),
                 value: millis(shown),

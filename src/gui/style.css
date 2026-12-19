@@ -425,6 +425,53 @@ input[type="range"] {
     min-width: 0;
 }
 
+/* Drawn here, rather than by the webview, so that its ball can be hidden until it is hovered, or
+   dragged where nothing hovers. The fill is the part played, which differs from where the ball's
+   centre is by less than its radius, so the ball covers its end when shown. */
+.seek input[type="range"] {
+    --ball: 12px;
+    -webkit-appearance: none;
+    appearance: none;
+    height: var(--ball);
+    background: transparent;
+}
+
+.seek input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(
+        to right,
+        var(--inf-white3) calc(100% * var(--progress, 0)),
+        var(--inf-grey5) 0
+    );
+}
+
+.seek input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: var(--ball);
+    height: var(--ball);
+    /* Centred on the track. */
+    margin-top: calc((4px - var(--ball)) / 2);
+    border-radius: 50%;
+    background-color: var(--inf-white3);
+    opacity: 0;
+}
+
+.seek input[type="range"]:enabled:active::-webkit-slider-thumb {
+    opacity: 1;
+}
+
+@media (hover: hover) {
+    .seek input[type="range"]:enabled:hover::-webkit-slider-thumb {
+        opacity: 1;
+    }
+}
+
+.seek input[type="range"]:disabled::-webkit-slider-runnable-track {
+    opacity: 0.5;
+}
+
 /* An icon naming the setting beside it, such as the volume's. */
 .setting-label {
     display: flex;
