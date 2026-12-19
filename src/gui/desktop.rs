@@ -5,9 +5,9 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use tokio::sync::mpsc;
-#[cfg(desktop)]
-use tokio::sync::watch;
+#[cfg(not(desktop))]
+use tokio::sync::oneshot;
+use tokio::sync::{mpsc, watch};
 
 use super::{Session, cover_choice::CoverChoice, notices::NoticeList};
 #[cfg(not(desktop))]
@@ -24,11 +24,31 @@ use super::{
     webview::{WindowCloseBehaviour, tao::event::{Event, WindowEvent}, use_wry_event_handler, window},
     window_geometry::WindowTracker,
 };
-use crate::platform::{AppRequest, MediaControls, SystemMediaControls};
+use crate::{
+    artwork::{CoverCache, CoverSource},
+    platform::{AppRequest, MediaControls, SystemMediaControls},
+    player::Player,
+};
 #[cfg(desktop)]
 use crate::platform::{SystemTray, Tray};
 
-/// Connects the media controls, which send what they ask of the app to `requests`.
+/// Connects the media controls, which send what they ask of the app to `requests`, and runs them
+/// until the player stops. Returns why they failed, if they did.
+async fn run_media_controls(
+    player: &Player,
+    cover_source: watch::Receiver<CoverSource>,
+    covers: CoverCache,
+    requests: mpsc::UnboundedSender<AppRequest>,
+) -> Result<(), String> {
+    let controls = SystemMediaControls::connect(player, cover_source, covers, requests)
+        .await
+        .map_err(|error| format!("can't connect media controls: {error}"))?;
+    controls.run().await.map_err(|error| format!("media controls: {error}"))
+}
+
+/// Connects the media controls, on Dioxus's runtime, which `hidden_frames.js` keeps running while
+/// the window is hidden.
+#[cfg(desktop)]
 fn spawn_media_controls(
     session: &Session,
     cover_choice: &CoverChoice,
@@ -37,17 +57,48 @@ fn spawn_media_controls(
 ) {
     let (session, cover_source) = (session.clone(), cover_choice.subscribe());
     spawn(async move {
-        let (player, covers) = (&session.player, session.covers.clone());
-        match SystemMediaControls::connect(player, cover_source, covers, requests).await {
-            Ok(controls) => if let Err(error) = controls.run().await {
-                notices.error(format!("media controls: {error}"));
-            },
-            Err(error) => notices.error(format!("can't connect media controls: {error}")),
+        let covers = session.covers.clone();
+        if let Err(error) = run_media_controls(&session.player, cover_source, covers, requests).await {
+            notices.error(error);
         }
     });
 }
 
-/// Connects the media controls, for as long as the component exists. What they ask of the app is
+/// Connects the media controls, on a thread with a runtime of its own. Dioxus runs no tasks while
+/// the WebView hasn't applied its last edits, which it may not for minutes while the screen is off,
+/// and the notification would fall behind meanwhile. Only a failure is passed back to Dioxus.
+#[cfg(not(desktop))]
+fn spawn_media_controls(
+    session: &Session,
+    cover_choice: &CoverChoice,
+    mut notices: NoticeList,
+    requests: mpsc::UnboundedSender<AppRequest>,
+) {
+    let (player, covers, cover_source) =
+        (session.player.clone(), session.covers.clone(), cover_choice.subscribe());
+    let (failed, failure) = oneshot::channel();
+    let spawned = std::thread::Builder::new().name("media-controls".to_owned()).spawn(move || {
+        let result = match tokio::runtime::Builder::new_current_thread().build() {
+            Ok(runtime) => runtime.block_on(run_media_controls(&player, cover_source, covers, requests)),
+            Err(error) => Err(format!("can't start the media controls: {error}")),
+        };
+        if let Err(error) = result {
+            // Nothing is told if the app has gone.
+            let _ = failed.send(error);
+        }
+    });
+    if let Err(error) = spawned {
+        notices.error(format!("can't start the media controls: {error}"));
+        return;
+    }
+    spawn(async move {
+        if let Ok(error) = failure.await {
+            notices.error(error);
+        }
+    });
+}
+
+/// Connects the media controls, which run until the player stops. What they ask of the app is
 /// ignored, as there's no window to raise, and Android ends the app itself. The position is saved
 /// whenever the app is suspended, as Android may end it at any time afterwards.
 #[cfg(not(desktop))]
