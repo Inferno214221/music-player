@@ -1759,10 +1759,6 @@ input[type="range"] {
     transition: font-size 0.2s ease;
 }
 
-.app.phone .buttons {
-    transition: gap 0.2s ease;
-}
-
 .app.phone .buttons button {
     transition: font-size 0.2s ease, padding 0.2s ease;
 }
@@ -1772,13 +1768,14 @@ input[type="range"] {
 }
 
 /* Hidden: only the queue's header, at the bottom, with the full panel centred in the space above
-   it, larger, as it's all that's shown. If it's taller than the space, it scrolls from its top. */
+   it, larger and further apart, as it's all that's shown. If it's taller than the space, it
+   scrolls from its top. */
 .app.phone .queue-hidden .now-playing {
     flex-grow: 1;
     min-height: 0;
     overflow-y: auto;
     justify-content: safe center;
-    gap: 12px;
+    gap: 20px;
 }
 
 .app.phone .queue-hidden .now-playing > * {
@@ -1790,11 +1787,6 @@ input[type="range"] {
     flex-grow: 0;
     flex-basis: auto;
     overflow: hidden;
-}
-
-/* More space between the larger buttons. */
-.app.phone .queue-hidden .buttons {
-    gap: 8px;
 }
 
 .app.phone .queue-hidden .entry,
