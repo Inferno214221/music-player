@@ -1729,10 +1729,52 @@ input[type="range"] {
     transition: width 0.2s ease;
 }
 
+/* The seek bar's sizes, registered so that they can be animated. */
+@property --ball {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 12px;
+}
+
+@property --bar {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 4px;
+}
+
+/* As the queue is hidden or shown again, the panel and the queue grow and shrink, and what's larger
+   while it's hidden grows or shrinks, at the cover's pace. The queue's height is animated to and
+   from its header's, which is a keyword. */
+.app.phone .sidebar {
+    interpolate-size: allow-keywords;
+}
+
+.app.phone .now-playing,
+.app.phone .queue {
+    transition: flex-grow 0.2s ease, flex-basis 0.2s ease, gap 0.2s ease;
+}
+
+.app.phone .track-info > div,
+.app.phone .seek .time {
+    transition: font-size 0.2s ease;
+}
+
+.app.phone .buttons {
+    transition: gap 0.2s ease;
+}
+
+.app.phone .buttons button {
+    transition: font-size 0.2s ease, padding 0.2s ease;
+}
+
+.app.phone .seek input[type="range"] {
+    transition: --ball 0.2s ease, --bar 0.2s ease;
+}
+
 /* Hidden: only the queue's header, at the bottom, with the full panel centred in the space above
    it, larger, as it's all that's shown. If it's taller than the space, it scrolls from its top. */
 .app.phone .queue-hidden .now-playing {
-    flex: 1;
+    flex-grow: 1;
     min-height: 0;
     overflow-y: auto;
     justify-content: safe center;
@@ -1743,9 +1785,16 @@ input[type="range"] {
     flex-shrink: 0;
 }
 
+/* As tall as its header, the only part shown. */
 .app.phone .queue-hidden .queue {
-    flex: none;
+    flex-grow: 0;
+    flex-basis: auto;
     overflow: hidden;
+}
+
+/* More space between the larger buttons. */
+.app.phone .queue-hidden .buttons {
+    gap: 8px;
 }
 
 .app.phone .queue-hidden .entry,
