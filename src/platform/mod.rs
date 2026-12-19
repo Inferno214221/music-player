@@ -34,6 +34,10 @@ pub type SystemPickers = android::DocumentPickers;
 /// Android's Back, which the app handles rather than closing.
 #[cfg(target_os = "android")]
 pub use android::back_presses;
+/// Sends Rust's warnings, errors and panics to Android's log, which `adb logcat` shows, as Android
+/// drops what's written to stdout and stderr.
+#[cfg(target_os = "android")]
+pub use android::install_logging;
 
 /// Something asked of the app or its window. Playback is controlled without the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

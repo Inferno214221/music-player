@@ -104,6 +104,8 @@ impl Args {
 }
 
 fn main() -> Result<()> {
+    #[cfg(not(desktop))]
+    music_player::platform::install_logging();
     // Android loads the app as a library, without a command line, so reading one crashes.
     #[cfg(desktop)]
     let args = Args::parse(env::args().skip(1))?;

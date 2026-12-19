@@ -222,6 +222,28 @@ pub fn notify(level: i32, summary: &str, body: Option<&str>) -> Result<(), Strin
     posted.then_some(()).ok_or_else(|| "notifications aren't allowed".to_owned())
 }
 
+/// How serious a line in Android's log is, as `android.util.Log` numbers them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogPriority {
+    Debug = 3,
+    Info = 4,
+    Warn = 5,
+    Error = 6,
+}
+
+/// Writes a line to Android's log, which `adb logcat` shows, under the app's tag. Android's own
+/// class is found by name, as framework classes can be from any thread.
+pub fn log(priority: LogPriority, message: &str) -> Result<(), String> {
+    const TAG: &str = "music-player";
+    call(|env, _| {
+        let (tag, message) = (env.new_string(TAG)?, env.new_string(message)?);
+        let args = [JValue::Int(priority as i32), JValue::Object(&tag), JValue::Object(&message)];
+        let signature = "(ILjava/lang/String;Ljava/lang/String;)I";
+        env.call_static_method("android/util/Log", "println", signature, &args)?;
+        Ok(())
+    })
+}
+
 /// Calls a static method of `RustBridge`, from any thread.
 fn call<T>(f: impl FnOnce(&mut JNIEnv, &JClass) -> JniResult<T>) -> Result<T, String> {
     let bridge = BRIDGE.get().ok_or("Kotlin hasn't registered the bridge")?;
