@@ -635,6 +635,7 @@ Not reused:
     - No mug fallback: an artist without a mug shows the placeholder, in the Artists grid and on their songs page, rather than their icon or stylised name. (done 2026-12-17)
     - Double stop: two Stops through MPRIS within 500 ms, such as a double press of the media key, quit the app. The first still stops, and a third starts a new pair. MPRIS can't tell a key from another client, such as a desktop widget, so theirs count too, but the app's own Stop button doesn't. Desktop only. (done 2026-12-17)
     - No default tracklist: an album without one is no longer reported as a problem, so it gets no warning. Every track is still used in its place. (done 2026-12-17)
+    - Long words: the titles that wrap, from milestone 18's wrapping step, break a word too long for the line anywhere, through `overflow-wrap: anywhere`, rather than letting it overflow. They break without a hyphen, as WebKitGTK only hyphenates with dictionaries in `/usr/share/hyphen`, which NixOS doesn't have, and soft hyphens added by the app would split ordinary words too. (done 2026-12-19)
 20. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
