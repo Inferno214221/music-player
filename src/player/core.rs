@@ -440,6 +440,9 @@ impl<O: Output> Core<O> {
                     Ok(source) => self.playing = Some(source),
                     Err(error) => {
                         (self.notify)(Notice::Seek { error: error.to_string() });
+                        // So that whatever showed the position sought, such as a seek bar, shows
+                        // the position again, which hasn't changed.
+                        self.seeks += 1;
                         return;
                     },
                 }

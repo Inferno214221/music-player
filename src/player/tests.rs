@@ -26,6 +26,8 @@ struct FakeState {
     released: usize,
     /// Whether reopening fails, as though there were no device.
     no_device: bool,
+    /// Whether starting a track fails, as though it couldn't be decoded.
+    undecodable: bool,
 }
 
 /// An output in which time only passes when a test says so.
@@ -69,6 +71,9 @@ impl Output for FakeOutput {
         position: Duration,
         paused: bool,
     ) -> Result<SourceId, OutputError> {
+        if self.0.borrow().undecodable {
+            return Err(OutputError::Decode("undecodable".to_owned()));
+        }
         let source = self.source(audio)?;
         let mut state = self.0.borrow_mut();
         let id = source.id;
@@ -449,6 +454,18 @@ fn seeks_within_the_track() {
     player.finish();
     player.assert_playing("X2", Some("X3"));
     assert_eq!(player.core.position(), Duration::ZERO);
+}
+
+#[test]
+fn a_failed_seek_keeps_the_position_and_counts_as_a_seek() {
+    let mut player = Player::playing();
+    player.play_to(500);
+    let seeks = player.core.state().seeks;
+    player.output.0.borrow_mut().undecodable = true;
+    player.send(Command::Seek(Duration::from_millis(1500)));
+    assert_eq!(player.core.position(), Duration::from_millis(500));
+    assert_eq!(player.core.state().seeks, seeks + 1);
+    assert!(matches!(player.notices.lock().unwrap().as_slice(), [Notice::Seek { .. }]));
 }
 
 #[test]

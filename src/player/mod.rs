@@ -117,7 +117,8 @@ pub struct PlayerState {
     pub queue: Arc<Queue>,
     pub paused: bool,
     pub volume: Volume,
-    /// Increases whenever the position changes by other than playing the current track.
+    /// Increases whenever the position changes by other than playing the current track, and whenever
+    /// a seek fails, so that whatever showed the position sought shows the position again.
     pub seeks: u64,
     /// Increases whenever a play is added to the history.
     pub recorded: u64,
