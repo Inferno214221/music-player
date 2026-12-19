@@ -241,6 +241,16 @@ input[type="range"] {
     min-width: 0;
 }
 
+/* Titles that wrap break a word that is too long for the line anywhere, rather than overflowing. */
+.entry-title,
+.queue-track-title,
+.history-title,
+.track-title,
+.popup-row-name,
+.library-name {
+    overflow-wrap: anywhere;
+}
+
 .entry-title,
 .entry-detail {
     overflow: hidden;
