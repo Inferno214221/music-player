@@ -171,7 +171,11 @@ pub(super) fn loaded<T>(
     show: impl FnOnce(&T) -> Element,
 ) -> Element {
     match rows {
-        None => rsx! { div { class: "status", "Loading..." } },
+        None => rsx! {
+            div { class: "loading", role: "status", aria_label: "Loading",
+                div { class: "spinner" }
+            }
+        },
         Some(Err(error)) => rsx! { div { class: "status", {sentence_case(&error.to_string())} } },
         Some(Ok(rows)) => show(rows),
     }
