@@ -87,7 +87,7 @@ fn TrackInfo() -> Element {
 }
 
 /// Previous, play or pause, and next. If `full`, stop is before them and the settings toggle after,
-/// to balance the row.
+/// to balance the row, as `side` buttons.
 #[component]
 fn Buttons(full: bool, settings_shown: Signal<bool>) -> Element {
     let remote = use_context::<Remote>();
@@ -98,6 +98,7 @@ fn Buttons(full: bool, settings_shown: Signal<bool>) -> Element {
         div { class: "buttons",
             if full {
                 button {
+                    class: "side",
                     title: "Stop",
                     onclick: move |_| remote.send(Command::Stop),
                     ThemeIcon { icon: Icon::Stop }
@@ -130,7 +131,7 @@ fn Buttons(full: bool, settings_shown: Signal<bool>) -> Element {
 fn SettingsToggle(shown: Signal<bool>) -> Element {
     rsx! {
         button {
-            class: if shown() { "open" },
+            class: if shown() { "side open" } else { "side" },
             title: if shown() { "Hide Settings" } else { "Show Settings" },
             onclick: move |_| shown.toggle(),
             ThemeIcon { icon: Icon::Settings }

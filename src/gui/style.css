@@ -1853,7 +1853,12 @@ input[type="range"] {
     font-size: 1.15em;
 }
 
-.app.phone .queue-hidden .buttons button {
+/* Stop and the settings toggle stay as they are when collapsed, centred beside the others. */
+.app.phone .queue-hidden .buttons {
+    align-items: center;
+}
+
+.app.phone .queue-hidden .buttons button:not(.side) {
     font-size: 2.2em;
     padding: 10px 16px;
 }
