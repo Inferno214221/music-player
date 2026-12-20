@@ -127,6 +127,7 @@ pub(super) fn ArtistPage(dir: ArtistDir) -> Element {
                             ArtworkImage {
                                 path: artist.icon().map(|name| name.to_path_buf()),
                                 class: "stylised-name",
+                                sized_by_image: true,
                                 fallback: rsx! { h1 { "{artist.name()}" } },
                             }
                         }

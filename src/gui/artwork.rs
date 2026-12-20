@@ -173,12 +173,37 @@ impl Artwork {
     }
 }
 
+/// What an image with thumbnails is served at, once it has measured itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Fit {
+    Thumbnail(ThumbnailSize),
+    /// Shown larger than every thumbnail.
+    Original,
+}
+
+impl Fit {
+    /// The fit for an image shown `pixels` wide or tall, along its longer side, in CSS pixels.
+    fn of(pixels: f64) -> Self {
+        ThumbnailSize::fitting(pixels * window().scale_factor()).map_or(Fit::Original, Fit::Thumbnail)
+    }
+
+    fn url(self, original: &str) -> String {
+        match self {
+            Fit::Thumbnail(size) => Artwork::sized_url(original, size),
+            Fit::Original => original.to_owned(),
+        }
+    }
+}
+
 /// An image, from its path relative to its source's directory, which is the library unless given.
 /// Without one, or if it can't be loaded, this is the fallback, or else a placeholder.
 ///
-/// If its source has thumbnails, the image measures itself, and its thumbnail at that size is
-/// loaded out of sight, replacing the original once it has loaded. `full_size` turns this off, for
-/// images that are shown so large that a thumbnail wouldn't be smaller.
+/// If its source has thumbnails, the image measures itself, and gets its thumbnail at that size.
+/// Its box is sized by CSS, so it's measured before anything is loaded, and the first image asked
+/// for is the thumbnail. An image whose box is `sized_by_image` can't be measured until it has
+/// loaded, so it shows the original first. Once the image has loaded, one of another size, such as
+/// after the window is resized, is loaded out of sight and replaces it once loaded. `full_size`
+/// turns thumbnails off, for images that are shown so large that a thumbnail wouldn't be smaller.
 ///
 /// An image that can be replaced should have a `version` that changes with it, such as when it was
 /// modified, as the webview would otherwise show the old image from its cache.
@@ -190,12 +215,13 @@ pub(super) fn ArtworkImage(
     #[props(default)] source: Source,
     version: Option<u64>,
     #[props(default)] full_size: bool,
+    #[props(default)] sized_by_image: bool,
 ) -> Element {
     // The URL that failed, so that another one is tried.
     let mut failed = use_signal(|| None::<String>);
-    // The thumbnail's size, once the image has been measured, unless the original is needed.
-    let mut size = use_signal(|| None::<ThumbnailSize>);
-    // The original's URL, and that of a thumbnail of it that has loaded.
+    // What the image is served at, once it has been measured.
+    let mut fit = use_signal(|| None::<Fit>);
+    // The original's URL, and that of the image shown for it once it has loaded.
     let mut loaded = use_signal(|| None::<(String, String)>);
     let has_thumbnails = source.has_thumbnails() && !full_size;
     let url = path.map(|path| {
@@ -208,26 +234,42 @@ pub(super) fn ArtworkImage(
     });
     match (url.filter(|url| failed.read().as_ref() != Some(url)), fallback) {
         (Some(url), _) => {
-            let thumbnail = size().filter(|_| has_thumbnails).map(|size| Artwork::sized_url(&url, size));
-            // A thumbnail of another size stays until this one has loaded.
-            let shown = match (&thumbnail, &*loaded.read()) {
-                (Some(_), Some((original, loaded))) if *original == url => loaded.clone(),
-                _ => url.clone(),
+            // Nothing is asked for until the image has been measured, unless it can't be before
+            // it has loaded.
+            let wanted = match fit() {
+                _ if !has_thumbnails => Some(url.clone()),
+                Some(fit) => Some(fit.url(&url)),
+                None => sized_by_image.then(|| url.clone()),
             };
-            let loading = thumbnail.filter(|thumbnail| *thumbnail != shown)
-                .map(|thumbnail| (url.clone(), thumbnail));
+            // Once one has loaded, it stays until another size has.
+            let shown = match &*loaded.read() {
+                Some((original, loaded)) if *original == url => Some(loaded.clone()),
+                _ => wanted.clone(),
+            };
+            let loading = wanted.filter(|wanted| Some(wanted) != shown.as_ref())
+                .map(|wanted| (url.clone(), wanted));
             rsx! {
                 img {
                     class,
-                    src: shown,
+                    src: shown.clone(),
                     onresize: move |event: Event<ResizeData>| {
                         let Ok(shown_size) = event.get_border_box_size() else { return };
                         // It has no size before it is laid out.
                         let longer = shown_size.width.max(shown_size.height);
                         if has_thumbnails && longer > 0.0 {
-                            let fitting = ThumbnailSize::fitting(longer * window().scale_factor());
-                            if *size.peek() != fitting {
-                                size.set(fitting);
+                            let measured = Some(Fit::of(longer));
+                            if *fit.peek() != measured {
+                                fit.set(measured);
+                            }
+                        }
+                    },
+                    onload: {
+                        let (url, shown) = (url.clone(), shown.clone());
+                        move |_| {
+                            let Some(shown) = shown.clone() else { return };
+                            let now = Some((url.clone(), shown));
+                            if *loaded.peek() != now {
+                                loaded.set(now);
                             }
                         }
                     },
@@ -236,12 +278,12 @@ pub(super) fn ArtworkImage(
                         move |_| failed.set(Some(url.clone()))
                     },
                 }
-                if let Some((original, thumbnail)) = loading {
+                if let Some((original, wanted)) = loading {
                     img {
                         hidden: true,
-                        src: thumbnail.clone(),
-                        // If it fails, the original stays.
-                        onload: move |_| loaded.set(Some((original.clone(), thumbnail.clone()))),
+                        src: wanted.clone(),
+                        // If it fails, the one shown stays.
+                        onload: move |_| loaded.set(Some((original.clone(), wanted.clone()))),
                     }
                 }
             }

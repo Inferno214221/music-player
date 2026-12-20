@@ -390,6 +390,7 @@ fn artist_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
                         ArtworkImage {
                             path: artist.stylised_name().map(|name| name.to_path_buf()),
                             class: "set-stylised-name",
+                            sized_by_image: true,
                             fallback: rsx! { "{artist.name()}" },
                         }
                     }
