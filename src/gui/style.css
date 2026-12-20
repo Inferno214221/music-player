@@ -83,6 +83,12 @@ button:hover {
     -webkit-user-drag: none;
 }
 
+/* An image waiting to be measured, before its thumbnail is asked for, would otherwise be drawn as
+   a broken image. Hidden, it's still laid out, so that it can be measured. */
+img:not([src]) {
+    visibility: hidden;
+}
+
 input[type="range"] {
     accent-color: var(--inf-white3);
 }
