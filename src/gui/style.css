@@ -631,7 +631,7 @@ input[type="range"] {
     padding: 4px 8px;
     border: 1px solid #000;
     border-radius: 4px;
-    background-color: var(--inf-grey1);
+    background-color: var(--inf-grey4);
     color: inherit;
     font: inherit;
     -webkit-user-select: text;
@@ -1056,6 +1056,7 @@ input[type="range"] {
 .filter .new {
     margin-left: 8px;
     border: 1px solid #000;
+    background-color: var(--inf-grey4);
 }
 
 /* A playlist's image, which picks another when selected. */
