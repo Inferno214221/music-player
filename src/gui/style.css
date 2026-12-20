@@ -1907,6 +1907,11 @@ input[type="range"] {
     padding-bottom: 8px;
 }
 
+/* As tall as the other tabs' sort menus, rather than the tabs below them. */
+.app.phone .filter .tab {
+    padding: 8px 12px;
+}
+
 .app.phone .sort .direction,
 .app.phone .sort .search-toggle {
     width: 2.4em;
