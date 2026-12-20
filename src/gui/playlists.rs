@@ -13,7 +13,7 @@ use super::{
     navigation::{Navigator, Page, View},
     notices::NoticeList,
     popup::{Popup, PopupButtons, PopupError},
-    search::SearchField,
+    search::SearchControls,
     sidebar_playlist::SidebarPlaylist,
 };
 use crate::{
@@ -374,7 +374,7 @@ pub(super) fn PlaylistFilterControls() -> Element {
 
     rsx! {
         div { class: "sort filter",
-            SearchField {}
+            SearchControls {}
             for each in PlaylistFilter::ALL {
                 button {
                     key: "{each.label()}",

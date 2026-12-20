@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use super::{icons::{Icon, ThemeIcon}, library::LibrarySettings, notices::NoticeList, search::SearchField};
+use super::{icons::{Icon, ThemeIcon}, library::LibrarySettings, notices::NoticeList, search::SearchControls};
 use crate::{
     app_data::Settings,
     library::{AlbumKey, ArtistKey, SortBy, SortKey, Sorting},
@@ -188,7 +188,7 @@ fn SortControls<K: Label + std::fmt::Debug>(
     rsx! {
         div { class: "sort",
             if searched {
-                SearchField {}
+                SearchControls {}
             }
             span { class: "detail label", "Sort by" }
             SortChoice { sort: current.primary, keys, onchange: move |sort| choose(Part::Primary, sort) }

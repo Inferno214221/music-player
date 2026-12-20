@@ -91,6 +91,8 @@ icons! {
     Cover => "image-x-generic-symbolic", "▣";
     /// Closing the library, to return to the library selection screen.
     CloseLibrary => "folder-symbolic", "🗀";
+    /// Showing or hiding the search, on phones.
+    Search => "system-search-symbolic", "⌕";
 }
 
 impl Icon {

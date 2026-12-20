@@ -2,6 +2,8 @@
 
 use dioxus::prelude::*;
 
+#[cfg(not(desktop))]
+use super::icons::{Icon, ThemeIcon};
 use super::navigation::Navigator;
 
 /// Text that a grid's titles are searched for, ignoring case. Empty, it matches every title.
@@ -11,12 +13,23 @@ pub(super) struct Search {
     text: String,
     /// Lowercase, to compare with titles.
     lowercase: String,
+    /// Whether the field is shown. On phones, it's hidden until a button opens it, as it takes a
+    /// row of its own. Closed, nothing is searched for.
+    #[cfg(not(desktop))]
+    open: bool,
 }
 
 impl Search {
-    pub(super) fn new(text: String) -> Self {
-        let lowercase = text.trim().to_lowercase();
-        Search { text, lowercase }
+    #[cfg(test)]
+    fn new(text: String) -> Self {
+        let mut search = Search::default();
+        search.set_text(text);
+        search
+    }
+
+    pub(super) fn set_text(&mut self, text: String) {
+        self.lowercase = text.trim().to_lowercase();
+        self.text = text;
     }
 
     pub(super) fn text(&self) -> &str {
@@ -37,12 +50,56 @@ impl Search {
     pub(super) fn empty(&self, things: &str) -> String {
         format!("No {things} match \u{201c}{}\u{201d}.", self.text.trim())
     }
+
+    #[cfg(not(desktop))]
+    pub(super) fn is_open(&self) -> bool {
+        self.open
+    }
+
+    /// Shows the field, empty, or hides it, searching for nothing again.
+    #[cfg(not(desktop))]
+    pub(super) fn toggled(&self) -> Self {
+        Search { open: !self.open, ..Search::default() }
+    }
 }
 
-/// Searches the open tab's grid. Navigating clears it.
+/// Searches the open tab's grid. On desktops, it's always shown. On phones, a button shows and
+/// hides it. Navigating clears it, and hides it again.
 #[component]
-pub(super) fn SearchField() -> Element {
+pub(super) fn SearchControls() -> Element {
+    #[cfg(desktop)]
+    return rsx! { SearchField {} };
+
+    #[cfg(not(desktop))]
+    {
+        let navigator = use_context::<Navigator>();
+        let open = navigator.search().read().is_open();
+        rsx! {
+            if open {
+                SearchField {}
+            }
+            button {
+                class: if open { "search-toggle open" } else { "search-toggle" },
+                title: if open { "Hide the search" } else { "Search" },
+                onclick: move |_| navigator.toggle_search(),
+                ThemeIcon { icon: Icon::Search }
+            }
+        }
+    }
+}
+
+/// The field itself. On phones, it's only made once opened, so it takes focus, to type at once.
+#[component]
+fn SearchField() -> Element {
     let navigator = use_context::<Navigator>();
+    #[cfg(desktop)]
+    let onmounted = |_: MountedEvent| {};
+    #[cfg(not(desktop))]
+    let onmounted = |event: MountedEvent| {
+        spawn(async move {
+            _ = event.data().set_focus(true).await;
+        });
+    };
     rsx! {
         input {
             class: "search",
@@ -51,6 +108,7 @@ pub(super) fn SearchField() -> Element {
             title: "Show only those whose titles contain this",
             value: "{navigator.search().read().text()}",
             oninput: move |event| navigator.set_search(event.value()),
+            onmounted,
         }
     }
 }
@@ -75,5 +133,16 @@ mod tests {
             assert!(!search.is_active());
             assert!(search.matches("Anything"));
         }
+    }
+
+    #[cfg(not(desktop))]
+    #[test]
+    fn closing_clears_the_text() {
+        let opened = Search::default().toggled();
+        let mut typed = opened.clone();
+        typed.set_text("Some".to_owned());
+        assert!(typed.is_open() && typed.is_active());
+        let closed = typed.toggled();
+        assert!(!closed.is_open() && !closed.is_active());
     }
 }

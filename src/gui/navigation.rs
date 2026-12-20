@@ -79,7 +79,8 @@ pub(super) struct Navigator {
     /// How far each view in the history is scrolled, in the same order. Not a signal, as nothing
     /// is shown from it, so that scrolling doesn't show anything again.
     offsets: CopyValue<Vec<f64>>,
-    /// What the open tab's grid is searched for. Navigating anywhere, Back included, clears it.
+    /// What the open tab's grid is searched for. Navigating anywhere, Back included, clears it,
+    /// and on phones hides its field.
     search: Signal<Search>,
 }
 
@@ -98,7 +99,14 @@ impl Navigator {
     }
 
     pub(super) fn set_search(mut self, text: String) {
-        self.search.set(Search::new(text));
+        self.search.write().set_text(text);
+    }
+
+    /// Shows or hides the search field, which only phones hide.
+    #[cfg(not(desktop))]
+    pub(super) fn toggle_search(mut self) {
+        let toggled = self.search.peek().toggled();
+        self.search.set(toggled);
     }
 
     fn clear_search(mut self) {

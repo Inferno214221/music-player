@@ -1906,9 +1906,19 @@ input[type="range"] {
     padding-bottom: 8px;
 }
 
-.app.phone .sort .direction {
+.app.phone .sort .direction,
+.app.phone .sort .search-toggle {
     width: 2.4em;
     padding: 8px 0;
+}
+
+/* Shows and hides the search's row, at the start of the sort menus or playlist filter. */
+.app.phone .sort .search-toggle {
+    flex-shrink: 0;
+}
+
+.app.phone .sort .search-toggle.open {
+    background-color: var(--inf-grey4);
 }
 
 /* Filling the screen, as the panes do, which takes the place of its narrower width, so its padding
