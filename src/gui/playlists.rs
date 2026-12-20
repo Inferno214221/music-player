@@ -13,6 +13,7 @@ use super::{
     navigation::{Navigator, Page, View},
     notices::NoticeList,
     popup::{Popup, PopupButtons, PopupError},
+    search::SearchField,
     sidebar_playlist::SidebarPlaylist,
 };
 use crate::{
@@ -366,13 +367,14 @@ pub(super) fn count(count: usize, singular: &str) -> String {
     }
 }
 
-/// Chooses which kinds of playlist are shown, and creates new ones.
+/// Searches the playlists, chooses which kinds are shown, and creates new ones.
 #[component]
 pub(super) fn PlaylistFilterControls() -> Element {
     let PlaylistsTab { mut filter, mut creating } = use_context();
 
     rsx! {
         div { class: "sort filter",
+            SearchField {}
             for each in PlaylistFilter::ALL {
                 button {
                     key: "{each.label()}",
@@ -386,13 +388,14 @@ pub(super) fn PlaylistFilterControls() -> Element {
     }
 }
 
-/// Every List and Set that the filter shows, by name.
+/// Every List, Set and query that the filter shows and whose name matches the search, by name.
 #[component]
 pub(super) fn PlaylistGrid() -> Element {
     let navigator = use_context::<Navigator>();
     let item_menu = use_context::<ItemMenu>();
     let library_drag = use_context::<LibraryDrag>();
     let PlaylistsTab { filter, mut creating } = use_context();
+    let search = navigator.search();
     let changes = use_context::<PlaylistChanges>();
     let tiles = use_query(move || {
         changes.track();
@@ -406,10 +409,15 @@ pub(super) fn PlaylistGrid() -> Element {
             }
             {loaded(&tiles.read(), |tiles: &Vec<Tile>| {
                 let filter = filter();
-                let shown: Vec<&Tile> = tiles.iter().filter(|tile| filter.shows(tile)).collect();
+                let search = search.read();
+                let shown: Vec<&Tile> = tiles.iter()
+                    .filter(|tile| filter.shows(tile) && search.matches(tile.name()))
+                    .collect();
                 rsx! {
                     if shown.is_empty() {
-                        div { class: "status", {filter.empty()} }
+                        div { class: "status",
+                            if search.is_active() { {search.empty("playlists or queries")} } else { {filter.empty()} }
+                        }
                     }
                     div { class: "grid",
                         for tile in shown {

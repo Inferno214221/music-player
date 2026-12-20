@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use dioxus::{html::geometry::PixelsVector2D, prelude::*};
 
-use super::{library::LibrarySettings, notices::NoticeList};
+use super::{library::LibrarySettings, notices::NoticeList, search::Search};
 use crate::{app_data::Settings, model::{AlbumDir, ArtistDir}, playlist::PlaylistFile, query::QueryFile};
 
 /// A top-level page, chosen from the tabs.
@@ -79,12 +79,32 @@ pub(super) struct Navigator {
     /// How far each view in the history is scrolled, in the same order. Not a signal, as nothing
     /// is shown from it, so that scrolling doesn't show anything again.
     offsets: CopyValue<Vec<f64>>,
+    /// What the open tab's grid is searched for. Navigating anywhere, Back included, clears it.
+    search: Signal<Search>,
 }
 
 impl Navigator {
     /// Starts on a tab.
     pub(super) fn new(tab: Tab) -> Self {
-        Navigator { history: Signal::new(vec![View::Tab(tab)]), offsets: CopyValue::new(vec![0.0]) }
+        Navigator {
+            history: Signal::new(vec![View::Tab(tab)]),
+            offsets: CopyValue::new(vec![0.0]),
+            search: Signal::new(Search::default()),
+        }
+    }
+
+    pub(super) fn search(self) -> ReadSignal<Search> {
+        self.search.into()
+    }
+
+    pub(super) fn set_search(mut self, text: String) {
+        self.search.set(Search::new(text));
+    }
+
+    fn clear_search(mut self) {
+        if *self.search.peek() != Search::default() {
+            self.search.set(Search::default());
+        }
     }
 
     /// How far the current view is scrolled, or was when it was left, if it has just been returned
@@ -112,7 +132,13 @@ impl Navigator {
         }
     }
 
+    /// Opens a view from the current one. A searched grid is returned to unsearched, so it starts
+    /// at the top, as how far it was scrolled no longer applies.
     pub(super) fn open(mut self, view: View) {
+        if self.search.peek().is_active() {
+            self.scrolled(0.0);
+        }
+        self.clear_search();
         self.history.write().push(view);
         self.offsets.write().push(0.0);
     }
@@ -120,6 +146,7 @@ impl Navigator {
     /// Replaces the current view, such as with a playlist's new file once it is renamed, which
     /// starts at the top. A tab is never replaced.
     pub(super) fn replace(mut self, view: View) {
+        self.clear_search();
         let mut history = self.history.write();
         let mut offsets = self.offsets.write();
         if history.len() > 1 {
@@ -132,6 +159,7 @@ impl Navigator {
 
     /// Opens a tab, forgetting the history. The tab that is already open stays as it is scrolled.
     pub(super) fn open_tab(mut self, tab: Tab) {
+        self.clear_search();
         let view = View::Tab(tab);
         if *self.history.peek() != [view.clone()] {
             self.offsets.set(vec![0.0]);
@@ -141,6 +169,7 @@ impl Navigator {
 
     /// Returns to the previous view, which is scrolled as it was once it is shown again.
     pub(super) fn back(mut self) {
+        self.clear_search();
         let mut history = self.history.write();
         if history.len() > 1 {
             history.pop();

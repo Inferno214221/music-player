@@ -25,6 +25,7 @@ mod popup;
 mod queries;
 mod queue_list;
 mod sidebar_playlist;
+mod search;
 mod sorting;
 #[cfg(desktop)]
 mod window_geometry;

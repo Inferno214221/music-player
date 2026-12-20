@@ -11,9 +11,10 @@ use super::{
 };
 use crate::{library::Library, model::{Album, ArcStr, Artist}, queue::Enqueue};
 
-/// Every album artist, sorted as chosen.
+/// Every album artist whose name matches the search, sorted as chosen.
 #[component]
 pub(super) fn ArtistGrid() -> Element {
+    let search = use_context::<Navigator>().search();
     let sorting = use_context::<Sorts>().artists;
     let artists = use_query(move || {
         let sorting = sorting();
@@ -22,10 +23,18 @@ pub(super) fn ArtistGrid() -> Element {
 
     rsx! {
         Page {
-            {loaded(&artists.read(), |artists: &Vec<Artist>| rsx! {
-                div { class: "grid",
-                    for artist in artists {
-                        ArtistTile { key: "{artist.dir()}", artist: artist.clone() }
+            {loaded(&artists.read(), |artists: &Vec<Artist>| {
+                let search = search.read();
+                let shown: Vec<&Artist> =
+                    artists.iter().filter(|artist| search.matches(artist.name())).collect();
+                rsx! {
+                    if shown.is_empty() && search.is_active() {
+                        div { class: "status", {search.empty("artists")} }
+                    }
+                    div { class: "grid",
+                        for artist in shown {
+                            ArtistTile { key: "{artist.dir()}", artist: artist.clone() }
+                        }
                     }
                 }
             })}
@@ -57,9 +66,10 @@ pub(super) fn ArtistTile(artist: Artist) -> Element {
     }
 }
 
-/// Every album, sorted as chosen.
+/// Every album whose title matches the search, sorted as chosen.
 #[component]
 pub(super) fn AlbumGrid() -> Element {
+    let search = use_context::<Navigator>().search();
     let sorting = use_context::<Sorts>().albums;
     let albums = use_query(move || {
         let sorting = sorting();
@@ -68,13 +78,21 @@ pub(super) fn AlbumGrid() -> Element {
 
     rsx! {
         Page {
-            {loaded(&albums.read(), |albums: &Vec<(Album, Artist)>| rsx! {
-                div { class: "grid",
-                    for (album, artist) in albums {
-                        AlbumTile {
-                            key: "{album.dir()}",
-                            album: album.clone(),
-                            detail: artist.name().clone(),
+            {loaded(&albums.read(), |albums: &Vec<(Album, Artist)>| {
+                let search = search.read();
+                let shown: Vec<&(Album, Artist)> =
+                    albums.iter().filter(|(album, _)| search.matches(album.title())).collect();
+                rsx! {
+                    if shown.is_empty() && search.is_active() {
+                        div { class: "status", {search.empty("albums")} }
+                    }
+                    div { class: "grid",
+                        for (album, artist) in shown {
+                            AlbumTile {
+                                key: "{album.dir()}",
+                                album: album.clone(),
+                                detail: artist.name().clone(),
+                            }
                         }
                     }
                 }

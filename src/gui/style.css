@@ -622,17 +622,38 @@ input[type="range"] {
     padding: 4px 0;
 }
 
-/* About the width of the tabs and the sort menus together, with their labels. */
-@container tabs (max-width: 840px) {
+/* Searches the grid, at the start of its sort menus or playlist filter. */
+.sort .search {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    width: 160px;
+    padding: 4px 8px;
+    border: 1px solid #000;
+    border-radius: 4px;
+    background-color: var(--inf-grey1);
+    color: inherit;
+    font: inherit;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.sort .search:focus {
+    outline: 1px solid var(--inf-blue1);
+}
+
+/* The search's width more than before it was added: about the width of the tabs, the search and
+   the sort menus together, with their labels. */
+@container tabs (max-width: 1010px) {
     .sort .label {
         display: none;
     }
 }
 
-/* Somewhat wider than the tabs and the widest sort menus or playlist filters together, without
-   labels. Flexbox can't tell when they've wrapped, so narrower than this, the sort menus always
-   have their own row, and both rows are filled. */
-@container tabs (max-width: 740px) {
+/* Somewhat wider than the tabs, the search and the widest sort menus or playlist filters together,
+   without labels. Flexbox can't tell when they've wrapped, so narrower than this, the sort menus
+   always have their own row, and both rows are filled. */
+@container tabs (max-width: 910px) {
     .sort {
         flex-basis: 100%;
     }
@@ -641,10 +662,23 @@ input[type="range"] {
         flex: 1;
     }
 
-    .sort select {
+    .sort select,
+    .sort .search {
         flex: 1;
         width: auto;
         min-width: 0;
+    }
+}
+
+/* Too narrow for the search beside the sort menus or playlist filter, so it has a row of its own
+   above them. */
+@container tabs (max-width: 540px) {
+    .sort {
+        flex-wrap: wrap;
+    }
+
+    .sort .search {
+        flex-basis: 100%;
     }
 }
 
@@ -1866,7 +1900,8 @@ input[type="range"] {
     border-radius: 6px;
 }
 
-.app.phone .sort select {
+.app.phone .sort select,
+.app.phone .sort .search {
     padding-top: 8px;
     padding-bottom: 8px;
 }

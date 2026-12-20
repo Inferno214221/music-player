@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use super::{icons::{Icon, ThemeIcon}, library::LibrarySettings, notices::NoticeList};
+use super::{icons::{Icon, ThemeIcon}, library::LibrarySettings, notices::NoticeList, search::SearchField};
 use crate::{
     app_data::Settings,
     library::{AlbumKey, ArtistKey, SortBy, SortKey, Sorting},
@@ -120,7 +120,12 @@ impl Sorts {
 pub(super) fn ArtistSortControls() -> Element {
     let sorts = use_context::<Sorts>();
     rsx! {
-        SortControls::<ArtistKey> { sorting: sorts.artists, grid: SavedSorts::ARTISTS, keys: ArtistKey::ALL }
+        SortControls::<ArtistKey> {
+            sorting: sorts.artists,
+            grid: SavedSorts::ARTISTS,
+            keys: ArtistKey::ALL,
+            searched: true,
+        }
     }
 }
 
@@ -129,7 +134,12 @@ pub(super) fn ArtistSortControls() -> Element {
 pub(super) fn AlbumSortControls() -> Element {
     let sorts = use_context::<Sorts>();
     rsx! {
-        SortControls::<AlbumKey> { sorting: sorts.albums, grid: SavedSorts::ALBUMS, keys: AlbumKey::ALL }
+        SortControls::<AlbumKey> {
+            sorting: sorts.albums,
+            grid: SavedSorts::ALBUMS,
+            keys: AlbumKey::ALL,
+            searched: true,
+        }
     }
 }
 
@@ -146,12 +156,14 @@ pub(super) fn ArtistAlbumSortControls() -> Element {
     }
 }
 
-/// A primary and a secondary sort, from `keys`, each saved as it changes.
+/// A primary and a secondary sort, from `keys`, each saved as it changes, after a search field if
+/// the grid is `searched`.
 #[component]
 fn SortControls<K: Label + std::fmt::Debug>(
     sorting: Signal<Sorting<K>>,
     grid: &'static str,
     keys: &'static [K],
+    #[props(default)] searched: bool,
 ) -> Element {
     let settings = use_context::<LibrarySettings>();
     let mut notices = use_context::<NoticeList>();
@@ -175,6 +187,9 @@ fn SortControls<K: Label + std::fmt::Debug>(
 
     rsx! {
         div { class: "sort",
+            if searched {
+                SearchField {}
+            }
             span { class: "detail label", "Sort by" }
             SortChoice { sort: current.primary, keys, onchange: move |sort| choose(Part::Primary, sort) }
             span { class: "detail label", "then" }
