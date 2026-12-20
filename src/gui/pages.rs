@@ -326,7 +326,7 @@ pub(super) fn AlbumPage(dir: AlbumDir) -> Element {
                         if !tracklists.alternates().is_empty() {
                             nav { class: "tracklist-tabs",
                                 button {
-                                    class: if selected.read().is_none() { "tab open" } else { "tab" },
+                                    class: if selected.read().is_none() { "tracklist-tab open" } else { "tracklist-tab" },
                                     onclick: move |_| selected.set(None),
                                     oncontextmenu: item_menu.opener(Enqueue::Album(dir.clone())),
                                     {tracklists.default_name().map_or("Album", |name| name.as_str())}
@@ -334,7 +334,11 @@ pub(super) fn AlbumPage(dir: AlbumDir) -> Element {
                                 for alternate in tracklists.alternates() {
                                     button {
                                         key: "{alternate.path()}",
-                                        class: if selected.read().as_ref() == Some(alternate.path()) { "tab open" } else { "tab" },
+                                        class: if selected.read().as_ref() == Some(alternate.path()) {
+                                            "tracklist-tab open"
+                                        } else {
+                                            "tracklist-tab"
+                                        },
                                         onclick: {
                                             let path = alternate.path().clone();
                                             move |_| selected.set(Some(path.clone()))

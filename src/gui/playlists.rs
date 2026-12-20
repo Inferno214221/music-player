@@ -378,12 +378,12 @@ pub(super) fn PlaylistFilterControls() -> Element {
             for each in PlaylistFilter::ALL {
                 button {
                     key: "{each.label()}",
-                    class: if each == filter() { "tab open" } else { "tab" },
+                    class: if each == filter() { "choice open" } else { "choice" },
                     onclick: move |_| filter.set(each),
                     {each.label()}
                 }
             }
-            button { class: "tab new", title: "Create a playlist or query", onclick: move |_| creating.set(true), "New" }
+            button { class: "new", title: "Create a playlist or query", onclick: move |_| creating.set(true), "New" }
         }
     }
 }
