@@ -560,7 +560,8 @@ input[type="range"] {
     display: flex;
     /* The sort menus move below the tabs when they don't fit beside them, as set out further on. */
     flex-wrap: wrap;
-    gap: 4px;
+    /* Rows are as far apart as they are from the edges. */
+    gap: 6px 4px;
     padding: 6px;
     border-bottom: 1px solid #000;
     background-color: var(--inf-grey1);
