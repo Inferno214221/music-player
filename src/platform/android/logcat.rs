@@ -4,27 +4,20 @@
 use std::{io, panic, thread};
 
 use tracing::{Level, Metadata};
-use tracing_subscriber::{filter::Targets, fmt::MakeWriter, layer::SubscriberExt, util::SubscriberInitExt};
+use tracing_subscriber::fmt::MakeWriter;
 
 use super::bridge::{self, LogPriority};
 
 /// Sends warnings and errors from `tracing`, and panics, to Android's log. Called once, at startup.
 pub fn install() {
-    let filter = Targets::new()
-        .with_default(Level::WARN)
-        // Only logs a closed connection below warnings, which is needed to find why the app's view
-        // sometimes stops updating when the phone is unlocked. Kept only while that is investigated.
-        .with_target("dioxus_desktop::edits", Level::TRACE);
     // Fails only if a subscriber is already set, which is then left as it is.
     let _ = tracing_subscriber::fmt()
-        .with_max_level(Level::TRACE)
+        .with_max_level(Level::WARN)
         .with_ansi(false)
         // Android's log stamps each line itself.
         .without_time()
         .with_thread_names(true)
         .with_writer(Logcat)
-        .finish()
-        .with(filter)
         .try_init();
 
     let previous = panic::take_hook();
