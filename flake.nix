@@ -97,6 +97,26 @@
             [ -e "$out/$name" ] || ln -s "$icon" "$out/$name"
           done
         '';
+        # Every crate in `Cargo.lock`, for Android builds, which read them from here in place of
+        # crates.io, with tao patched by `patches/tao-0.34.8-android-wake.patch`. tao before 0.37.0
+        # can lose the wake-ups that tell Android's event loop to run Dioxus, freezing the app's view,
+        # and Dioxus 0.7 allows only tao 0.34. Source replacement, rather than a `[patch]`, keeps
+        # `Cargo.lock` the same as for desktop builds, which don't need the fix. See PLAN.md's
+        # milestone 19, "Android view freezing", for when to remove it.
+        androidCrates =
+          let
+            crates = pkgs.rustPlatform.importCargoLock { lockFile = ./Cargo.lock; };
+          in pkgs.runCommand "music-player-android-crates" { } ''
+            mkdir $out
+            for crate in ${crates}/*; do
+              ln -s "$(readlink "$crate")" "$out/$(basename "$crate")"
+            done
+            # Cargo only compares the checksum of the crate as a whole, from `Cargo.lock`, so the
+            # patched files can keep it.
+            rm $out/tao-0.34.8
+            cp -r --no-preserve=mode ${crates}/tao-0.34.8/ $out/tao-0.34.8
+            patch -d $out/tao-0.34.8 -p1 < ${./patches/tao-0.34.8-android-wake.patch}
+          '';
         # What building for Android needs, for the Android shell and its commands.
         androidInputs = [
           androidToolchain
@@ -143,10 +163,12 @@
         androidProfileCommands = profile:
           let
             suffix = if profile == "release" then "-release" else "";
-            # Builds the APK.
+            # Builds the APK, with the crates from `androidCrates`.
             build = androidCommand "android-build${suffix}" ''
               dx build --platform android --target aarch64-linux-android ${
-                if profile == "release" then "--release" else ""} "$@"
+                if profile == "release" then "--release" else ""} \
+                --cargo-args='--config source.crates-io.replace-with=\"android-crates\" --config source.android-crates.directory=\"${androidCrates}\"' \
+                "$@"
             '';
             # Installs the APK on the phone connected over USB, keeping the app's data.
             install = androidCommand "android-install${suffix}" ''

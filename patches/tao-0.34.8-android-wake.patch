@@ -1,0 +1,37 @@
+diff -ru a/src/platform_impl/android/mod.rs b/src/platform_impl/android/mod.rs
+--- a/src/platform_impl/android/mod.rs	2006-07-24 10:51:28.000000000 +0930
++++ b/src/platform_impl/android/mod.rs	2026-12-21 09:46:54.296095931 +1030
+@@ -292,17 +292,22 @@
+             }
+           }
+         }
+-        Some(EventSource::User) => {
+-          while let Ok(event) = self.receiver.try_recv() {
+-            call_event_handler!(
+-              event_handler,
+-              self.window_target(),
+-              control_flow,
+-              event::Event::UserEvent(event)
+-            );
+-          }
+-        }
+-        None => {}
++        Some(EventSource::User) | None => {}
++      }
++
++      // Backported from tao 0.37.0: the looper may report another event in place of a wake, losing
++      // it, so user events are run whatever woke the loop.
++      //
++      // > All return values may also imply ALOOPER_POLL_WAKE. If you call this in a loop,
++      // > you must treat all return values as if they also indicated ALOOPER_POLL_WAKE.
++      // > https://developer.android.com/ndk/reference/group/looper#alooper_pollonce
++      while let Ok(event) = self.receiver.try_recv() {
++        call_event_handler!(
++          event_handler,
++          self.window_target(),
++          control_flow,
++          event::Event::UserEvent(event)
++        );
+       }
+ 
+       call_event_handler!(
