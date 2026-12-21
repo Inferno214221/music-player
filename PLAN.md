@@ -649,7 +649,19 @@ Not reused:
       - tao 0.37.0 fixed it, by running user events whatever woke the loop, but Dioxus 0.7.10, the newest stable, allows only tao 0.34, as `^0.34.0` means below 0.35.0 before 1.0. Only Dioxus 0.8's alphas use tao 0.37, and an alpha isn't wanted.
       - So the fix is backported to tao 0.34.8, as `patches/tao-0.34.8-android-wake.patch`, rather than a copy of tao, so that the repository holds no more of tao's code than the change. The flake applies it, to `androidCrates`, every crate in `Cargo.lock` vendored by Nix, which the Android build commands give Cargo in place of crates.io, through dx's `--cargo-args`. That source replacement, rather than a `[patch]`, keeps `Cargo.lock` the same for desktop builds, which don't need the fix and use tao from crates.io as before.
       - Remove the patch, `androidCrates` and the `--cargo-args` once the app moves to a Dioxus that uses tao 0.37.0 or newer, such as Dioxus 0.8 once it's stable. If Dioxus 0.7 gets a release allowing a fixed tao first, that does too. Until then, if `Cargo.lock` moves tao off 0.34.8, the patch has to be remade for that version, and the crate's directory in the flake renamed.
-20. **Windows support**: the app running on Windows, through WebView2. Covers:
+20. **Generated playlist images**: a playlist or query without an image of its own gets one made from its contents, a 2×2 grid of their covers, combined in Rust with `image` and saved, so that the Playlists tab only reads a file, as now, rather than reading every playlist and running every query. Decided 2026-12-21:
+    - The covers are those of the first four distinct albums, in order: a List's entries as listed, a Set's in library order, and a query's results as returned. Tracks, whether in a playlist or a query's results, use their albums' covers.
+    - Albums without a cover, and missing entries, are skipped, and the next album is used instead.
+    - With four covers, they fill the grid. With one, the image is just that cover. With two or three, the grid's remaining cells are the placeholder image.
+    - The image is only made again when the playlist is edited, or the query is run, rather than whenever it's shown.
+    - A chosen image always takes the generated one's place. Choosing one deletes the generated image.
+
+    Still to decide:
+    - Whether a query whose results are artists uses their mugs, or gets no generated image.
+    - Where generated images are kept, at what size and in what format, and whether they are thumbnailed like covers.
+    - Whether removing a chosen image generates one straight away, or only at the next edit or run.
+    - Whether an edit that leaves the first four albums unchanged still remakes the image.
+21. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
     - The tray through Dioxus's `tray-icon`, which gets clicks on Windows.
