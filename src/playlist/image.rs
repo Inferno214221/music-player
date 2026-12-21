@@ -5,7 +5,84 @@ use std::{fs, io, path::{Path, PathBuf}};
 use image::ImageResult;
 
 use super::PlaylistError;
-use crate::artwork::CoverGrid;
+use crate::{artwork::CoverGrid, model::ArcStr};
+
+/// A generated image to make for a playlist or query, from its covers. Making one takes a while, so
+/// it's asked for while the library is in use, and made once it's free.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImageRequest {
+    /// The playlist's or query's file, which the image is beside.
+    file: PathBuf,
+    stem: ArcStr,
+    grid: CoverGrid,
+}
+
+impl ImageRequest {
+    pub(crate) fn new(file: PathBuf, stem: ArcStr, grid: CoverGrid) -> Self {
+        ImageRequest { file, stem, grid }
+    }
+
+    /// Whether it's for the same image as `other`, which it replaces.
+    fn is_for_same(&self, other: &Self) -> bool {
+        self.file == other.file
+    }
+
+    /// Makes the image, within the library at `root`, returning whether it changed. If the file
+    /// was renamed or deleted since, there's no image to make, as its own would be left behind.
+    fn make(&self, root: &Path) -> ImageResult<bool> {
+        let Some(dir) = self.file.parent().filter(|_| self.file.is_file()) else {
+            return Ok(false);
+        };
+        ImageBeside::new(dir.to_path_buf(), &self.stem).generate(&self.grid, root)
+    }
+}
+
+/// The generated images that have been asked for, at most one for each file, the latest.
+#[derive(Debug, Default)]
+pub struct ImageRequests(Vec<ImageRequest>);
+
+impl ImageRequests {
+    /// Asks for an image, replacing any earlier request for it.
+    pub fn push(&mut self, request: ImageRequest) {
+        self.0.retain(|earlier| !earlier.is_for_same(&request));
+        self.0.push(request);
+    }
+
+    /// Asks for every image of `later`, which replace any earlier requests for them.
+    pub fn extend(&mut self, later: ImageRequests) {
+        for request in later.0 {
+            self.push(request);
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The images that each request's image is made from, by its file's name, in order.
+    #[cfg(test)]
+    pub(crate) fn images(&self) -> Vec<(String, Vec<&str>)> {
+        self.0.iter()
+            .map(|request| {
+                let file = request.file.file_name().unwrap().to_string_lossy().into_owned();
+                (file, request.grid.images().iter().map(|image| image.to_str().unwrap()).collect())
+            })
+            .collect()
+    }
+
+    /// Makes every image, within the library at `root`, returning whether any changed. One that
+    /// can't be made is reported, and the rest are still made.
+    pub fn make(&self, root: &Path) -> bool {
+        let mut changed = false;
+        for request in &self.0 {
+            match request.make(root) {
+                Ok(made) => changed |= made,
+                Err(error) => eprintln!("can't make the image for {}: {error}", request.file.display()),
+            }
+        }
+        changed
+    }
+}
 
 /// Where the image of a file is kept: in the same directory, with the same stem. That is the image
 /// that was chosen for it, or else one generated from its covers, as `<stem>.generated.jpg`. Stems

@@ -8,14 +8,14 @@ mod tests;
 use std::{fs, io::{self, Write}, path::{Path, PathBuf}};
 
 use derive_more::{Display, Error};
-use diesel::OptionalExtension;
+use diesel::{OptionalExtension, QueryResult};
 use image::ImageResult;
 
 use crate::{
     artwork::CoverGrid,
     library::Library,
     model::{AlbumDir, ArcStr, ArtistDir, TrackPath},
-    playlist::{ImageBeside, NameOwner, PlaylistError, PlaylistFile, PlaylistName},
+    playlist::{ImageBeside, ImageRequest, NameOwner, PlaylistError, PlaylistFile, PlaylistName, album_covers},
     queue::{Enqueue, PlayReader, Resolved, Warning},
     storage,
 };
@@ -162,8 +162,14 @@ impl QueryFile {
         self.image_beside(data_dir).set(source)
     }
 
-    pub fn remove_image(&self, data_dir: &Path) -> io::Result<()> {
-        self.image_beside(data_dir).remove()
+    /// Removes the query's image, running it to ask for one generated from its results in its
+    /// place. If it can't be run, that is reported, and there is none.
+    pub fn remove_image(&self, library: &mut Library) -> io::Result<()> {
+        self.image_beside(library.data_dir()).remove()?;
+        if let Err(error) = self.run(library) {
+            eprintln!("can't run {self} for its image: {error}");
+        }
+        Ok(())
     }
 
     /// The image generated from the query's covers or mugs, if it has one.
@@ -180,7 +186,18 @@ impl QueryFile {
     /// Reads and runs the query.
     pub fn run(&self, library: &mut Library) -> Result<Rows, storage::Error> {
         let sql = self.read(library.data_dir())?;
-        library.run_query(&sql)
+        self.run_sql(&sql, library)
+    }
+
+    /// Runs `sql`, which was read from the query's file, then asks for the query's generated image
+    /// from its rows. If their covers can't be read, it is reported, and none is.
+    pub fn run_sql(&self, sql: &str, library: &mut Library) -> Result<Rows, storage::Error> {
+        let rows = library.run_query(sql)?;
+        match rows.covers(library) {
+            Ok(grid) => library.request_image(ImageRequest::new(self.path(library.data_dir()), self.0.clone(), grid)),
+            Err(error) => eprintln!("can't read the covers of {self}: {error}"),
+        }
+        Ok(rows)
     }
 }
 
@@ -243,6 +260,41 @@ impl Rows {
             },
         }
         Ok(resolved)
+    }
+
+    /// The images of the first four distinct rows that have one: the covers of tracks' albums and
+    /// of albums, or artists' mugs. Rows that aren't in the library are skipped.
+    fn covers(&self, library: &mut Library) -> QueryResult<CoverGrid> {
+        let mut grid = CoverGrid::default();
+        match self {
+            Rows::Empty => {},
+            Rows::Tracks(paths) => grid = album_covers(paths, library)?,
+            Rows::Albums(dirs) => {
+                for dir in dirs {
+                    if grid.is_full() {
+                        break;
+                    }
+                    if let Some(album) = library.album(dir).optional()?
+                        && let Some(cover) = album.cover()
+                    {
+                        grid.add(cover);
+                    }
+                }
+            },
+            Rows::Artists(dirs) => {
+                for dir in dirs {
+                    if grid.is_full() {
+                        break;
+                    }
+                    if let Some(artist) = library.artist(dir).optional()?
+                        && let Some(mug) = artist.mug()
+                    {
+                        grid.add(mug);
+                    }
+                }
+            },
+        }
+        Ok(grid)
     }
 
     /// Adds the tracks that an album or artist would queue.

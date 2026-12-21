@@ -284,8 +284,9 @@ fn images_are_replaced_and_removed_with_their_playlists() {
     assert!(matches!(file.set_image(data_dir, &text), Err(PlaylistError::UnsupportedImage(_))));
     assert_eq!(files_in(&library), ["Mix.m3u", "Mix.svg"]);
 
-    file.remove_image(data_dir).unwrap();
+    file.remove_image(&mut library).unwrap();
     assert_eq!(files_in(&library), ["Mix.m3u"]);
+    let data_dir = library.data_dir();
     file.set_image(data_dir, &source).unwrap();
     file.delete(data_dir).unwrap();
     assert_eq!(files_in(&library), Vec::<String>::new());
@@ -319,7 +320,8 @@ fn generated_images_give_way_to_chosen_ones_and_move_with_their_playlists() {
     assert_eq!(files_in(&library), ["Road Trip.m3u", "Road Trip.png"]);
 
     // Removing the chosen image leaves room for it again.
-    file.remove_image(data_dir).unwrap();
+    file.remove_image(&mut library).unwrap();
+    let (data_dir, root) = (library.data_dir(), library.root());
     assert!(file.generate_image(data_dir, &grid, root).unwrap());
     assert_eq!(files_in(&library), ["Road Trip.generated.jpg", "Road Trip.m3u"]);
 
@@ -329,6 +331,97 @@ fn generated_images_give_way_to_chosen_ones_and_move_with_their_playlists() {
 
     file.generate_image(data_dir, &grid, root).unwrap();
     file.delete(data_dir).unwrap();
+    assert_eq!(files_in(&library), Vec::<String>::new());
+}
+
+/// Albums `A/X` and `C/Z`, which have covers, and `B/Y`, which doesn't, in that library order.
+fn library_with_covers() -> (Fixture, Library) {
+    let fixture = Fixture::new();
+    fixture.track("A/X/1.flac", &[("ALBUMARTIST", "Alpha"), ("ALBUM", "X"), ("TRACKNUMBER", "1")])
+        .track("A/X/2.flac", &[("ALBUMARTIST", "Alpha"), ("ALBUM", "X"), ("TRACKNUMBER", "2")])
+        .write("A/X/cover.png", Fixture::png())
+        .track("B/Y/1.flac", &[("ALBUMARTIST", "Beta"), ("ALBUM", "Y")])
+        .track("C/Z/1.flac", &[("ALBUMARTIST", "Gamma"), ("ALBUM", "Z")])
+        .write("C/Z/cover.png", Fixture::png());
+    let (library, _) = fixture.scan();
+    (fixture, library)
+}
+
+#[test]
+fn edits_ask_for_an_image_of_the_first_albums_with_covers() {
+    let (_fixture, mut library) = library_with_covers();
+    let list = Playlist::<List>::create(name("List"), &mut library).unwrap();
+    let set = Playlist::<Set>::create(name("Set"), &mut library).unwrap();
+    // Creating them asks for nothing, as they're empty.
+    assert!(library.take_image_requests().is_empty());
+
+    let tracks = paths(&["C/Z/1.flac", "B/Y/1.flac", "Z/missing.flac", "A/X/2.flac", "A/X/1.flac"]);
+    list.add(tracks.clone(), &mut library).unwrap();
+    set.add(tracks, &mut library).unwrap();
+    let requests = library.take_image_requests();
+    // A List's in its order, a Set's in library order.
+    assert_eq!(requests.images(), [
+        ("List.m3u".to_owned(), vec!["C/Z/cover.png", "A/X/cover.png"]),
+        ("Set.m3u".to_owned(), vec!["A/X/cover.png", "C/Z/cover.png"]),
+    ]);
+
+    assert!(requests.make(library.root()));
+    let data_dir = library.data_dir();
+    assert!(list.generated_image(data_dir).is_some());
+    assert!(set.generated_image(data_dir).is_some());
+    // Made again from the same covers, nothing changes.
+    assert!(!requests.make(library.root()));
+}
+
+#[test]
+fn later_requests_replace_earlier_ones_for_the_same_playlist() {
+    let (_fixture, mut library) = library_with_covers();
+    let list = Playlist::<List>::create(name("List"), &mut library).unwrap();
+    list.add(paths(&["A/X/1.flac"]), &mut library).unwrap();
+    list.add(paths(&["C/Z/1.flac"]), &mut library).unwrap();
+    list.move_entry(
+        &EntryRef { index: 1, path: "C/Z/1.flac".into() },
+        &EntryRef { index: 0, path: "A/X/1.flac".into() },
+        &mut library,
+    ).unwrap();
+    assert_eq!(library.take_image_requests().images(), [
+        ("List.m3u".to_owned(), vec!["C/Z/cover.png", "A/X/cover.png"]),
+    ]);
+
+    list.remove(&Removal::Album("C/Z".into()), &mut library).unwrap();
+    assert_eq!(library.take_image_requests().images(), [("List.m3u".to_owned(), vec!["A/X/cover.png"])]);
+}
+
+#[test]
+fn removing_a_chosen_image_asks_for_a_generated_one() {
+    let (_fixture, mut library) = library_with_covers();
+    let list = Playlist::<List>::new(name("List"), paths(&["A/X/1.flac"])).write(&mut library).unwrap();
+    let source = library.data_dir().join("source.png");
+    fs::write(&source, Fixture::png()).unwrap();
+    list.set_image(library.data_dir(), &source).unwrap();
+    assert!(library.take_image_requests().is_empty());
+
+    list.remove_image(&mut library).unwrap();
+    let requests = library.take_image_requests();
+    assert_eq!(requests.images(), [("List.m3u".to_owned(), vec!["A/X/cover.png"])]);
+    requests.make(library.root());
+    assert_eq!(files_in(&library), ["List.generated.jpg", "List.m3u"]);
+}
+
+#[test]
+fn images_are_not_made_for_playlists_renamed_or_deleted_since() {
+    let (_fixture, mut library) = library_with_covers();
+    let list = Playlist::<List>::create(name("Old"), &mut library).unwrap();
+    list.add(paths(&["A/X/1.flac"]), &mut library).unwrap();
+    let requests = library.take_image_requests();
+    let renamed = list.rename(name("New"), &mut library).unwrap();
+    requests.make(library.root());
+    assert_eq!(files_in(&library), ["New.m3u"]);
+
+    renamed.add(paths(&["C/Z/1.flac"]), &mut library).unwrap();
+    let requests = library.take_image_requests();
+    renamed.delete(library.data_dir()).unwrap();
+    requests.make(library.root());
     assert_eq!(files_in(&library), Vec::<String>::new());
 }
 

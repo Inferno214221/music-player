@@ -13,7 +13,7 @@ use std::{fs, io, path::{Path, PathBuf}};
 
 use derive_more::{Deref, DerefMut};
 
-use crate::{artwork::Thumbnails, history::History, query::{QueryConnection, Rows}, storage::Error};
+use crate::{artwork::Thumbnails, history::History, playlist::{ImageRequest, ImageRequests}, query::{QueryConnection, Rows}, storage::Error};
 
 pub use database::Database;
 pub(crate) use m3u::M3u;
@@ -34,6 +34,9 @@ pub struct Library {
     thumbnails: Thumbnails,
     /// Opened when a query is first run.
     queries: Option<QueryConnection>,
+    /// Generated images for playlists and queries, asked for by edits and runs, which whoever holds
+    /// the library makes once it's free.
+    images: ImageRequests,
 }
 
 impl Library {
@@ -52,7 +55,17 @@ impl Library {
         }
         let database = Database::open(&Self::database_path(&data_dir))?;
         let thumbnails = Thumbnails::new(root.as_path().into(), &data_dir);
-        Ok(Library { root, data_dir, database, thumbnails, queries: None })
+        Ok(Library { root, data_dir, database, thumbnails, queries: None, images: ImageRequests::default() })
+    }
+
+    /// Asks for a playlist's or query's generated image, replacing any earlier request for it.
+    pub(crate) fn request_image(&mut self, request: ImageRequest) {
+        self.images.push(request);
+    }
+
+    /// Takes the generated images that have been asked for, to make them once the library is free.
+    pub fn take_image_requests(&mut self) -> ImageRequests {
+        std::mem::take(&mut self.images)
     }
 
     /// Deletes the files of the library at `root`, which is its `.music-player` directory, leaving

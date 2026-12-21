@@ -2,6 +2,7 @@
 //! dragging from libraries.
 
 mod drag;
+mod images;
 mod selection;
 mod switch;
 
@@ -10,7 +11,9 @@ use std::{io, sync::{Arc, Mutex}};
 use derive_more::{Deref, Display, Error, From};
 use diesel::QueryResult;
 use dioxus::prelude::*;
+use tokio::sync::watch;
 
+use self::images::ImageMaker;
 pub(super) use self::{drag::{DropTarget, LibraryDrag}, selection::LibrarySelection, switch::{LibrarySession, LibrarySwitch}};
 use super::notices::{NoticeList, sentence_case};
 use crate::{app_data::Settings, history::History, library::Library, playlist::PlaylistError, storage};
@@ -45,23 +48,34 @@ pub(super) struct SharedLibrary {
     /// A connection of its own, as the player core writes through another. Locked before the
     /// library when both are needed.
     history: Arc<Mutex<History>>,
+    /// Makes the generated images that queries ask for, once they have finished.
+    images: ImageMaker,
 }
 
 impl SharedLibrary {
     pub(super) fn new(library: Library, history: History) -> Self {
+        let images = ImageMaker::new(library.root().into());
         SharedLibrary {
             library: Arc::new(Mutex::new(library)),
             history: Arc::new(Mutex::new(history)),
+            images,
         }
     }
 
-    /// Runs a query on a blocking thread, waiting for any other query to finish first.
+    /// Runs a query on a blocking thread, waiting for any other query to finish first. Any
+    /// generated images that it asks for are made afterwards, in the background.
     pub(super) async fn query<T: Send + 'static, E: Into<QueryError> + Send + 'static>(
         &self,
         query: impl FnOnce(&mut Library) -> Result<T, E> + Send + 'static,
     ) -> Result<T, QueryError> {
-        let library = Arc::clone(&self.library);
-        run_blocking(move || query(&mut lock(&library))).await
+        let (library, images) = (Arc::clone(&self.library), self.images.clone());
+        run_blocking(move || {
+            let mut library = lock(&library);
+            let result = query(&mut library);
+            // Taken while the library is still locked, so that requests arrive in order.
+            images.make(library.take_image_requests());
+            result
+        }).await
     }
 
     /// Runs a query of the history, which can also read the library.
@@ -69,8 +83,18 @@ impl SharedLibrary {
         &self,
         query: impl FnOnce(&mut History, &mut Library) -> QueryResult<T> + Send + 'static,
     ) -> Result<T, QueryError> {
-        let (history, library) = (Arc::clone(&self.history), Arc::clone(&self.library));
-        run_blocking(move || query(&mut lock(&history), &mut lock(&library))).await
+        let (history, library, images) = (Arc::clone(&self.history), Arc::clone(&self.library), self.images.clone());
+        run_blocking(move || {
+            let (mut history, mut library) = (lock(&history), lock(&library));
+            let result = query(&mut history, &mut library);
+            images.make(library.take_image_requests());
+            result
+        }).await
+    }
+
+    /// Changes whenever a playlist's or query's generated image has changed.
+    pub(super) fn images_changed(&self) -> watch::Receiver<u64> {
+        self.images.subscribe()
     }
 }
 

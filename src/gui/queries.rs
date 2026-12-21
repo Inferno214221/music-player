@@ -49,9 +49,9 @@ struct Results {
 }
 
 impl Results {
-    /// Runs the query, then reads what its rows are.
-    fn read(sql: &str, library: &mut Library) -> Result<Self, storage::Error> {
-        let rows = library.run_query(sql)?;
+    /// Runs the query's SQL, which was read from its file, then reads what its rows are.
+    fn read(file: &QueryFile, sql: &str, library: &mut Library) -> Result<Self, storage::Error> {
+        let rows = file.run_sql(sql, library)?;
         let resolved = rows.resolve(library)?;
         let summary = TrackSummary::of(resolved.tracks.iter().map(|track| *track.duration()));
         // Each row that isn't in the library has a warning.
@@ -112,7 +112,7 @@ impl QueryDetails {
         let image = Image::read(&SavedFile::Query(file.clone()), library.data_dir());
         let sql = file.read(library.data_dir()).map_err(|error| error.to_string());
         let results = match &sql {
-            Ok(sql) => Results::read(sql, library).map_err(|error| error.to_string()),
+            Ok(sql) => Results::read(file, sql, library).map_err(|error| error.to_string()),
             Err(error) => Err(error.clone()),
         };
         QueryDetails { image, sql, results }

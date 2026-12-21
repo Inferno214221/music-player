@@ -4,6 +4,7 @@
 use std::{fs, io, path::{Path, PathBuf}, time::UNIX_EPOCH};
 
 use dioxus::{core::spawn_forever, prelude::*};
+use tokio::sync::watch;
 
 use super::{
     artwork::{ArtworkImage, Source},
@@ -179,6 +180,19 @@ impl PlaylistChanges {
     pub(super) fn changed(mut self) {
         self.0 += 1;
     }
+
+    /// Counts every change to generated images, which are made after what asked for them, for as
+    /// long as the calling component exists.
+    pub(super) fn use_following(self, images_changed: watch::Receiver<u64>) {
+        use_future(move || {
+            let mut images_changed = images_changed.clone();
+            async move {
+                while images_changed.changed().await.is_ok() {
+                    self.changed();
+                }
+            }
+        });
+    }
 }
 
 /// A change to a playlist's entries.
@@ -232,15 +246,26 @@ pub(super) struct Image {
     source: Source,
     name: PathBuf,
     version: u64,
+    /// Whether it was generated from the covers, rather than chosen.
+    generated: bool,
 }
 
 impl Image {
-    /// Reads which image a playlist or query has, and when it was last changed.
+    /// Reads which image a playlist or query has, and when it was last changed: the one chosen for
+    /// it, or else the one generated from its covers.
     pub(super) fn read(file: &SavedFile, data_dir: &Path) -> Option<Self> {
-        let path = file.image(data_dir)?;
+        let (path, generated) = match file.image(data_dir) {
+            Some(chosen) => (chosen, false),
+            None => (file.generated_image(data_dir)?, true),
+        };
         let modified = fs::metadata(&path).ok()?.modified().ok()?;
         let version = modified.duration_since(UNIX_EPOCH).ok()?.as_nanos();
-        Some(Image { source: file.source(), name: path.file_name()?.into(), version: version as u64 })
+        Some(Image { source: file.source(), name: path.file_name()?.into(), version: version as u64, generated })
+    }
+
+    /// Whether it was chosen, so that it can be removed.
+    fn is_chosen(&self) -> bool {
+        !self.generated
     }
 }
 
@@ -296,6 +321,13 @@ impl SavedFile {
         }
     }
 
+    fn generated_image(&self, data_dir: &Path) -> Option<PathBuf> {
+        match self {
+            SavedFile::Playlist(file) => file.generated_image(data_dir),
+            SavedFile::Query(file) => file.generated_image(data_dir),
+        }
+    }
+
     fn set_image(&self, data_dir: &Path, source: &Path) -> Result<PathBuf, PlaylistError> {
         match self {
             SavedFile::Playlist(file) => file.set_image(data_dir, source),
@@ -303,10 +335,11 @@ impl SavedFile {
         }
     }
 
-    fn remove_image(&self, data_dir: &Path) -> io::Result<()> {
+    /// Removes its chosen image, asking for one generated from its covers in its place.
+    fn remove_image(&self, library: &mut Library) -> Result<(), PlaylistError> {
         match self {
-            SavedFile::Playlist(file) => file.remove_image(data_dir),
-            SavedFile::Query(file) => file.remove_image(data_dir),
+            SavedFile::Playlist(file) => file.remove_image(library),
+            SavedFile::Query(file) => Ok(file.remove_image(library)?),
         }
     }
 
@@ -640,7 +673,8 @@ pub(super) fn DeletePopup(file: SavedFile, name: String, onclose: EventHandler) 
 pub(super) fn ImagePicker(file: SavedFile, image: Option<Image>, onchange: EventHandler) -> Element {
     let library = use_context::<SharedLibrary>();
     let notices = use_context::<NoticeList>();
-    let has_image = image.is_some();
+    // A generated image can't be removed, only replaced.
+    let has_image = image.as_ref().is_some_and(Image::is_chosen);
 
     rsx! {
         div { class: "image-picker",
@@ -665,7 +699,7 @@ pub(super) fn ImagePicker(file: SavedFile, image: Option<Image>, onchange: Event
                         move |_| {
                             let file = file.clone();
                             change_image(library.clone(), notices, onchange, move |library| {
-                                Ok(file.remove_image(library.data_dir())?)
+                                file.remove_image(library)
                             });
                         }
                     },

@@ -187,7 +187,7 @@ fn names_are_shared_with_playlists_ignoring_case() {
 
 #[test]
 fn renaming_moves_the_file_and_image_and_deleting_removes_them() {
-    let (fixture, library) = library();
+    let (fixture, mut library) = library();
     let data_dir = library.data_dir();
     let file = QueryFile::create(&name("Old"), data_dir).unwrap();
     let source = fixture.data.path().join("picked.PNG");
@@ -203,7 +203,8 @@ fn renaming_moves_the_file_and_image_and_deleting_removes_them() {
     let renamed = renamed.rename(&name("NEW"), data_dir).unwrap();
     assert_eq!(files_in(&library), ["NEW.png", "NEW.sql", "Other.sql"]);
 
-    renamed.remove_image(data_dir).unwrap();
+    renamed.remove_image(&mut library).unwrap();
+    let data_dir = library.data_dir();
     assert_eq!(renamed.image(data_dir), None);
     renamed.set_image(data_dir, &source).unwrap();
     renamed.delete(data_dir).unwrap();
@@ -211,8 +212,57 @@ fn renaming_moves_the_file_and_image_and_deleting_removes_them() {
 }
 
 #[test]
+fn runs_ask_for_an_image_of_the_first_rows_with_one() {
+    let fixture = Fixture::new();
+    fixture.track("A/X/1.flac", &[("ALBUMARTIST", "Alpha"), ("ALBUM", "X")])
+        .write("A/X/cover.png", Fixture::png())
+        .write("A/mug.png", Fixture::png())
+        .track("B/Y/1.flac", &[("ALBUMARTIST", "Beta"), ("ALBUM", "Y")])
+        .track("C/Z/1.flac", &[("ALBUMARTIST", "Gamma"), ("ALBUM", "Z")])
+        .write("C/Z/cover.png", Fixture::png())
+        .write("C/mug.png", Fixture::png());
+    let (mut library, _) = fixture.scan();
+    let file = QueryFile::create(&name("Q"), library.data_dir()).unwrap();
+    let image_of = |sql: &str, library: &mut Library| {
+        file.write(library.data_dir(), sql).unwrap();
+        file.run(library).unwrap();
+        let requests = library.take_image_requests();
+        let images = requests.images();
+        assert_eq!(images.len(), 1);
+        assert_eq!(images[0].0, "Q.sql");
+        images[0].1.iter().map(|image| image.to_string()).collect::<Vec<_>>()
+    };
+
+    // Tracks and albums by their albums' covers, and artists by their mugs, skipping those without.
+    let tracks = "SELECT track_path FROM track ORDER BY track_path DESC";
+    assert_eq!(image_of(tracks, &mut library), ["C/Z/cover.png", "A/X/cover.png"]);
+    let albums = "SELECT album_dir FROM album ORDER BY album_dir";
+    assert_eq!(image_of(albums, &mut library), ["A/X/cover.png", "C/Z/cover.png"]);
+    let artists = "SELECT artist_dir FROM artist ORDER BY artist_dir DESC";
+    assert_eq!(image_of(artists, &mut library), ["C/mug.png", "A/mug.png"]);
+    // A query without rows has none.
+    assert_eq!(image_of("SELECT * FROM track WHERE 0", &mut library), Vec::<String>::new());
+
+    // Nor does one that fails, which leaves the image as it was.
+    file.write(library.data_dir(), "SELECT nonsense").unwrap();
+    assert!(file.run(&mut library).is_err());
+    assert!(library.take_image_requests().is_empty());
+
+    // Removing a chosen image runs it again.
+    file.write(library.data_dir(), artists).unwrap();
+    let source = fixture.data.path().join("picked.png");
+    fs::write(&source, Fixture::png()).unwrap();
+    file.set_image(library.data_dir(), &source).unwrap();
+    file.remove_image(&mut library).unwrap();
+    let requests = library.take_image_requests();
+    assert_eq!(requests.images(), [("Q.sql".to_owned(), vec!["C/mug.png", "A/mug.png"])]);
+    assert!(requests.make(library.root()));
+    assert_eq!(files_in(&library), ["Q.generated.jpg", "Q.sql"]);
+}
+
+#[test]
 fn generated_images_move_with_their_queries_and_go_when_one_is_chosen() {
-    let (fixture, library) = library();
+    let (fixture, mut library) = library();
     let (data_dir, root) = (library.data_dir(), library.root());
     let file = QueryFile::create(&name("Old"), data_dir).unwrap();
     image::RgbImage::new(100, 100).save(root.join("A/mug.png")).unwrap();
@@ -227,7 +277,8 @@ fn generated_images_move_with_their_queries_and_go_when_one_is_chosen() {
     fs::write(&source, "image").unwrap();
     renamed.set_image(data_dir, &source).unwrap();
     assert_eq!(files_in(&library), ["New.sql", "New.webp"]);
-    renamed.remove_image(data_dir).unwrap();
+    renamed.remove_image(&mut library).unwrap();
+    let (data_dir, root) = (library.data_dir(), library.root());
     renamed.generate_image(data_dir, &grid, root).unwrap();
     renamed.delete(data_dir).unwrap();
     assert_eq!(files_in(&library), Vec::<String>::new());

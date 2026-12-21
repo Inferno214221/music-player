@@ -399,6 +399,7 @@ fn LibraryView(
     let notices = use_context::<NoticeList>();
     use_context_provider(ItemMenu::new);
     let changes = use_context_provider(PlaylistChanges::new);
+    changes.use_following(shared.images_changed());
     let sidebar_playlist =
         use_context_provider(|| SidebarPlaylist::new(shared.clone(), remote, notices));
     use_context_provider(|| Enqueuer::new(shared.clone(), remote, notices, sidebar_playlist, changes));

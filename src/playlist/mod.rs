@@ -15,6 +15,7 @@ use diesel::QueryResult;
 use crate::{artwork::CoverGrid, library::{Database, Library, M3u},model::{AlbumDir, ArcStr, ArtistDir, Track, TrackPath}, query::QueryFile, queue::{Play, PlayReader, Resolved, Warning}, storage::Error};
 
 pub(crate) use image::ImageBeside;
+pub use image::{ImageRequest, ImageRequests};
 
 /// Whether a playlist is a List or a Set, when that is only known once its file is read.
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
@@ -463,8 +464,23 @@ impl PlaylistFile {
         self.image_beside(data_dir).set(source)
     }
 
-    pub fn remove_image(&self, data_dir: &Path) -> io::Result<()> {
-        self.image_beside(data_dir).remove()
+    /// Removes the playlist's image, asking for one generated from its covers in its place.
+    pub fn remove_image(&self, library: &mut Library) -> Result<(), PlaylistError> {
+        self.image_beside(library.data_dir()).remove()?;
+        match self.read(library) {
+            Ok((playlist, _)) => self.request_image(playlist.entries(), library),
+            Err(error) => eprintln!("can't read {self} for its image: {error}"),
+        }
+        Ok(())
+    }
+
+    /// Asks for the image generated from the covers of the first four albums of `entries`, which
+    /// are the playlist's, as written. If they can't be read, it is reported, and none is.
+    fn request_image(&self, entries: &[TrackPath], library: &mut Library) {
+        match album_covers(entries, library) {
+            Ok(grid) => library.request_image(ImageRequest::new(self.path(library.data_dir()), self.0.clone(), grid)),
+            Err(error) => eprintln!("can't read the covers of {self}: {error}"),
+        }
     }
 
     /// The image generated from the playlist's covers, if it has one.
@@ -477,6 +493,24 @@ impl PlaylistFile {
     pub fn generate_image(&self, data_dir: &Path, grid: &CoverGrid, root: &Path) -> ImageResult<bool> {
         self.image_beside(data_dir).generate(grid, root)
     }
+}
+
+/// The covers of the first four distinct albums of `tracks` that have one, as a playlist's or
+/// query's generated image has. Tracks that aren't in the library are skipped.
+pub(crate) fn album_covers(tracks: &[TrackPath], library: &mut Database) -> QueryResult<CoverGrid> {
+    let mut grid = CoverGrid::default();
+    let mut reader = PlayReader::new(library);
+    for path in tracks {
+        if grid.is_full() {
+            break;
+        }
+        if let Some(play) = reader.find(path)?
+            && let Some(cover) = play.album().cover()
+        {
+            grid.add(cover);
+        }
+    }
+    Ok(grid)
 }
 
 /// Keeps the entries whose tracks `keep` accepts. It is given `None` for those that aren't in the
@@ -595,6 +629,7 @@ impl<K: Kind> Playlist<K> {
     ) -> Result<(PlaylistName, T, usize), PlaylistError> {
         let value = edit(&mut self.entries, library)?;
         self.write_to(file, library)?;
+        file.request_image(&self.entries, library);
         let count = self.entries.len();
         Ok((self.name, value, count))
     }

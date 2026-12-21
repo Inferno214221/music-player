@@ -90,6 +90,13 @@ impl Fixture {
         self
     }
 
+    /// A small PNG, to stand for a cover or mug.
+    pub fn png() -> Vec<u8> {
+        let mut bytes = Vec::new();
+        image::RgbImage::new(8, 8).write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).unwrap();
+        bytes
+    }
+
     /// Writes a FLAC, with `extra` replacing any of the usual tags that have the same key.
     pub fn track(&self, path: &str, extra: &[(&str, &str)]) -> &Self {
         let usual = [
