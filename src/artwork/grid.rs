@@ -13,7 +13,7 @@ use super::{decode, replace_file};
 /// Up to four distinct images, by their paths relative to the library's root, to make one image
 /// of. One is shown alone. More are shown in a 2×2 grid, left to right then top to bottom, with
 /// the placeholder's background in any cells left over.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CoverGrid(Vec<PathBuf>);
 
 impl CoverGrid {
@@ -27,17 +27,21 @@ impl CoverGrid {
 
     /// The first four distinct images of `images`, which is read no further than that.
     pub fn new(images: impl IntoIterator<Item = impl AsRef<Path>>) -> Self {
-        let mut chosen: Vec<PathBuf> = Vec::with_capacity(Self::CELLS);
+        let mut grid = CoverGrid::default();
         for image in images {
-            if chosen.len() == Self::CELLS {
+            if grid.is_full() {
                 break;
             }
-            let image = image.as_ref();
-            if !chosen.iter().any(|chosen| chosen == image) {
-                chosen.push(image.to_path_buf());
-            }
+            grid.add(image.as_ref());
         }
-        CoverGrid(chosen)
+        grid
+    }
+
+    /// Adds an image, unless it already has it or is full.
+    pub fn add(&mut self, image: &Path) {
+        if !self.is_full() && !self.0.iter().any(|chosen| chosen == image) {
+            self.0.push(image.to_path_buf());
+        }
     }
 
     pub fn images(&self) -> &[PathBuf] {
@@ -48,21 +52,24 @@ impl CoverGrid {
         self.0.is_empty()
     }
 
+    /// Whether it has all four images, so that no more are needed.
+    pub fn is_full(&self) -> bool {
+        self.0.len() == Self::CELLS
+    }
+
     /// Makes the image as a JPEG at `path`, from the images within `root`, unless the one there was
     /// already made from the same images. Returns whether it was made.
     ///
     /// Images that can't be read are left out, and the rest take their places.
     pub fn write(&self, root: &Path, path: &Path) -> ImageResult<bool> {
         let sources = self.sources();
-        if sources.is_some() && Self::sources_of(path) == sources {
+        if Self::sources_of(path).as_ref() == Some(&sources) {
             return Ok(false);
         }
         let image = DynamicImage::ImageRgba8(self.draw(root)).to_rgb8();
         replace_file(path, |file| {
             let mut encoder = JpegEncoder::new_with_quality(file, Self::JPEG_QUALITY);
-            if let Some(sources) = sources {
-                encoder.set_exif_metadata(sources).map_err(ImageError::Unsupported)?;
-            }
+            encoder.set_exif_metadata(sources).map_err(ImageError::Unsupported)?;
             image.write_with_encoder(encoder)
         })?;
         Ok(true)
@@ -102,8 +109,6 @@ impl CoverGrid {
         imageops::overlay(canvas, &filled, x.into(), y.into());
     }
 
-    /// The largest EXIF block that fits in a JPEG's segment, after its length and `Exif\0\0`.
-    const MAX_EXIF: usize = 65_535 - 2 - 6;
     /// The tag of EXIF's `ImageDescription`.
     const DESCRIPTION: u16 = 0x010e;
     /// The type of an EXIF field that is text, ended by a NUL.
@@ -112,16 +117,16 @@ impl CoverGrid {
     const TEXT_OFFSET: u32 = 8 + 2 + 12 + 4;
 
     /// The images' paths, as a minimal EXIF block, which has only an `ImageDescription` of the
-    /// paths, one per line. None if a path isn't UTF-8, or they are too long to fit, in which case
-    /// the image is always made again.
-    fn sources(&self) -> Option<Vec<u8>> {
-        let mut text = self.0.iter()
-            .map(|path| path.to_str())
-            .collect::<Option<Vec<_>>>()?
-            .join("\n")
-            .into_bytes();
+    /// paths, one per line. A path that isn't UTF-8 is written lossily, which is only compared.
+    ///
+    /// It always fits in a JPEG's segment, of up to 65,527 bytes after its length and `Exif\0\0`,
+    /// as four paths are at most 4,096 bytes each. So the image is never made again needlessly,
+    /// which would change it, and have whatever shows it, such as a query's page, run it again.
+    fn sources(&self) -> Vec<u8> {
+        let paths: Vec<_> = self.0.iter().map(|path| path.to_string_lossy()).collect();
+        let mut text = paths.join("\n").into_bytes();
         text.push(0);
-        let count = u32::try_from(text.len()).ok()?;
+        let count = u32::try_from(text.len()).expect("four paths are far shorter than 4 GiB");
 
         // Little-endian, with the only IFD straight after the header, at 8.
         let mut exif = Vec::with_capacity(Self::TEXT_OFFSET as usize + text.len());
@@ -145,7 +150,7 @@ impl CoverGrid {
         if !inline {
             exif.extend_from_slice(&text);
         }
-        (exif.len() <= Self::MAX_EXIF).then_some(exif)
+        exif
     }
 
     /// The EXIF block of the JPEG at `path`, which is the images' paths if this made it. Only its
@@ -326,7 +331,7 @@ mod tests {
 
     #[test]
     fn short_descriptions_are_kept_in_place_of_their_offset() {
-        let exif = CoverGrid::new(["a/b"]).sources().unwrap();
+        let exif = CoverGrid::new(["a/b"]).sources();
         assert_eq!(exif.len(), 26);
         assert_eq!(&exif[14..], [4, 0, 0, 0, b'a', b'/', b'b', 0, 0, 0, 0, 0]);
     }
