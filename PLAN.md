@@ -656,12 +656,13 @@ Not reused:
     - The image is only made again when the playlist is edited, or the query is run, rather than whenever it's shown.
     - A query whose results are artists uses the mugs of its first four distinct artists in the same way, skipping those without one.
     - A chosen image always takes the generated one's place. Choosing one deletes the generated image, and removing it generates one straight away.
-    - Generated images are kept with the chosen ones, next to the playlist's or query's file.
+    - Generated images are kept with the chosen ones, next to the playlist's or query's file, named `<name>.generated.jpg`.
+    - They are JPEGs, and are thumbnailed like covers.
     - If it doesn't add much complexity, an edit or run that leaves the four images the same doesn't remake it.
 
     Still to decide:
-    - How a generated image is named, so that it's told apart from a chosen one beside it.
-    - Its size and format, and whether it's thumbnailed like covers.
+    - The generated image's size.
+    - Whether chosen playlist and query images are thumbnailed too, as the playlists' and queries' sources then would be.
 21. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
