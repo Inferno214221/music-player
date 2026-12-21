@@ -8,10 +8,11 @@ mod tests;
 
 use std::{collections::{HashMap, HashSet}, fmt::Debug, fs, io, marker::PhantomData, mem, path::{Path, PathBuf}, sync::Arc};
 
+use ::image::ImageResult;
 use derive_more::{Display, Error};
 use diesel::QueryResult;
 
-use crate::{library::{Database, Library, M3u}, model::{AlbumDir, ArcStr, ArtistDir, Track, TrackPath}, query::QueryFile, queue::{Play, PlayReader, Resolved, Warning}, storage::Error};
+use crate::{artwork::CoverGrid, library::{Database, Library, M3u},model::{AlbumDir, ArcStr, ArtistDir, Track, TrackPath}, query::QueryFile, queue::{Play, PlayReader, Resolved, Warning}, storage::Error};
 
 pub(crate) use image::ImageBeside;
 
@@ -442,9 +443,9 @@ impl PlaylistFile {
         Ok(removed)
     }
 
-    /// Removes the playlist's file and image, permanently.
+    /// Removes the playlist's file and images, permanently.
     pub fn delete(&self, data_dir: &Path) -> io::Result<()> {
-        self.image_beside(data_dir).remove()?;
+        self.image_beside(data_dir).remove_all()?;
         fs::remove_file(self.path(data_dir))
     }
 
@@ -464,6 +465,17 @@ impl PlaylistFile {
 
     pub fn remove_image(&self, data_dir: &Path) -> io::Result<()> {
         self.image_beside(data_dir).remove()
+    }
+
+    /// The image generated from the playlist's covers, if it has one.
+    pub fn generated_image(&self, data_dir: &Path) -> Option<PathBuf> {
+        self.image_beside(data_dir).generated()
+    }
+
+    /// Makes the image generated from `grid`, within the library at `root`, unless it's unchanged
+    /// or the playlist has an image of its own. Returns whether it changed.
+    pub fn generate_image(&self, data_dir: &Path, grid: &CoverGrid, root: &Path) -> ImageResult<bool> {
+        self.image_beside(data_dir).generate(grid, root)
     }
 }
 

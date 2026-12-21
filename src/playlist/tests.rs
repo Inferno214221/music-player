@@ -1,7 +1,7 @@
 use std::fs;
 
 use super::{Added, AnyPlaylist, EntryRef, List, Listed, NameError, NameOwner, Playlist, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Removal, Set, UnknownType};
-use crate::{fixture::Fixture, library::Library, model::TrackPath, queue::{Enqueue, Entry, Warning}};
+use crate::{artwork::CoverGrid, fixture::Fixture, library::Library, model::TrackPath, queue::{Enqueue, Entry, Warning}};
 
 /// Artists Alpha (`A/X/1` and `A/X/2`) and Beta (`B/Y/1`), in that library order.
 fn library() -> (Fixture, Library) {
@@ -287,6 +287,47 @@ fn images_are_replaced_and_removed_with_their_playlists() {
     file.remove_image(data_dir).unwrap();
     assert_eq!(files_in(&library), ["Mix.m3u"]);
     file.set_image(data_dir, &source).unwrap();
+    file.delete(data_dir).unwrap();
+    assert_eq!(files_in(&library), Vec::<String>::new());
+}
+
+#[test]
+fn generated_images_give_way_to_chosen_ones_and_move_with_their_playlists() {
+    let (_fixture, mut library) = library();
+    let file = Playlist::<List>::create(name("Mix"), &mut library).unwrap();
+    let (data_dir, root) = (library.data_dir(), library.root());
+    image::RgbImage::new(100, 100).save(root.join("A/X/cover.jpg")).unwrap();
+    let grid = CoverGrid::new(["A/X/cover.jpg"]);
+    assert_eq!(file.generated_image(data_dir), None);
+
+    assert!(file.generate_image(data_dir, &grid, root).unwrap());
+    assert!(!file.generate_image(data_dir, &grid, root).unwrap());
+    assert_eq!(file.generated_image(data_dir), Some(PlaylistFile::dir(data_dir).join("Mix.generated.jpg")));
+    // It's never taken for a chosen image.
+    assert_eq!(file.image(data_dir), None);
+
+    let file = file.rename(name("Road Trip"), &mut library).unwrap();
+    let (data_dir, root) = (library.data_dir(), library.root());
+    assert_eq!(files_in(&library), ["Road Trip.generated.jpg", "Road Trip.m3u"]);
+
+    // Choosing an image removes it, and none is made while there is one.
+    let source = data_dir.join("source.png");
+    fs::write(&source, "png").unwrap();
+    file.set_image(data_dir, &source).unwrap();
+    assert_eq!(files_in(&library), ["Road Trip.m3u", "Road Trip.png"]);
+    assert!(!file.generate_image(data_dir, &grid, root).unwrap());
+    assert_eq!(files_in(&library), ["Road Trip.m3u", "Road Trip.png"]);
+
+    // Removing the chosen image leaves room for it again.
+    file.remove_image(data_dir).unwrap();
+    assert!(file.generate_image(data_dir, &grid, root).unwrap());
+    assert_eq!(files_in(&library), ["Road Trip.generated.jpg", "Road Trip.m3u"]);
+
+    // Without any images, there is none.
+    assert!(file.generate_image(data_dir, &CoverGrid::new(Vec::<&str>::new()), root).unwrap());
+    assert_eq!(files_in(&library), ["Road Trip.m3u"]);
+
+    file.generate_image(data_dir, &grid, root).unwrap();
     file.delete(data_dir).unwrap();
     assert_eq!(files_in(&library), Vec::<String>::new());
 }

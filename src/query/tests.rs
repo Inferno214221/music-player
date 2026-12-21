@@ -2,6 +2,7 @@ use std::fs;
 
 use super::{QueryError, QueryFile, Rows};
 use crate::{
+    artwork::CoverGrid,
     fixture::Fixture,
     history::History,
     library::Library,
@@ -207,6 +208,29 @@ fn renaming_moves_the_file_and_image_and_deleting_removes_them() {
     renamed.set_image(data_dir, &source).unwrap();
     renamed.delete(data_dir).unwrap();
     assert_eq!(files_in(&library), ["Other.sql"]);
+}
+
+#[test]
+fn generated_images_move_with_their_queries_and_go_when_one_is_chosen() {
+    let (fixture, library) = library();
+    let (data_dir, root) = (library.data_dir(), library.root());
+    let file = QueryFile::create(&name("Old"), data_dir).unwrap();
+    image::RgbImage::new(100, 100).save(root.join("A/mug.png")).unwrap();
+    let grid = CoverGrid::new(["A/mug.png"]);
+
+    assert!(file.generate_image(data_dir, &grid, root).unwrap());
+    let renamed = file.rename(&name("New"), data_dir).unwrap();
+    assert_eq!(files_in(&library), ["New.generated.jpg", "New.sql"]);
+    assert_eq!(renamed.generated_image(data_dir), Some(QueryFile::dir(data_dir).join("New.generated.jpg")));
+
+    let source = fixture.data.path().join("picked.webp");
+    fs::write(&source, "image").unwrap();
+    renamed.set_image(data_dir, &source).unwrap();
+    assert_eq!(files_in(&library), ["New.sql", "New.webp"]);
+    renamed.remove_image(data_dir).unwrap();
+    renamed.generate_image(data_dir, &grid, root).unwrap();
+    renamed.delete(data_dir).unwrap();
+    assert_eq!(files_in(&library), Vec::<String>::new());
 }
 
 #[test]

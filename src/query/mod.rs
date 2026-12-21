@@ -9,8 +9,10 @@ use std::{fs, io::{self, Write}, path::{Path, PathBuf}};
 
 use derive_more::{Display, Error};
 use diesel::OptionalExtension;
+use image::ImageResult;
 
 use crate::{
+    artwork::CoverGrid,
     library::Library,
     model::{AlbumDir, ArcStr, ArtistDir, TrackPath},
     playlist::{ImageBeside, NameOwner, PlaylistError, PlaylistFile, PlaylistName},
@@ -140,9 +142,9 @@ impl QueryFile {
         Ok(renamed)
     }
 
-    /// Removes the query's file and image, permanently.
+    /// Removes the query's file and images, permanently.
     pub fn delete(&self, data_dir: &Path) -> io::Result<()> {
-        self.image_beside(data_dir).remove()?;
+        self.image_beside(data_dir).remove_all()?;
         fs::remove_file(self.path(data_dir))
     }
 
@@ -162,6 +164,17 @@ impl QueryFile {
 
     pub fn remove_image(&self, data_dir: &Path) -> io::Result<()> {
         self.image_beside(data_dir).remove()
+    }
+
+    /// The image generated from the query's covers or mugs, if it has one.
+    pub fn generated_image(&self, data_dir: &Path) -> Option<PathBuf> {
+        self.image_beside(data_dir).generated()
+    }
+
+    /// Makes the image generated from `grid`, within the library at `root`, unless it's unchanged
+    /// or the query has an image of its own. Returns whether it changed.
+    pub fn generate_image(&self, data_dir: &Path, grid: &CoverGrid, root: &Path) -> ImageResult<bool> {
+        self.image_beside(data_dir).generate(grid, root)
     }
 
     /// Reads and runs the query.
