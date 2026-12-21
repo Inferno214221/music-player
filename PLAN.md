@@ -658,8 +658,16 @@ Not reused:
     - A chosen image always takes the generated one's place. Choosing one deletes the generated image, and removing it generates one straight away.
     - Generated images are kept with the chosen ones, next to the playlist's or query's file, named `<name>.generated.jpg`.
     - They are 768 px square JPEGs, so each cover in the grid is 384 px, and a single cover is 768 px.
-    - They are thumbnailed like covers, and so are chosen playlist and query images, as thumbnails are added to the playlists' and queries' sources.
-    - If it doesn't add much complexity, an edit or run that leaves the four images the same doesn't remake it.
+    - Covers and mugs that aren't square are cropped from their centre to fill their cell. The placeholder's cells are just its background colour, for now, without its icon.
+    - They are thumbnailed like covers, and so are chosen playlist and query images, as thumbnails are added to the playlists' and queries' sources. `image`'s `webp` feature is enabled, so that WebPs are thumbnailed too. SVGs are served as they are.
+    - It's made in the background, after the edit or run that calls for it, so that neither waits for it.
+    - Playlists and queries that exist before this milestone only get one at their next edit or run.
+    - If it doesn't add much complexity, an edit or run that leaves the four images the same doesn't remake it. The paths of the four images are kept in the JPEG itself, in a minimal EXIF block's `ImageDescription`, one per line, rather than in a file beside it, and compared with those wanted.
+
+    Steps (proposed 2026-12-21), checking in after each:
+    1. Thumbnails of playlist and query images, through the library's thumbnails, as the playlists' and queries' directories are within the library, at `thumbnails/<size>/.music-player/playlists/…`, so that removing stale thumbnails covers them too. WebP thumbnails. Tests.
+    2. Making the image: the grid from up to four images, saved as `<name>.generated.jpg` with its sources in its EXIF, skipped if they are unchanged. It is renamed and deleted with its playlist or query, and choosing an image deletes it. Tests.
+    3. Making it in the background after each playlist edit, each query run, whether on its page or queued, and removing a chosen image. Every playlist or query image shows the chosen image, then the generated one, then the placeholder.
 21. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
