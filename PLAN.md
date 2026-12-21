@@ -654,13 +654,14 @@ Not reused:
     - Albums without a cover, and missing entries, are skipped, and the next album is used instead.
     - With four covers, they fill the grid. With one, the image is just that cover. With two or three, the grid's remaining cells are the placeholder image.
     - The image is only made again when the playlist is edited, or the query is run, rather than whenever it's shown.
-    - A chosen image always takes the generated one's place. Choosing one deletes the generated image.
+    - A query whose results are artists uses the mugs of its first four distinct artists in the same way, skipping those without one.
+    - A chosen image always takes the generated one's place. Choosing one deletes the generated image, and removing it generates one straight away.
+    - Generated images are kept with the chosen ones, next to the playlist's or query's file.
+    - If it doesn't add much complexity, an edit or run that leaves the four images the same doesn't remake it.
 
     Still to decide:
-    - Whether a query whose results are artists uses their mugs, or gets no generated image.
-    - Where generated images are kept, at what size and in what format, and whether they are thumbnailed like covers.
-    - Whether removing a chosen image generates one straight away, or only at the next edit or run.
-    - Whether an edit that leaves the first four albums unchanged still remakes the image.
+    - How a generated image is named, so that it's told apart from a chosen one beside it.
+    - Its size and format, and whether it's thumbnailed like covers.
 21. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
