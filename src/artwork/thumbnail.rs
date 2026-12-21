@@ -2,8 +2,8 @@
 //! samples too few pixels and breaks up thin lines.
 
 use std::{
-    fs::{self, File},
-    io::{self, BufWriter, Write},
+    fs,
+    io::{self, Write},
     path::{Path, PathBuf},
     sync::Arc,
     time::{Duration, SystemTime},
@@ -11,10 +11,12 @@ use std::{
 
 use derive_more::{Display, Error, From};
 use image::{
-    DynamicImage, ImageDecoder, ImageFormat, ImageReader,
+    DynamicImage, ImageFormat, ImageReader, ImageResult,
     codecs::{jpeg::JpegEncoder, png::PngEncoder, webp::WebPEncoder},
     imageops::FilterType,
 };
+
+use super::{decode, replace_file};
 
 /// A size that thumbnails are made at, along the image's longer side.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -87,20 +89,17 @@ impl Encoding {
         ImageFormat::from_extension(extension).is_some_and(|format| Self::of(Some(format)).is_some())
     }
 
-    fn write(self, image: &DynamicImage, path: &Path) -> Result<(), ThumbnailError> {
-        let mut file = BufWriter::new(File::create(path)?);
+    fn write(self, image: &DynamicImage, file: &mut impl Write) -> ImageResult<()> {
         match self {
             // JPEGs have no transparency.
             Encoding::Jpeg => image.to_rgb8()
-                .write_with_encoder(JpegEncoder::new_with_quality(&mut file, Self::JPEG_QUALITY))?,
-            Encoding::Png => image.write_with_encoder(PngEncoder::new(&mut file))?,
+                .write_with_encoder(JpegEncoder::new_with_quality(file, Self::JPEG_QUALITY)),
+            Encoding::Png => image.write_with_encoder(PngEncoder::new(file)),
             // `image` only encodes WebPs losslessly, and only from 8-bit RGB or RGBA.
             Encoding::WebP if image.color().has_alpha() => image.to_rgba8()
-                .write_with_encoder(WebPEncoder::new_lossless(&mut file))?,
-            Encoding::WebP => image.to_rgb8().write_with_encoder(WebPEncoder::new_lossless(&mut file))?,
+                .write_with_encoder(WebPEncoder::new_lossless(file)),
+            Encoding::WebP => image.to_rgb8().write_with_encoder(WebPEncoder::new_lossless(file)),
         }
-        file.flush()?;
-        Ok(())
     }
 }
 
@@ -172,27 +171,9 @@ impl Thumbnails {
     fn make(original: &Path, thumbnail: &Path, size: ThumbnailSize) -> Result<(), ThumbnailError> {
         let reader = ImageReader::open(original)?.with_guessed_format()?;
         let encoding = Encoding::of(reader.format()).ok_or(ThumbnailError::Unsupported)?;
-        let mut decoder = reader.into_decoder()?;
         // The webview would turn the original by its EXIF orientation, which the thumbnail loses.
-        let orientation = decoder.orientation()?;
-        let mut image = DynamicImage::from_decoder(decoder)?;
-        image.apply_orientation(orientation);
-        let resized = image.resize(size.pixels(), size.pixels(), Self::FILTER);
-
-        let (Some(dir), Some(name)) = (thumbnail.parent(), thumbnail.file_name()) else {
-            unreachable!("a thumbnail is always a file in a directory");
-        };
-        fs::create_dir_all(dir)?;
-        // Written beside it first, so that a request at the same time never reads part of it. The
-        // name starts with `.`, so it is never taken for a thumbnail.
-        let temporary = dir.join(format!(".{}.{:016x}.new", name.to_string_lossy(), fastrand::u64(..)));
-        let written = encoding.write(&resized, &temporary)
-            .and_then(|()| Ok(fs::rename(&temporary, thumbnail)?));
-        if written.is_err() {
-            // It may not exist, if creating it failed.
-            let _ = fs::remove_file(&temporary);
-        }
-        written
+        let resized = decode(reader)?.resize(size.pixels(), size.pixels(), Self::FILTER);
+        Ok(replace_file(thumbnail, |file| encoding.write(&resized, file))?)
     }
 
     /// Removes the thumbnails that are no longer needed: those whose original is missing or has
