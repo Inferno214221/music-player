@@ -12,7 +12,7 @@ use std::{
 use derive_more::{Display, Error, From};
 use image::{
     DynamicImage, ImageDecoder, ImageFormat, ImageReader,
-    codecs::{jpeg::JpegEncoder, png::PngEncoder},
+    codecs::{jpeg::JpegEncoder, png::PngEncoder, webp::WebPEncoder},
     imageops::FilterType,
 };
 
@@ -56,7 +56,7 @@ pub enum ThumbnailError {
     Io(io::Error),
     #[display("{_0}")]
     Image(image::ImageError),
-    #[display("only JPEGs and PNGs are resized")]
+    #[display("only JPEGs, PNGs and WebPs are resized")]
     Unsupported,
 }
 
@@ -65,6 +65,7 @@ pub enum ThumbnailError {
 enum Encoding {
     Jpeg,
     Png,
+    WebP,
 }
 
 impl Encoding {
@@ -74,8 +75,16 @@ impl Encoding {
         match format? {
             ImageFormat::Jpeg => Some(Encoding::Jpeg),
             ImageFormat::Png => Some(Encoding::Png),
+            ImageFormat::WebP => Some(Encoding::WebP),
             _ => None,
         }
+    }
+
+    /// Whether an image at `path` is one that is resized, judged by its extension alone, so that
+    /// nothing asks for thumbnails of others, such as SVGs.
+    fn resizes(path: &Path) -> bool {
+        let extension = path.extension().and_then(|extension| extension.to_str()).unwrap_or_default();
+        ImageFormat::from_extension(extension).is_some_and(|format| Self::of(Some(format)).is_some())
     }
 
     fn write(self, image: &DynamicImage, path: &Path) -> Result<(), ThumbnailError> {
@@ -85,6 +94,10 @@ impl Encoding {
             Encoding::Jpeg => image.to_rgb8()
                 .write_with_encoder(JpegEncoder::new_with_quality(&mut file, Self::JPEG_QUALITY))?,
             Encoding::Png => image.write_with_encoder(PngEncoder::new(&mut file))?,
+            // `image` only encodes WebPs losslessly, and only from 8-bit RGB or RGBA.
+            Encoding::WebP if image.color().has_alpha() => image.to_rgba8()
+                .write_with_encoder(WebPEncoder::new_lossless(&mut file))?,
+            Encoding::WebP => image.to_rgb8().write_with_encoder(WebPEncoder::new_lossless(&mut file))?,
         }
         file.flush()?;
         Ok(())
@@ -94,6 +107,10 @@ impl Encoding {
 /// The thumbnails of a library's images, kept in a `thumbnails` directory in its data directory,
 /// at `<size>/<path>`, where `<path>` is the original's path relative to the library. Each is made
 /// when first asked for. Cheap to clone.
+///
+/// That includes playlists' and queries' images, as the data directory is within the library, so
+/// that theirs are at `<size>/.music-player/playlists/<name>`, and are removed when stale with the
+/// rest.
 #[derive(Debug, Clone)]
 pub struct Thumbnails {
     root: Arc<Path>,
@@ -109,6 +126,16 @@ impl Thumbnails {
     /// The thumbnails of the library at `root`, whose own files are in `data_dir`.
     pub fn new(root: Arc<Path>, data_dir: &Path) -> Self {
         Thumbnails { root, dir: data_dir.join(Self::DIR).into() }
+    }
+
+    /// The library's root, which images are given relative to.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Whether the image at `path` can have thumbnails, by its extension: JPEGs, PNGs and WebPs.
+    pub fn resizes(path: &Path) -> bool {
+        Encoding::resizes(path)
     }
 
     fn path(&self, image: &Path, size: ThumbnailSize) -> PathBuf {
@@ -328,6 +355,28 @@ mod tests {
     }
 
     #[test]
+    fn webps_stay_webps_with_their_transparency() {
+        let fixture = Fixture::new();
+        fixture.image(".music-player/playlists/Road Trip.webp", 500, 1000);
+        let image = Path::new(".music-player/playlists/Road Trip.webp");
+        let served = fixture.thumbnails.serve(image, ThumbnailSize::Small).unwrap();
+        assert_eq!(dimensions(&served), (96, 192));
+        assert_eq!(image::guess_format(&fs::read(&served).unwrap()).unwrap(), ImageFormat::WebP);
+        let decoded = ImageReader::open(&served).unwrap().decode().unwrap();
+        assert_eq!(decoded.color(), ColorType::Rgba8);
+    }
+
+    #[test]
+    fn only_jpegs_pngs_and_webps_are_resized() {
+        for path in ["a/cover.jpg", "a/cover.JPEG", "text.png", "Road Trip.webp"] {
+            assert!(Thumbnails::resizes(Path::new(path)), "{path}");
+        }
+        for path in ["Road Trip.svg", "1 - Song.flac", "cover"] {
+            assert!(!Thumbnails::resizes(Path::new(path)), "{path}");
+        }
+    }
+
+    #[test]
     fn images_no_larger_are_served_as_they_are() {
         let fixture = Fixture::new();
         fixture.image("A/mug.jpg", 384, 200);
@@ -402,6 +451,21 @@ mod tests {
         }
         // Directories left empty go too.
         assert!(!missing.parent().unwrap().exists());
+    }
+
+    #[test]
+    fn removing_stale_thumbnails_reaches_the_data_directory() {
+        let fixture = Fixture::new();
+        for image in [".music-player/playlists/A.jpg", ".music-player/queries/B.png"] {
+            fixture.image(image, 500, 500);
+        }
+        let serve = |image: &str| fixture.thumbnails.serve(Path::new(image), ThumbnailSize::Small).unwrap();
+        let (kept, removed) = (serve(".music-player/playlists/A.jpg"), serve(".music-player/queries/B.png"));
+        fs::remove_file(fixture.library.path().join(".music-player/queries/B.png")).unwrap();
+
+        fixture.thumbnails.remove_stale().unwrap();
+        assert!(kept.exists());
+        assert!(!removed.exists());
     }
 
     #[test]

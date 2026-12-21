@@ -4,4 +4,4 @@ mod cover;
 mod thumbnail;
 
 pub use cover::{CoverCache, CoverCandidates, CoverSource, EmbeddedCover};
-pub use thumbnail::{ThumbnailSize, Thumbnails};
+pub use thumbnail::{ThumbnailError, ThumbnailSize, Thumbnails};

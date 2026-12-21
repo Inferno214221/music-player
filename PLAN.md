@@ -664,8 +664,8 @@ Not reused:
     - Playlists and queries that exist before this milestone only get one at their next edit or run.
     - If it doesn't add much complexity, an edit or run that leaves the four images the same doesn't remake it. The paths of the four images are kept in the JPEG itself, in a minimal EXIF block's `ImageDescription`, one per line, rather than in a file beside it, and compared with those wanted.
 
-    Steps (proposed 2026-12-21), checking in after each:
-    1. Thumbnails of playlist and query images, through the library's thumbnails, as the playlists' and queries' directories are within the library, at `thumbnails/<size>/.music-player/playlists/…`, so that removing stale thumbnails covers them too. WebP thumbnails. Tests.
+    Steps (approved 2026-12-21), checking in after each:
+    1. Thumbnails of playlist and query images, through the library's thumbnails, as the playlists' and queries' directories are within the library, at `thumbnails/<size>/.music-player/playlists/…`, so that removing stale thumbnails covers them too. WebP thumbnails. Tests. WebP thumbnails are lossless, as `image` only encodes those. Only images whose extension is resized ask for thumbnails, so SVGs never do. (done 2026-12-21)
     2. Making the image: the grid from up to four images, saved as `<name>.generated.jpg` with its sources in its EXIF, skipped if they are unchanged. It is renamed and deleted with its playlist or query, and choosing an image deletes it. Tests.
     3. Making it in the background after each playlist edit, each query run, whether on its page or queued, and removing a chosen image. Every playlist or query image shows the chosen image, then the generated one, then the placeholder.
 21. **Windows support**: the app running on Windows, through WebView2. Covers:

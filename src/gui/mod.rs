@@ -391,8 +391,8 @@ fn LibraryView(
     sidebar_width: SidebarWidth,
 ) -> Element {
     Artwork::use_handler(Source::Library, Arc::clone(&library.root), Some(library.thumbnails.clone()));
-    Artwork::use_handler(Source::Playlists, Arc::clone(&library.playlists), None);
-    Artwork::use_handler(Source::Queries, Arc::clone(&library.queries), None);
+    Artwork::use_handler(Source::Playlists, Arc::clone(&library.playlists), Some(library.thumbnails.clone()));
+    Artwork::use_handler(Source::Queries, Arc::clone(&library.queries), Some(library.thumbnails.clone()));
     Artwork::use_handler(Source::Embedded, Arc::clone(&library.root), None);
     let shared = use_context_provider(|| library.library.clone());
     let remote = use_context::<Remote>();

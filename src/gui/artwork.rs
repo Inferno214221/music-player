@@ -12,7 +12,7 @@ use super::webview::{RequestAsyncResponder, use_asset_handler, window, wry::http
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 
 use super::icons::{Icon, ThemeIcon};
-use crate::artwork::{EmbeddedCover, ThumbnailSize, Thumbnails};
+use crate::artwork::{EmbeddedCover, ThumbnailError, ThumbnailSize, Thumbnails};
 
 /// A directory that images are served from, each by its own asset handler.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -39,10 +39,10 @@ impl Source {
         }
     }
 
-    /// Whether its images have thumbnails, which only the library's do. Android has none for now,
-    /// as making them there holds up the UI.
+    /// Whether its images have thumbnails, which all but embedded covers do. Android has none for
+    /// now, as making them there holds up the UI.
     const fn has_thumbnails(self) -> bool {
-        matches!(self, Source::Library) && !cfg!(target_os = "android")
+        !matches!(self, Source::Embedded) && !cfg!(target_os = "android")
     }
 
     /// Whether it serves the file at `path`: an image, or a track for embedded covers.
@@ -71,7 +71,29 @@ pub(super) struct Artwork {
     source: Source,
     root: Arc<Path>,
     /// Thumbnails of the source's images, if it has them.
-    thumbnails: Option<Thumbnails>,
+    thumbnails: Option<SourceThumbnails>,
+}
+
+/// The library's thumbnails, for a source whose directory is within the library.
+#[derive(Clone)]
+struct SourceThumbnails {
+    thumbnails: Thumbnails,
+    /// The source's directory, relative to the library's root, which thumbnails are found by.
+    within: Arc<Path>,
+}
+
+impl SourceThumbnails {
+    /// The library's thumbnails, for the source whose directory is `root`, or none if `root` isn't
+    /// within the library.
+    fn new(thumbnails: Thumbnails, root: &Path) -> Option<Self> {
+        let within = root.strip_prefix(thumbnails.root()).ok()?.into();
+        Some(SourceThumbnails { thumbnails, within })
+    }
+
+    /// The file to serve for the image at `path`, relative to the source's directory, at `size`.
+    fn serve(&self, path: &Path, size: ThumbnailSize) -> Result<PathBuf, ThumbnailError> {
+        self.thumbnails.serve(&self.within.join(path), size)
+    }
 }
 
 impl Artwork {
@@ -79,9 +101,11 @@ impl Artwork {
     const ESCAPED: &AsciiSet =
         &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
 
-    /// Serves images from within `root`, for as long as the calling component exists. With
-    /// `thumbnails`, a URL that asks for a size, such as `?size=192`, gets the image's thumbnail.
+    /// Serves images from within `root`, for as long as the calling component exists. With the
+    /// library's `thumbnails`, and `root` within the library, a URL that asks for a size, such as
+    /// `?size=192`, gets the image's thumbnail.
     pub(super) fn use_handler(source: Source, root: Arc<Path>, thumbnails: Option<Thumbnails>) {
+        let thumbnails = thumbnails.and_then(|thumbnails| SourceThumbnails::new(thumbnails, &root));
         let artwork = Artwork { source, root, thumbnails };
         use_asset_handler(source.handler(), move |request, responder| {
             artwork.respond(request.uri(), responder);
@@ -198,7 +222,8 @@ impl Fit {
 /// An image, from its path relative to its source's directory, which is the library unless given.
 /// Without one, or if it can't be loaded, this is the fallback, or else a placeholder.
 ///
-/// If its source has thumbnails, the image measures itself, and gets its thumbnail at that size.
+/// If its source has thumbnails, and it's an image that is resized, the image measures itself, and
+/// gets its thumbnail at that size.
 /// Its box is sized by CSS, so it's measured before anything is loaded, and the first image asked
 /// for is the thumbnail. An image whose box is `sized_by_image` can't be measured until it has
 /// loaded, so it shows the original first. Once the image has loaded, one of another size, such as
@@ -223,7 +248,8 @@ pub(super) fn ArtworkImage(
     let mut fit = use_signal(|| None::<Fit>);
     // The original's URL, and that of the image shown for it once it has loaded.
     let mut loaded = use_signal(|| None::<(String, String)>);
-    let has_thumbnails = source.has_thumbnails() && !full_size;
+    let has_thumbnails = source.has_thumbnails() && !full_size
+        && path.as_deref().is_some_and(Thumbnails::resizes);
     let url = path.map(|path| {
         let url = Artwork::url(source, &path);
         match version {
@@ -297,10 +323,13 @@ pub(super) fn ArtworkImage(
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use std::{fs, path::Path};
 
-    use super::{Artwork, Source};
-    use crate::artwork::ThumbnailSize;
+    use image::{Rgb, RgbImage};
+    use tempfile::TempDir;
+
+    use super::{Artwork, Source, SourceThumbnails};
+    use crate::artwork::{ThumbnailSize, Thumbnails};
 
     fn artwork() -> Artwork {
         Artwork { source: Source::Library, root: Path::new("/library").into(), thumbnails: None }
@@ -343,6 +372,21 @@ mod tests {
         assert_eq!(artwork().resolve(&url), None);
         assert_eq!(playlists().resolve(&Artwork::url(Source::Library, Path::new("x.jpg"))), None);
         assert_eq!(playlists().resolve("/playlist-image/../x.jpg"), None);
+    }
+
+    #[test]
+    fn playlists_images_are_thumbnailed_by_their_path_within_the_library() {
+        let library = TempDir::new().unwrap();
+        let data_dir = library.path().join(".music-player");
+        let thumbnails = Thumbnails::new(library.path().into(), &data_dir);
+        let playlists = data_dir.join("playlists");
+        fs::create_dir_all(&playlists).unwrap();
+        RgbImage::from_pixel(500, 500, Rgb([200, 100, 50])).save(playlists.join("Road Trip.jpg")).unwrap();
+
+        let source = SourceThumbnails::new(thumbnails.clone(), &playlists).unwrap();
+        let served = source.serve(Path::new("Road Trip.jpg"), ThumbnailSize::Small).unwrap();
+        assert_eq!(served, data_dir.join("thumbnails/192/.music-player/playlists/Road Trip.jpg"));
+        assert!(SourceThumbnails::new(thumbnails, Path::new("/elsewhere")).is_none());
     }
 
     #[test]
