@@ -64,6 +64,17 @@ impl PlaylistFilter {
         }
     }
 
+    /// The kind that the filter shows, which is created by default while it's in use. Every kind
+    /// is shown without one.
+    fn new_kind(self) -> Option<NewKind> {
+        match self {
+            PlaylistFilter::All => None,
+            PlaylistFilter::Lists => Some(NewKind::Playlist(PlaylistKind::List)),
+            PlaylistFilter::Sets => Some(NewKind::Playlist(PlaylistKind::Set)),
+            PlaylistFilter::Queries => Some(NewKind::Query),
+        }
+    }
+
     /// The library's last filter, or every playlist if none was saved or it can't be read.
     pub(super) fn load(settings: &mut Settings) -> Self {
         settings.get(Self::SETTING).ok().flatten()
@@ -476,7 +487,8 @@ pub(super) fn PlaylistGrid() -> Element {
     rsx! {
         Page {
             if creating() {
-                NewPlaylistPopup { onclose: move |_| creating.set(false) }
+                // Starting with whichever kind the filter shows.
+                NewPlaylistPopup { kind: filter().new_kind(), onclose: move |_| creating.set(false) }
             }
             {loaded(&tiles.read(), |tiles: &Vec<Tile>| {
                 let filter = filter();
@@ -516,21 +528,27 @@ pub(super) fn PlaylistGrid() -> Element {
     }
 }
 
-/// Asks for a name and, if there are any `kinds`, which of them to create. Without any, the kind
-/// that it submits is meaningless. The popup stays open until its owner closes it, so that `error`
-/// can say why the name wasn't accepted.
+/// Asks for a name and, if there are any `kinds`, which of them to create, starting with
+/// `initial_kind` if it's one of them, or else the first. Without any, the kind that it submits is
+/// meaningless. The popup stays open until its owner closes it, so that `error` can say why the
+/// name wasn't accepted.
 #[component]
 pub(super) fn NamePopup(
     title: String,
     confirm: &'static str,
     initial: String,
     #[props(default)] kinds: &'static [NewKind],
+    initial_kind: Option<NewKind>,
     error: Signal<Option<String>>,
     onsubmit: EventHandler<(PlaylistName, NewKind)>,
     oncancel: EventHandler,
 ) -> Element {
     let mut name = use_signal(|| initial.clone());
-    let mut kind = use_signal(|| kinds.first().copied().unwrap_or(NewKind::Playlist(PlaylistKind::List)));
+    let mut kind = use_signal(|| {
+        initial_kind.filter(|initial| kinds.contains(initial))
+            .or_else(|| kinds.first().copied())
+            .unwrap_or(NewKind::Playlist(PlaylistKind::List))
+    });
 
     rsx! {
         // The name's field takes focus instead of the popup.
@@ -576,10 +594,10 @@ pub(super) fn NamePopup(
     }
 }
 
-/// Creates an empty playlist, or a query with an example, then opens its page. `onclose` is called
-/// when it is cancelled or created.
+/// Creates an empty playlist, or a query with an example, then opens its page, starting with `kind`
+/// chosen if given. `onclose` is called when it is cancelled or created.
 #[component]
-fn NewPlaylistPopup(onclose: EventHandler) -> Element {
+fn NewPlaylistPopup(kind: Option<NewKind>, onclose: EventHandler) -> Element {
     let library = use_context::<SharedLibrary>();
     let navigator = use_context::<Navigator>();
     let changes = use_context::<PlaylistChanges>();
@@ -591,6 +609,7 @@ fn NewPlaylistPopup(onclose: EventHandler) -> Element {
             confirm: "Create",
             initial: String::new(),
             kinds: &NewKind::ALL,
+            initial_kind: kind,
             error,
             oncancel: onclose,
             onsubmit: move |(name, kind): (PlaylistName, NewKind)| {
@@ -807,8 +826,20 @@ fn change_image(
 
 #[cfg(test)]
 mod tests {
-    use super::PlaylistFilter;
-    use crate::{app_data::Settings, fixture::Fixture};
+    use super::{NewKind, PlaylistFilter};
+    use crate::{app_data::Settings, fixture::Fixture, playlist::PlaylistKind};
+
+    #[test]
+    fn filters_create_the_kind_that_they_show() {
+        let kinds = PlaylistFilter::ALL.map(PlaylistFilter::new_kind);
+        assert_eq!(kinds, [
+            None,
+            Some(NewKind::Playlist(PlaylistKind::List)),
+            Some(NewKind::Playlist(PlaylistKind::Set)),
+            Some(NewKind::Query),
+        ]);
+        assert!(kinds.into_iter().flatten().all(|kind| NewKind::ALL.contains(&kind)));
+    }
 
     fn load(saved: Option<&str>) -> PlaylistFilter {
         let fixture = Fixture::new();
