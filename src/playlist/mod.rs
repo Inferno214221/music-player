@@ -10,7 +10,7 @@ use std::{collections::{HashMap, HashSet}, fmt::Debug, fs, io, marker::PhantomDa
 
 use ::image::ImageResult;
 use derive_more::{Display, Error};
-use diesel::QueryResult;
+use diesel::{OptionalExtension, QueryResult};
 
 use crate::{artwork::CoverGrid, library::{Database, Library, M3u},model::{AlbumDir, ArcStr, ArtistDir, Track, TrackPath}, query::QueryFile, queue::{Play, PlayReader, Resolved, Warning}, storage::Error};
 
@@ -468,16 +468,21 @@ impl PlaylistFile {
     pub fn remove_image(&self, library: &mut Library) -> Result<(), PlaylistError> {
         self.image_beside(library.data_dir()).remove()?;
         match self.read(library) {
-            Ok((playlist, _)) => self.request_image(playlist.entries(), library),
+            Ok((playlist, _)) => self.request_image(playlist.kind(), playlist.entries(), library),
             Err(error) => eprintln!("can't read {self} for its image: {error}"),
         }
         Ok(())
     }
 
-    /// Asks for the image generated from the covers of the first four albums of `entries`, which
-    /// are the playlist's, as written. If they can't be read, it is reported, and none is.
-    fn request_image(&self, entries: &[TrackPath], library: &mut Library) {
-        match album_covers(entries, library) {
+    /// Asks for the image generated from the covers of four albums of `entries`, which are the
+    /// playlist's, as written: a List's first four, and a Set's four with the most tracks. If they
+    /// can't be read, it is reported, and none is.
+    fn request_image(&self, kind: PlaylistKind, entries: &[TrackPath], library: &mut Library) {
+        let grid = match kind {
+            PlaylistKind::List => album_covers(entries, library),
+            PlaylistKind::Set => covers_by_count(entries, library),
+        };
+        match grid {
             Ok(grid) => library.request_image(ImageRequest::new(self.path(library.data_dir()), self.0.clone(), grid)),
             Err(error) => eprintln!("can't read the covers of {self}: {error}"),
         }
@@ -506,6 +511,35 @@ pub(crate) fn album_covers(tracks: &[TrackPath], library: &mut Database) -> Quer
         }
         if let Some(play) = reader.find(path)?
             && let Some(cover) = play.album().cover()
+        {
+            grid.add(cover);
+        }
+    }
+    Ok(grid)
+}
+
+/// The covers of the four albums with the most of `tracks`, of those that have one, as a Set's
+/// generated image has. Albums with as many keep library order. Tracks that aren't in the library
+/// aren't counted.
+fn covers_by_count(tracks: &[TrackPath], library: &mut Database) -> QueryResult<CoverGrid> {
+    // In library order, which keeps each album's tracks together, and the albums in that order.
+    let mut counts: Vec<(AlbumDir, usize)> = Vec::new();
+    for track in library.tracks_at(tracks)? {
+        match counts.last_mut() {
+            Some((dir, count)) if dir == track.album_dir() => *count += 1,
+            _ => counts.push((track.album_dir().clone(), 1)),
+        }
+    }
+    // A stable sort, which keeps that order for ties.
+    counts.sort_by(|(_, a), (_, b)| b.cmp(a));
+
+    let mut grid = CoverGrid::default();
+    for (dir, _) in counts {
+        if grid.is_full() {
+            break;
+        }
+        if let Some(album) = library.album(&dir).optional()?
+            && let Some(cover) = album.cover()
         {
             grid.add(cover);
         }
@@ -629,7 +663,7 @@ impl<K: Kind> Playlist<K> {
     ) -> Result<(PlaylistName, T, usize), PlaylistError> {
         let value = edit(&mut self.entries, library)?;
         self.write_to(file, library)?;
-        file.request_image(&self.entries, library);
+        file.request_image(K::KIND, &self.entries, library);
         let count = self.entries.len();
         Ok((self.name, value, count))
     }

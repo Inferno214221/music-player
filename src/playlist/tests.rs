@@ -334,17 +334,35 @@ fn generated_images_give_way_to_chosen_ones_and_move_with_their_playlists() {
     assert_eq!(files_in(&library), Vec::<String>::new());
 }
 
-/// Albums `A/X` and `C/Z`, which have covers, and `B/Y`, which doesn't, in that library order.
+/// Albums `A/X` and `C/Z`, which have covers and two tracks each, and `B/Y`, which has neither,
+/// in that library order.
 fn library_with_covers() -> (Fixture, Library) {
     let fixture = Fixture::new();
     fixture.track("A/X/1.flac", &[("ALBUMARTIST", "Alpha"), ("ALBUM", "X"), ("TRACKNUMBER", "1")])
         .track("A/X/2.flac", &[("ALBUMARTIST", "Alpha"), ("ALBUM", "X"), ("TRACKNUMBER", "2")])
         .write("A/X/cover.png", Fixture::png())
         .track("B/Y/1.flac", &[("ALBUMARTIST", "Beta"), ("ALBUM", "Y")])
-        .track("C/Z/1.flac", &[("ALBUMARTIST", "Gamma"), ("ALBUM", "Z")])
+        .track("C/Z/1.flac", &[("ALBUMARTIST", "Gamma"), ("ALBUM", "Z"), ("TRACKNUMBER", "1")])
+        .track("C/Z/2.flac", &[("ALBUMARTIST", "Gamma"), ("ALBUM", "Z"), ("TRACKNUMBER", "2")])
         .write("C/Z/cover.png", Fixture::png());
     let (library, _) = fixture.scan();
     (fixture, library)
+}
+
+#[test]
+fn sets_ask_for_an_image_of_the_albums_with_the_most_tracks() {
+    let (_fixture, mut library) = library_with_covers();
+    let set = Playlist::<Set>::create(name("Set"), &mut library).unwrap();
+    let image = |library: &mut Library| library.take_image_requests().images()[0].1.iter()
+        .map(|image| image.to_string())
+        .collect::<Vec<_>>();
+
+    // Z has more of its tracks, though X is first in library order.
+    set.add(paths(&["A/X/1.flac", "C/Z/1.flac", "C/Z/2.flac", "B/Y/1.flac", "Z/missing.flac"]), &mut library).unwrap();
+    assert_eq!(image(&mut library), ["C/Z/cover.png", "A/X/cover.png"]);
+    // With as many, they keep library order.
+    set.add(paths(&["A/X/2.flac"]), &mut library).unwrap();
+    assert_eq!(image(&mut library), ["A/X/cover.png", "C/Z/cover.png"]);
 }
 
 #[test]
