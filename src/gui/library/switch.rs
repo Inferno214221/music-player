@@ -5,7 +5,7 @@ use std::{path::{self, Path, PathBuf}, sync::{Arc, Mutex}};
 use dioxus::{core::spawn_forever, prelude::*};
 
 use super::{LibrarySettings, SharedLibrary, lock};
-use crate::{app_data::{KnownLibrary, Libraries, Settings}, artwork::Thumbnails, gui::{Remote, navigation::Tab, notices::NoticeList, sorting::SavedSorts}, history::History, library::{Library, ProblemGroup}, player::Command, playlist::PlaylistFile, query::QueryFile, scanned_library::ScannedLibrary, storage};
+use crate::{app_data::{KnownLibrary, Libraries, Settings}, artwork::Thumbnails, gui::{Remote, navigation::Tab, notices::NoticeList, playlists::PlaylistFilter, sorting::SavedSorts}, history::History, library::{Library, ProblemGroup}, player::Command, playlist::PlaylistFile, query::QueryFile, scanned_library::ScannedLibrary, storage};
 
 /// The library that is open, as the interface has it. Cheap to clone.
 #[derive(Clone)]
@@ -25,6 +25,8 @@ pub(crate) struct LibrarySession {
     /// The tab that was open last, which the library opens on.
     pub(crate) tab: Tab,
     pub(crate) sorts: SavedSorts,
+    /// The filter last chosen in the Playlists tab.
+    pub(crate) playlist_filter: PlaylistFilter,
 }
 
 impl LibrarySession {
@@ -45,6 +47,7 @@ impl LibrarySession {
         let thumbnails = library.thumbnails().clone();
         let mut settings = Settings::open_library(library.data_dir())?;
         let (tab, sorts) = (Tab::load(&mut settings), SavedSorts::load(&mut settings));
+        let playlist_filter = PlaylistFilter::load(&mut settings);
         Ok(LibrarySession {
             library: SharedLibrary::new(library, history),
             root,
@@ -55,6 +58,7 @@ impl LibrarySession {
             settings: LibrarySettings::new(settings),
             tab,
             sorts,
+            playlist_filter,
         })
     }
 }

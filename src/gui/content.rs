@@ -8,7 +8,7 @@ use super::{
     notices::NoticeList,
     pages::{AlbumPage, ArtistPage, ArtistSongsPage},
     playlist_page::PlaylistPage,
-    playlists::{PlaylistFilterControls, PlaylistGrid, PlaylistsTab},
+    playlists::{PlaylistFilterControls, PlaylistGrid},
     queries::QueryPage,
     sorting::{AlbumSortControls, ArtistAlbumSortControls, ArtistSortControls},
 };
@@ -17,7 +17,6 @@ use super::{
 #[component]
 pub(super) fn Content() -> Element {
     let navigator = use_context::<Navigator>();
-    let playlists_tab = use_context_provider(PlaylistsTab::new);
     let settings = use_context::<LibrarySettings>();
     let notices = use_context::<NoticeList>();
     let tab = navigator.tab();
@@ -41,9 +40,6 @@ pub(super) fn Content() -> Element {
                         onclick: {
                             let settings = settings.clone();
                             move |_| {
-                                if each == Tab::Playlists {
-                                    playlists_tab.reset();
-                                }
                                 navigator.open_tab(each);
                                 each.save(&settings, notices);
                             }

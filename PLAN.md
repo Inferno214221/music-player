@@ -299,7 +299,8 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 ### Playlists tab
 
 - Lists and Sets together, each labelled with its type, with a filter to show only Lists or only Sets. Ordered by name **(proposed)**.
-- The filter isn't saved. It shows every playlist whenever the tab is opened.
+- (changed 2026-12-22) The filter isn't saved. It shows every playlist whenever the tab is opened.
+- Since 2026-12-22, the filter is saved for each library, as `playlists.filter` in its settings, like the grids' sorts, and kept whenever the tab is opened again, including after restarting. The search isn't saved, and is still cleared as before.
 - Lists and Sets can be created, renamed and deleted. Each opens its own page.
 - A New button beside the filter opens a popup for the name and whether it is a List or a Set. The new playlist is empty, and its page opens.
 - Rename and Delete buttons are on a playlist's page. Rename opens a popup with the name filled in, and Delete asks for confirmation.

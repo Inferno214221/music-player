@@ -10,7 +10,7 @@ use super::{
     artwork::{ArtworkImage, Source},
     icons::{Icon, ThemeIcon},
     item_menu::ItemMenu,
-    library::{LibraryDrag, SharedLibrary, loaded, use_query},
+    library::{LibraryDrag, LibrarySettings, SharedLibrary, loaded, use_query},
     navigation::{Navigator, Page, View},
     notices::NoticeList,
     popup::{Popup, PopupButtons, PopupError},
@@ -18,6 +18,7 @@ use super::{
     sidebar_playlist::SidebarPlaylist,
 };
 use crate::{
+    app_data::Settings,
     library::Library,
     playlist::{EntryRef, Listed, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Removal},
     query::QueryFile,
@@ -41,6 +42,9 @@ impl PlaylistFilter {
     const ALL: [PlaylistFilter; 4] =
         [PlaylistFilter::All, PlaylistFilter::Lists, PlaylistFilter::Sets, PlaylistFilter::Queries];
 
+    /// The library's setting that the filter is saved as.
+    const SETTING: &str = "playlists.filter";
+
     fn label(self) -> &'static str {
         match self {
             PlaylistFilter::All => "All",
@@ -48,6 +52,28 @@ impl PlaylistFilter {
             PlaylistFilter::Sets => "Sets",
             PlaylistFilter::Queries => "Queries",
         }
+    }
+
+    /// The name that it is saved as.
+    fn name(self) -> &'static str {
+        match self {
+            PlaylistFilter::All => "all",
+            PlaylistFilter::Lists => "lists",
+            PlaylistFilter::Sets => "sets",
+            PlaylistFilter::Queries => "queries",
+        }
+    }
+
+    /// The library's last filter, or every playlist if none was saved or it can't be read.
+    pub(super) fn load(settings: &mut Settings) -> Self {
+        settings.get(Self::SETTING).ok().flatten()
+            .and_then(|name| Self::ALL.into_iter().find(|filter| filter.name() == name))
+            .unwrap_or_default()
+    }
+
+    /// Saves this as the library's filter, in the background.
+    fn save(self, settings: &LibrarySettings, notices: NoticeList) {
+        settings.save_later(notices, Self::SETTING, self.name().to_owned(), "the playlist filter");
     }
 
     fn shows(self, tile: &Tile) -> bool {
@@ -141,8 +167,7 @@ impl Tile {
 /// The tab's state, shared between its controls in the tab bar and its grid. Cheap to copy.
 #[derive(Clone, Copy)]
 pub(super) struct PlaylistsTab {
-    /// The filter in use. It isn't saved, and every visit to the tab starts with every playlist
-    /// shown.
+    /// The filter in use, which is saved for the library whenever it's chosen.
     filter: Signal<PlaylistFilter>,
     /// Whether the popup for a new playlist is open. The grid shows it, as a popup can't be within
     /// the tab bar.
@@ -150,14 +175,16 @@ pub(super) struct PlaylistsTab {
 }
 
 impl PlaylistsTab {
-    pub(super) fn new() -> Self {
-        PlaylistsTab { filter: Signal::new(PlaylistFilter::default()), creating: Signal::new(false) }
+    /// The tab, starting with the filter that was saved.
+    pub(super) fn new(filter: PlaylistFilter) -> Self {
+        PlaylistsTab { filter: Signal::new(filter), creating: Signal::new(false) }
     }
 
-    /// Shows every playlist again.
-    pub(super) fn reset(mut self) {
-        if *self.filter.peek() != PlaylistFilter::default() {
-            self.filter.set(PlaylistFilter::default());
+    /// Uses `chosen` as the filter, and saves it.
+    fn choose(mut self, chosen: PlaylistFilter, settings: &LibrarySettings, notices: NoticeList) {
+        if *self.filter.peek() != chosen {
+            self.filter.set(chosen);
+            chosen.save(settings, notices);
         }
     }
 }
@@ -403,7 +430,10 @@ pub(super) fn count(count: usize, singular: &str) -> String {
 /// Searches the playlists, chooses which kinds are shown, and creates new ones.
 #[component]
 pub(super) fn PlaylistFilterControls() -> Element {
-    let PlaylistsTab { mut filter, mut creating } = use_context();
+    let tab = use_context::<PlaylistsTab>();
+    let PlaylistsTab { filter, mut creating } = tab;
+    let settings = use_context::<LibrarySettings>();
+    let notices = use_context::<NoticeList>();
 
     rsx! {
         div { class: "sort filter",
@@ -412,7 +442,10 @@ pub(super) fn PlaylistFilterControls() -> Element {
                 button {
                     key: "{each.label()}",
                     class: if each == filter() { "choice open" } else { "choice" },
-                    onclick: move |_| filter.set(each),
+                    onclick: {
+                        let settings = settings.clone();
+                        move |_| tab.choose(each, &settings, notices)
+                    },
                     {each.label()}
                 }
             }
@@ -765,4 +798,28 @@ fn change_image(
             Err(error) => notices.error(format!("can't change the image: {error}")),
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PlaylistFilter;
+    use crate::{app_data::Settings, fixture::Fixture};
+
+    fn load(saved: Option<&str>) -> PlaylistFilter {
+        let fixture = Fixture::new();
+        let mut settings = Settings::open_library(fixture.open().data_dir()).unwrap();
+        if let Some(saved) = saved {
+            settings.set(PlaylistFilter::SETTING, saved).unwrap();
+        }
+        PlaylistFilter::load(&mut settings)
+    }
+
+    #[test]
+    fn restores_the_last_filter_or_every_playlist() {
+        for filter in PlaylistFilter::ALL {
+            assert_eq!(load(Some(filter.name())), filter);
+        }
+        assert_eq!(load(None), PlaylistFilter::All);
+        assert_eq!(load(Some("Sets")), PlaylistFilter::All);
+    }
 }

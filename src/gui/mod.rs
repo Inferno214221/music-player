@@ -54,7 +54,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{QueueMode, SavedLayout, SidebarWidth, WindowFit}, library::{LibraryDrag, LibrarySelection, LibrarySession, LibrarySwitch, SharedSettings}, navigation::Navigator, playlists::PlaylistChanges, sidebar_playlist::SidebarPlaylist, notices::{Level, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::Sorts};
+use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{QueueMode, SavedLayout, SidebarWidth, WindowFit}, library::{LibraryDrag, LibrarySelection, LibrarySession, LibrarySwitch, SharedSettings}, navigation::Navigator, playlists::{PlaylistChanges, PlaylistsTab}, sidebar_playlist::SidebarPlaylist, notices::{Level, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::Sorts};
 #[cfg(desktop)]
 use self::window_geometry::{WindowGeometry, WindowTracker};
 
@@ -413,6 +413,7 @@ fn LibraryView(
     });
     use_context_provider(|| library.settings.clone());
     use_context_provider(|| Sorts::new(library.sorts));
+    use_context_provider(|| PlaylistsTab::new(library.playlist_filter));
     // Provided here rather than in the content area, so that the menu can open and leave pages.
     use_context_provider(|| Navigator::new(library.tab));
     #[cfg(not(desktop))]
