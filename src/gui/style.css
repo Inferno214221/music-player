@@ -685,8 +685,7 @@ input[type="range"] {
     }
 
     .tab,
-    .filter .choice,
-    .filter .new {
+    .filter .choice {
         flex: 1;
     }
 
@@ -1107,8 +1106,7 @@ input[type="range"] {
 /* Playlists */
 
 /* Which playlists are shown, at the right of the tabs, in place of the sort menus. */
-.filter .choice,
-.filter .new {
+.filter .choice {
     padding: 4px 12px;
     color: var(--inf-white3);
 }
@@ -1117,11 +1115,11 @@ input[type="range"] {
     background-color: var(--inf-grey4);
 }
 
-/* Set apart from the filter, which it isn't part of. */
+/* An icon, like the sort direction's, set apart from the filter, which it isn't part of. */
 .filter .new {
+    width: 1.8em;
     margin-left: 8px;
-    border: 1px solid #000;
-    background-color: var(--inf-grey4);
+    padding: 4px 0;
 }
 
 /* A playlist's image, which picks another when selected. */
@@ -1980,14 +1978,14 @@ input[type="range"] {
 }
 
 /* As tall as the other tabs' sort menus. */
-.app.phone .filter .choice,
-.app.phone .filter .new {
+.app.phone .filter .choice {
     padding: 8px 12px;
     border-radius: 6px;
 }
 
 .app.phone .sort .direction,
-.app.phone .sort .search-toggle {
+.app.phone .sort .search-toggle,
+.app.phone .filter .new {
     width: 2.4em;
     padding: 8px 0;
 }

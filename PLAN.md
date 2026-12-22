@@ -305,6 +305,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Since 2026-12-22, the filter is saved for each library, as `playlists.filter` in its settings, like the grids' sorts, and kept whenever the tab is opened again, including after restarting. The search isn't saved, and is still cleared as before.
 - Lists and Sets can be created, renamed and deleted. Each opens its own page.
 - A New button beside the filter opens a popup for the name and whether it is a List or a Set. The new playlist is empty, and its page opens.
+- Since 2026-12-22, New is icon-only, with Add to Playlist's `playlist-symbolic` icon and the tooltip "New: create a playlist or query", styled like the sort direction buttons rather than as a bordered button. It no longer stretches when the filter has its own row.
 - Rename and Delete buttons are on a playlist's page. Rename opens a popup with the name filled in, and Delete asks for confirmation.
 - A name that is already taken is refused in the popup.
 - Selecting the image on a playlist's page picks a new one with the system's file picker, and a button removes it.

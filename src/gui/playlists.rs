@@ -449,7 +449,12 @@ pub(super) fn PlaylistFilterControls() -> Element {
                     {each.label()}
                 }
             }
-            button { class: "new", title: "Create a playlist or query", onclick: move |_| creating.set(true), "New" }
+            button {
+                class: "new",
+                title: "New: create a playlist or query",
+                onclick: move |_| creating.set(true),
+                ThemeIcon { icon: Icon::AddToPlaylist }
+            }
         }
     }
 }

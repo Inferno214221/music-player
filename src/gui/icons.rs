@@ -76,6 +76,7 @@ icons! {
     /// Enqueue, and Add Library.
     Enqueue => "list-add-symbolic", "+";
     EditInSidebar => "sidebar-show-symbolic", "◧";
+    /// Add to Playlist, and creating a playlist or query.
     AddToPlaylist => "playlist-symbolic", "♫";
     Rename => "document-edit-symbolic", "✎";
     Delete => "edit-delete-symbolic", "−";
