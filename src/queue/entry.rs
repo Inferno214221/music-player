@@ -97,6 +97,22 @@ impl Entry {
         self.cursor = self.tracks.len() - 1;
     }
 
+    /// Removes a track, which mustn't be its only one, so that it's never empty. The cursor stays
+    /// on the same track, or if that was removed, the one after, or else the new last. Returns
+    /// whether the track was at the cursor.
+    pub(super) fn remove_track(&mut self, index: usize) -> bool {
+        debug_assert!(self.tracks.len() > 1, "an entry is never empty");
+        let mut tracks = self.tracks.to_vec();
+        tracks.remove(index);
+        self.tracks = tracks.into();
+        let at_cursor = index == self.cursor;
+        if index < self.cursor {
+            self.cursor -= 1;
+        }
+        self.cursor = self.cursor.min(self.tracks.len() - 1);
+        at_cursor
+    }
+
     /// An entry for each track, in this order.
     pub(super) fn decompose(&self) -> impl Iterator<Item = Entry> {
         self.tracks.iter().map(|track| Entry {

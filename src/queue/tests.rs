@@ -272,6 +272,48 @@ fn decomposing_keeps_the_current_track() {
 }
 
 #[test]
+fn removing_a_track_keeps_the_rest_as_the_same_entry() {
+    let (mut queue, [x, _]) = queue();
+    queue.advance();
+    // Before the current track, which stays current.
+    assert!(!queue.remove_track(x, 0, &"A/X/1.flac".into()));
+    let entry = &queue.entries()[0];
+    assert_eq!((entry.id(), names(entry.tracks())), (x, vec!["A/X/2.flac", "A/X/3.flac"]));
+    assert_eq!(*entry.item(), Enqueue::Tracklist("A/X/All.m3u".into()));
+    assert_eq!(current(&queue), Some("A/X/2.flac"));
+    // After it.
+    assert!(!queue.remove_track(x, 1, &"A/X/3.flac".into()));
+    assert_eq!(names(queue.entries()[0].tracks()), ["A/X/2.flac"]);
+    assert_eq!(current(&queue), Some("A/X/2.flac"));
+}
+
+#[test]
+fn removing_the_current_track_moves_on_to_the_next() {
+    let (mut queue, [x, y]) = queue();
+    // Within the entry.
+    assert!(queue.remove_track(x, 0, &"A/X/1.flac".into()));
+    assert_eq!(current(&queue), Some("A/X/2.flac"));
+    // From its last track, to the next entry's first.
+    queue.advance();
+    assert!(queue.remove_track(x, 1, &"A/X/3.flac".into()));
+    assert_eq!(current(&queue), Some("A/Y/1.flac"));
+    assert_eq!(queue.entries()[0].cursor(), 0);
+    // An entry's only track removes the entry, and the last moves to the end.
+    assert!(queue.remove_track(y, 0, &"A/Y/1.flac".into()));
+    assert_eq!(queue.entries().len(), 1);
+    assert_eq!(current(&queue), None);
+}
+
+#[test]
+fn a_track_that_has_changed_since_is_left() {
+    let (mut queue, [x, _]) = queue();
+    assert!(!queue.remove_track(x, 0, &"A/X/2.flac".into()));
+    assert!(!queue.remove_track(x, 3, &"A/X/1.flac".into()));
+    assert!(!queue.remove_track(extra().id(), 0, &"A/X/2.flac".into()));
+    assert_eq!(names(queue.entries()[0].tracks()), ["A/X/1.flac", "A/X/2.flac", "A/X/3.flac"]);
+}
+
+#[test]
 fn clearing_leaves_the_queue_at_its_end() {
     let (mut queue, _) = queue();
     queue.clear();

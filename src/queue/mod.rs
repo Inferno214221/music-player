@@ -7,6 +7,8 @@ mod tests;
 
 use std::sync::Arc;
 
+use crate::model::TrackPath;
+
 pub use enqueue::{Enqueue, Modifier, Resolved, Warning};
 pub use entry::{Entry, EntryId};
 pub use play::{Play, PlayReader};
@@ -134,6 +136,31 @@ impl Queue {
         let was_current = index == self.current;
         if was_current && let Some(entry) = self.entries.get_mut(index) {
             entry.select(0);
+        }
+        was_current
+    }
+
+    /// Removes one of an entry's tracks, provided that it's still `path`, keeping the rest as the
+    /// same entry. Removing an entry's only track removes the entry. Returns whether the track was
+    /// current, in which case the one after it becomes current, which may be the next entry's
+    /// first, or the end.
+    pub fn remove_track(&mut self, id: EntryId, index: usize, path: &TrackPath) -> bool {
+        let Some(entry_index) = self.index_of(id) else { return false };
+        let tracks = self.entries[entry_index].tracks();
+        if tracks.get(index).is_none_or(|track| track.path() != path) {
+            return false;
+        }
+        if tracks.len() == 1 {
+            return self.remove(id);
+        }
+        let was_last = index == tracks.len() - 1;
+        let at_cursor = self.entries[entry_index].remove_track(index);
+        let was_current = at_cursor && entry_index == self.current;
+        if was_current && was_last {
+            self.current += 1;
+            if let Some(next) = self.entries.get_mut(self.current) {
+                next.select(0);
+            }
         }
         was_current
     }

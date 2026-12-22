@@ -74,6 +74,9 @@ pub enum Command {
     /// Adds an entry before another, or to the end if none is given or it has been removed.
     Enqueue(Entry, Option<EntryId>),
     Remove(EntryId),
+    /// Removes a track from an entry, by its index, provided that it's still that track. The rest
+    /// stay one entry.
+    RemoveTrack(EntryId, usize, TrackPath),
     /// Moves an entry to an index.
     Move(EntryId, usize),
     Decompose(EntryId),

@@ -523,6 +523,32 @@ fn adding_before_a_removed_entry_adds_to_the_end() {
 }
 
 #[test]
+fn removing_a_track_changes_what_is_next_or_moves_on() {
+    let mut player = Player::playing();
+    // The next track, which the one after takes the place of.
+    player.send(Command::RemoveTrack(player.id(0), 1, "A/X/X2.flac".into()));
+    player.assert_playing("X1", Some("X3"));
+    // The current one, which moves on to the next, still playing.
+    player.send(Command::RemoveTrack(player.id(0), 0, "A/X/X1.flac".into()));
+    player.assert_playing("X3", Some("Y1"));
+    // From the entry's last, to the next entry.
+    player.send(Command::RemoveTrack(player.id(0), 0, "A/X/X3.flac".into()));
+    player.assert_playing("Y1", Some("Y2"));
+    assert_eq!(player.core.state().queue.entries().len(), 1);
+}
+
+#[test]
+fn an_entry_with_a_track_removed_is_restored_without_it() {
+    let mut player = Player::playing();
+    player.send(Command::RemoveTrack(player.id(0), 1, "A/X/X2.flac".into()));
+    let player = player.restart();
+    let queue = &player.core.state().queue;
+    let titles: Vec<String> = queue.entries()[0].tracks().iter().map(|track| track.title().to_string()).collect();
+    assert_eq!(titles, ["X1", "X3"]);
+    assert_eq!(*queue.entries()[0].item(), Enqueue::Album("A/X".into()));
+}
+
+#[test]
 fn removing_the_current_entry_moves_on() {
     let mut player = Player::playing();
     player.finish();

@@ -244,6 +244,12 @@ impl<O: Output> Core<O> {
                 }
                 self.save();
             },
+            Command::RemoveTrack(id, index, path) => {
+                if self.queue.remove_track(id, index, &path) {
+                    self.track_changed(Direction::Forward);
+                }
+                self.save();
+            },
             Command::Move(id, index) => {
                 self.queue.move_to(id, index);
                 self.save();
