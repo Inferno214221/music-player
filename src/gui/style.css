@@ -689,8 +689,8 @@ input[type="range"] {
         flex: 1;
     }
 
-    .sort select,
-    .sort .search {
+    /* The search keeps its width, so that it's the same on every tab, whatever shares its row. */
+    .sort select {
         flex: 1;
         width: auto;
         min-width: 0;
