@@ -4,28 +4,32 @@ Firstly, this software is almost entirely vibe coded. I designed and reviewed th
 
 This music player, was designed with the intent to produce a powerful but intuitive way to listen to music in your collection. Operating entirely offline, it uses your local collection and metadata, expecting a format similar to the one produced using [`whipper`](https://github.com/whipper-team/whipper) and Music Brainz Picard. It aims to combine all of the benefits of streaming with those of a CD collection and six stacker, with an interface heavily inspired by [Sayonara Player](https://sayonara-player.com/) and YouTube Music. Supports Linux and Android.
 
-## Main Features
+## Notable Features
 
-- Queue
-  - Nothing deletes you queue unless explicitly cleared, the default action in all places appends to the end.
-  - Queuing an album or artist doesn't split the collection into tracks until you can it to. Queue and order music by albums.
-- Local Metadata and Images
-  - All information about albums and tracks is stored locally, as tagged by MusicBrainz Picard or similar. Accurately represent different release versions, sort by original release date, or include multiple tracklists. Deluxe versions and extras are optional, not forced.
-  - Uses images from your computer. Avoid poor quality publisher-provided images.
-  - Toggle between embedded images and those included for the album, allowing for track specific images.
-- Playlists
-  - Define playlists as regular ordered lists, automatically sorted sets of tracks, or dynamic SQL queries run on your collection.
-  - Open in the sidebar to replace your queue with a playlist for simultaneous playback and editing.
+- Queue items as an album and not split until asked.
+- The queue is not deleted unless explicitly cleared.
+- The default action for tracks is to append them to the end of the queue.
+- All metadata and images are sourced from your local collection, completely offline.
+- Optionally uses embedded track-specific images instead of album-specific.
+- Supports multiple tracklists per album for representing hidden tracks, extras or similar.
+- As well as regular ordered lists, playlists can be defined as automatically sorted, deduplicated sets of tracks.
+- Create and execute SQL queries directly within the application. 
+- Open playlists as a replacement for the queue, allowing quick edits and simultaneous playback.
+- Suspend to tray with album art, media key controls, including double-stop for quit.
 
-## Regular Music Player Features
+## Other Features
 
-- Suspend to tray with background playback.
 - Group music by artist or album with various sort options.
-- Media key support.
 - Play history (queryable).
 - Drag and drop reordering of playlists and queues.
 - Responsive UI.
 - Shuffle album, artist or playlists.
+
+## Notably Excluded Features
+
+- Attempting to queue music and accidentally interrupting the current track's playback.
+- Clearing the entire queue by clicking on a track.
+- Attempting to play an album and being presented only with a deluxe version or similar with an incorrect tracklist.
 
 ## Screenshots
 
