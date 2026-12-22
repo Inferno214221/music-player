@@ -361,19 +361,11 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                     }
                     if let Some(remove) = remove.clone() {
                         button {
-                            title: match &remove {
-                                Remove::FromQueue(_) => "Remove from Queue",
-                                Remove::FromPlaylist(..) => "Remove from Playlist",
-                            },
+                            title: remove.title(),
                             onclick: move |event| {
                                 // Otherwise, a single track would also be selected.
                                 event.stop_propagation();
-                                match remove.clone() {
-                                    Remove::FromQueue(id) => remote.send(Command::Remove(id)),
-                                    Remove::FromPlaylist(file, removal) => {
-                                        editor.change(file, EntryChange::Remove(removal));
-                                    },
-                                }
+                                remove.clone().apply(remote, editor);
                             },
                             ThemeIcon { icon: Icon::Close }
                         }
@@ -384,21 +376,40 @@ fn QueueEntry(index: usize, progress: Progress, drag: Signal<Option<Drag>>) -> E
                 ol { class: "entry-tracks",
                     for (track_index, track) in entry.tracks().iter().enumerate() {
                         li { key: "{track_index}",
-                            button {
-                                class: "queue-track {track_progress(progress, track_index, entry.cursor()).class()}",
-                                title: "{track.artist_text()} - {track.title()}",
-                                onclick: move |_| remote.send(Command::Select(id, track_index)),
-                                oncontextmenu: {
-                                    // A track of a Set's album can be removed alone.
-                                    let remove = opened.as_ref().and_then(|opened| {
-                                        let entry = opened.entry(id, track_index)?.clone();
-                                        Some(Remove::FromPlaylist(opened.file.clone(), Removal::Entry(entry)))
-                                    });
-                                    let item = Enqueue::Track(track.path().clone());
-                                    move |event| item_menu.open_removable(event, Target::Item(item.clone()), remove.clone())
-                                },
-                                span { class: "queue-track-title", "{track.title()}" }
-                                span { class: "time", {format_time(*track.duration())} }
+                            {
+                                // A track is removed from the entry alone, or from an open Set.
+                                let remove = match &opened {
+                                    Some(opened) => opened.entry(id, track_index).map(|entry| {
+                                        Remove::FromPlaylist(opened.file.clone(), Removal::Entry(entry.clone()))
+                                    }),
+                                    None => Some(Remove::FromEntry(id, track_index, track.path().clone())),
+                                };
+                                rsx! {
+                                    // Not a button, so that it can hold the button that removes it.
+                                    div {
+                                        class: "queue-track {track_progress(progress, track_index, entry.cursor()).class()}",
+                                        title: "{track.artist_text()} - {track.title()}",
+                                        onclick: move |_| remote.send(Command::Select(id, track_index)),
+                                        oncontextmenu: {
+                                            let (item, remove) = (Enqueue::Track(track.path().clone()), remove.clone());
+                                            move |event| item_menu.open_removable(event, Target::Item(item.clone()), remove.clone())
+                                        },
+                                        span { class: "queue-track-title", "{track.title()}" }
+                                        span { class: "time", {format_time(*track.duration())} }
+                                        if let Some(remove) = remove.clone() {
+                                            button {
+                                                class: "remove",
+                                                title: remove.title(),
+                                                onclick: move |event| {
+                                                    // Otherwise, the track would also be selected.
+                                                    event.stop_propagation();
+                                                    remove.clone().apply(remote, editor);
+                                                },
+                                                ThemeIcon { icon: Icon::Close }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

@@ -303,13 +303,32 @@ input[type="range"] {
     list-style: none;
 }
 
+/* Not a button, so that it can hold the button that removes it, but looks like one. */
 .queue-track {
     display: flex;
+    align-items: center;
     gap: 8px;
+    box-sizing: border-box;
     width: 100%;
     padding: 3px 8px;
-    border-radius: 0;
     text-align: left;
+    cursor: pointer;
+}
+
+.queue-track:hover {
+    color: var(--inf-white3);
+    background-color: var(--inf-grey5);
+}
+
+/* After the duration, as in a playlist's rows, and only shown while the track is hovered. */
+.queue-track .remove {
+    width: 1.4em;
+    margin: -3px -4px -3px 0;
+    align-self: stretch;
+}
+
+.queue-track:hover .remove {
+    visibility: visible;
 }
 
 .queue-track.played {
@@ -1714,7 +1733,8 @@ input[type="range"] {
        buttons. Their columns fit their content, so they don't change with the order. */
     .entry-item.single .time,
     .list-track .time,
-    .set-track .time {
+    .set-track .time,
+    .queue-track .time {
         order: 1;
     }
 

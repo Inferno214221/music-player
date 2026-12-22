@@ -78,9 +78,31 @@ impl Target {
 /// What the menu's Remove entry removes, where the item is shown within something that it can be
 /// removed from.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(clippy::enum_variant_names, reason = "each reads as where it's removed from")]
 pub(super) enum Remove {
     FromQueue(EntryId),
+    /// One of an entry's tracks, by its index and path, leaving the rest as the same entry.
+    FromEntry(EntryId, usize, TrackPath),
     FromPlaylist(PlaylistFile, Removal),
+}
+
+impl Remove {
+    /// What removing it is called, in title case.
+    pub(super) fn title(&self) -> &'static str {
+        match self {
+            Remove::FromQueue(_) | Remove::FromEntry(..) => "Remove from Queue",
+            Remove::FromPlaylist(..) => "Remove from Playlist",
+        }
+    }
+
+    /// Removes it, from the queue or in the background from the playlist.
+    pub(super) fn apply(self, remote: Remote, editor: PlaylistEditor) {
+        match self {
+            Remove::FromQueue(id) => remote.send(Command::Remove(id)),
+            Remove::FromEntry(id, index, path) => remote.send(Command::RemoveTrack(id, index, path)),
+            Remove::FromPlaylist(file, removal) => editor.change(file, EntryChange::Remove(removal)),
+        }
+    }
 }
 
 /// An open menu, at the pointer.
@@ -266,19 +288,11 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                         onclick: {
                             let remove = remove.clone();
                             move |_| {
-                                match remove.clone() {
-                                    Remove::FromQueue(id) => remote.send(Command::Remove(id)),
-                                    Remove::FromPlaylist(file, removal) => {
-                                        editor.change(file, EntryChange::Remove(removal));
-                                    },
-                                }
+                                remove.clone().apply(remote, editor);
                                 onclose.call(());
                             }
                         },
-                        match remove {
-                            Remove::FromQueue(_) => "Remove from Queue",
-                            Remove::FromPlaylist(..) => "Remove from Playlist",
-                        }
+                        {remove.title()}
                     }
                 }
                 if let Some(file) = playlist {

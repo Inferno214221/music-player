@@ -141,7 +141,8 @@ The library's schema is `src/library/schema.sql`. Those of `history.sqlite` and 
 - An entry is an `Enqueue` item plus a cursor, with `peek`, `advance` and `back`.
 - Can be edited anywhere or cleared. Played entries remain.
 - "Previous" steps back through the queue, including within an entry. It doesn't use history.
-- Individual tracks can be changed only after "decompose", which replaces an entry with its tracks. A `Shuffled` entry decomposes in shuffled order.
+- (changed 2026-12-22) Individual tracks can be changed only after "decompose", which replaces an entry with its tracks. A `Shuffled` entry decomposes in shuffled order.
+- Since 2026-12-22, a track can also be removed from an entry, which stays the same entry, with the same item, holding the rest of its tracks. Entries' tracks were already saved, so it's restored without the track. Removing an entry's only track removes the entry. Removing the current track moves on to the one after, which may be the next entry's first, as removing the current entry does. Otherwise, "decompose" is still how an entry's tracks are changed, such as reordering them. A `Shuffled` entry decomposes in shuffled order.
 - Playlists, sets and queries are read or run when queued, then held. They don't update unless re-queued. Other `Enqueue` items are resolved the same way.
 - Shuffle order is fixed when queued.
 - Held values are saved, so a restart doesn't re-read them.
@@ -263,6 +264,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Two columns: each `Enqueue` item on the left, beside every `Play` item that it yielded on the right. The whole queue is shown, not only a selected entry.
 - Played entries and tracks are dimmed, and the current entry and track are highlighted. The queue doesn't scroll by itself.
 - Selecting a track jumps to it. An entry can be removed or decomposed, and the queue can be cleared. An entry's right-click menu can also remove it.
+- Since 2026-12-22, each of an entry's tracks has a remove button, shown while it's hovered, after its duration, or always on devices that can't hover, before it, as a playlist's rows have. It removes the track from the entry, and its right-click menu can too. While a Set is open in place of the queue, it removes the track from the Set instead, as its menu already did. Each track's row is no longer a button, so that it can hold one, but looks like one.
 - Entries are reordered by dragging an item onto another entry, which it takes the place of.
 - Artists, albums, tracks and playlists can be dropped on the queue from elsewhere (see [Dragging to the queue](#dragging-to-the-queue)).
 
