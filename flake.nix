@@ -215,6 +215,9 @@
           # than Rust's own LLD, which fenix's stable toolchain doesn't wrap. Without this, the binary
           # can't find its libraries outside the dev shell.
           RUSTFLAGS = "-C linker-features=-lld";
+          postInstall = ''
+            install -Dm644 ${./linux/music-player.desktop} $out/share/applications/music-player.desktop
+          '';
         };
 
         # `nix run`, for the Linux app, and `nix run .#android-build`, `.#android-install` and

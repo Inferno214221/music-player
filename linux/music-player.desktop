@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Music Player
+Comment=Play music from your local collection
+Exec=music-player
+Icon=audio-x-generic
+Terminal=false
+Categories=AudioVideo;Audio;Player;
