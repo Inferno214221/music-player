@@ -25,6 +25,9 @@ pub enum PlaylistKind {
 }
 
 impl PlaylistKind {
+    /// Every kind, in the order shown.
+    pub const ALL: [PlaylistKind; 2] = [PlaylistKind::List, PlaylistKind::Set];
+
     /// The extended M3U directive that says what kind a playlist is.
     const DIRECTIVE: &str = "PLAYLISTTYPE";
 
@@ -347,6 +350,18 @@ impl PlaylistFile {
             AnyPlaylist::List(mut list) => list.rename_and_write(name, library),
             AnyPlaylist::Set(mut set) => set.rename_and_write(name, library),
         }
+    }
+
+    /// Makes the playlist a List or a Set, keeping its name, file and image. As a Set, its entries
+    /// lose their order and repeats, which making it a List again doesn't restore. The file is
+    /// rewritten.
+    pub fn convert(&self, kind: PlaylistKind, library: &mut Library) -> Result<(), PlaylistError> {
+        let (playlist, _) = self.read(library)?;
+        match kind {
+            PlaylistKind::List => playlist.into_kind::<List>().edit_and_write(self, library, |_, _| Ok(())),
+            PlaylistKind::Set => playlist.into_kind::<Set>().edit_and_write(self, library, |_, _| Ok(())),
+        }?;
+        Ok(())
     }
 
     /// Reads the playlist, changes its entries with `edit`, then arranges them and writes them back
@@ -708,6 +723,15 @@ pub enum AnyPlaylist {
 }
 
 impl AnyPlaylist {
+    /// The same name and entries as a playlist of kind `K`, which are arranged once it's written.
+    fn into_kind<K: Kind>(self) -> Playlist<K> {
+        let (name, entries) = match self {
+            AnyPlaylist::List(Playlist { name, entries, .. }) => (name, entries),
+            AnyPlaylist::Set(Playlist { name, entries, .. }) => (name, entries),
+        };
+        Playlist::new(name, entries)
+    }
+
     pub fn kind(&self) -> PlaylistKind {
         match self {
             AnyPlaylist::List(_) => PlaylistKind::List,

@@ -257,6 +257,35 @@ fn renaming_can_change_only_the_case_or_keep_the_name() {
 }
 
 #[test]
+fn converting_keeps_the_name_and_file_and_arranges_the_entries() {
+    let (_fixture, mut library) = library();
+    // Not the file that its name would give it.
+    let file = write_by_hand(
+        &library,
+        "By Hand",
+        "#EXTM3U\n#PLAYLIST:Mix\nZ/missing.flac\nB/Y/1.flac\nA/X/1.flac\nB/Y/1.flac\n",
+    );
+    let arranged = ["A/X/1.flac", "B/Y/1.flac", "Z/missing.flac"].map(String::from).to_vec();
+
+    file.convert(PlaylistKind::Set, &mut library).unwrap();
+    assert_eq!(read(&file, &mut library), (PlaylistKind::Set, "Mix".to_owned(), arranged.clone()));
+    // Its order as a Set is kept.
+    file.convert(PlaylistKind::List, &mut library).unwrap();
+    assert_eq!(read(&file, &mut library), (PlaylistKind::List, "Mix".to_owned(), arranged));
+    assert_eq!(files_in(&library), ["By Hand.m3u"]);
+}
+
+#[test]
+fn converting_to_the_same_kind_changes_nothing() {
+    let (_fixture, mut library) = library();
+    let entries = paths(&["B/Y/1.flac", "A/X/1.flac", "B/Y/1.flac"]);
+    let file = Playlist::<List>::new(name("Mix"), entries).write(&mut library).unwrap();
+    let before = read(&file, &mut library);
+    file.convert(PlaylistKind::List, &mut library).unwrap();
+    assert_eq!(read(&file, &mut library), before);
+}
+
+#[test]
 fn renaming_onto_another_playlist_is_refused() {
     let (_fixture, mut library) = library();
     Playlist::<List>::create(name("Taken"), &mut library).unwrap();
