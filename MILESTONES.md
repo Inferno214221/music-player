@@ -2,7 +2,7 @@
 
 The milestones of the design in [`PLAN.md`](PLAN.md), implemented one at a time.
 
-Milestones 1 to 8 and 10 to 18 have been approved so far, and all are done. Milestone 9 was discarded. Milestone 19 was started 2026-12-17, but isn't done. Later ones haven't been approved.
+Milestones 1 to 8 and 10 to 20 have been approved so far, and all are done. Milestone 9 was discarded. Later ones haven't been approved.
 
 1. **Spikes** (done 2026-12-01, on the `spikes` branch): gapless FLAC, local artwork in Dioxus, media keys, tags, Diesel read-only and attached databases. *Done when each crate is confirmed or replaced.* All were confirmed.
 2. **Library** (done 2026-12-01): scanner, schema, tracklists, ordering. *Done when every album and tracklist loads, with outliers reported.* All load, with no problems found in the collection. `history.sqlite` was left for milestone 3.
@@ -193,7 +193,7 @@ Milestones 1 to 8 and 10 to 18 have been approved so far, and all are done. Mile
       - tao 0.37.0 fixed it, by running user events whatever woke the loop, but Dioxus 0.7.10, the newest stable, allows only tao 0.34, as `^0.34.0` means below 0.35.0 before 1.0. Only Dioxus 0.8's alphas use tao 0.37, and an alpha isn't wanted.
       - So the fix is backported to tao 0.34.8, as `patches/tao-0.34.8-android-wake.patch`, rather than a copy of tao, so that the repository holds no more of tao's code than the change. The flake applies it, to `androidCrates`, every crate in `Cargo.lock` vendored by Nix, which the Android build commands give Cargo in place of crates.io, through dx's `--cargo-args`. That source replacement, rather than a `[patch]`, keeps `Cargo.lock` the same for desktop builds, which don't need the fix and use tao from crates.io as before.
       - Remove the patch, `androidCrates` and the `--cargo-args` once the app moves to a Dioxus that uses tao 0.37.0 or newer, such as Dioxus 0.8 once it's stable. If Dioxus 0.7 gets a release allowing a fixed tao first, that does too. Until then, if `Cargo.lock` moves tao off 0.34.8, the patch has to be remade for that version, and the crate's directory in the flake renamed.
-20. **Playlist improvements** (started 2026-12-21, renamed 2026-12-22 from "Generated playlist images"): changes to playlists, queries and the Playlists tab, and to editing what is queued from them. It began with generated images, done 2026-12-21, and continues with smaller changes as they come up, listed after them.
+20. **Playlist improvements** (done 2026-12-29, renamed 2026-12-22 from "Generated playlist images"): changes to playlists, queries and the Playlists tab, and to editing what is queued from them. It began with generated images, done 2026-12-21, and continued with smaller changes as they came up, listed after them.
 
     **Generated images** (done 2026-12-21): a playlist or query without an image of its own gets one made from its contents, a 2×2 grid of their covers, combined in Rust with `image` and saved, so that the Playlists tab only reads a file, as now, rather than reading every playlist and running every query. Decided 2026-12-21:
     - The covers are those of the first four distinct albums, in order: a List's entries as listed, and a query's results as returned. Tracks, whether in a playlist or a query's results, use their albums' covers.
