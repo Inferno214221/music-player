@@ -3,6 +3,6 @@ Type=Application
 Name=Music Player
 Comment=Play music from your local collection
 Exec=music-player
-Icon=audio-x-generic
+Icon=multimedia-audio-player
 Terminal=false
 Categories=AudioVideo;Audio;Player;
