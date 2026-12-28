@@ -225,7 +225,7 @@ Milestones 1 to 8 and 10 to 20 have been approved so far, and all are done. Mile
     - New follows the filter: while the filter shows only Lists, Sets or queries, New starts with that kind chosen, and with List otherwise. (done 2026-12-22)
     - Converting between Lists and Sets: the type on a playlist's page is a drop-down menu that converts it, asking for confirmation before making a List a Set, as that loses its order and repeats. This replaces the rule that a playlist can't change type. See [Playlists tab](PLAN.md#playlists-tab). (done 2026-12-28)
 21. **Lyrics**: a page showing a song's lyrics line by line, which can follow what is playing. Added 2026-12-29, not yet approved. Items marked (proposed) haven't been confirmed. Covers:
-    - Lyrics read from LRC files, then from [Lyricsfile](https://github.com/tranxuanthang/lyricsfile), the YAML format that LRCGET 2.0 introduced. Files are only read, never written, and nothing is downloaded.
+    - Lyrics read from LRC files. Files are only read, never written, and nothing is downloaded. Lyricsfile support was left out, as the format is still a draft, and may be added later (see [Future, low priority](#future-low-priority)).
     - A lyrics page in the content area, opened like an album's page, with Back, rather than from a tab.
     - View Lyrics in the right-click menu of songs in the library, which opens the page for that song, with sync off.
     - A button in the now-playing panel, which opens the page for the current song, with sync on.
@@ -238,7 +238,6 @@ Milestones 1 to 8 and 10 to 20 have been approved so far, and all are done. Mile
     - The parser also accepts what other LRC files may have: header tags, which are skipped except for `offset`, several timestamps on a line, two or three decimal places, and word timings, which are removed (proposed). Lines without any timestamps are shown as unsynchronised lyrics, which scroll but have no current line (proposed).
     - Lyrics are read when the page needs them, not by the scanner, so `library.sqlite` is unchanged and edited files don't need a rescan (proposed).
     - A song without lyrics, or whose file can't be read, says so on the page, which keeps following the current track if sync is on (proposed).
-    - Lyricsfile 1.0 is still a draft (2026-12-29), so it may change. It has `lines`, each with `text`, `start_ms` and optionally `end_ms` and `words`, a `plain` version without timings, and `metadata`, which can mark a song as instrumental. Its extension is `.lyricsfile.yaml`, but it doesn't say how a file is matched to its song, so the same name as the track is used, as for LRC (proposed). With both, the Lyricsfile is used (proposed). Word timings are ignored (proposed). How `offset_ms` applies is unresolved in the draft, so it's ignored (proposed).
 
     To decide:
     - How the now-playing button works where the content area isn't beside the panel. On Android, it could also swipe to the content area's pane. On desktops, a narrow window hides the content area altogether.
@@ -250,7 +249,7 @@ Milestones 1 to 8 and 10 to 20 have been approved so far, and all are done. Mile
     1. Reading LRC files: a `Lyrics` type holding the lines, finding a track's file, and which line is current at a position. Tests.
     2. The lyrics page, with the song's details and the carousel, scrolled by hand, opened by View Lyrics.
     3. Sync: the toggle, following the current track and position, and the now-playing button.
-    4. Lyricsfile, read into the same `Lyrics` type, with a YAML parser chosen then. Tests.
+    4. (discarded 2026-12-29) Lyricsfile, read into the same `Lyrics` type, with a YAML parser chosen then. Tests.
 22. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
@@ -261,6 +260,9 @@ Milestones 1 to 8 and 10 to 20 have been approved so far, and all are done. Mile
 
 ## Future, low priority
 
+- Potentially read lyrics from [Lyricsfile](https://github.com/tranxuanthang/lyricsfile) as well as LRC, once it's no longer a draft. Left out of milestone 21 (2026-12-29).
+  - It's a YAML format, introduced by LRCGET 2.0, with the extension `.lyricsfile.yaml`. It has lines with start and optional end times, optional word timings, a plain version without timings, and can mark a song as instrumental.
+  - As of 2026-12-29, the 1.0 draft doesn't say how a file is matched to its song, or how its timing offset applies.
 - Reconsider the fixed output sample rate. Left as it is for now (2026-12-09).
   - Now, everything is resampled to 44.1 kHz before it's queued, so playback is always gapless, but tracks at other rates, such as the 48 kHz MP3s of *Future Present Past*, aren't played at their own rate.
   - The alternative is to play each track at its own rate. An output has only one rate, so changing it means closing the stream and opening another, which leaves a brief silence, or maybe a click, between tracks whose rates differ. Albums nearly always have one rate, so they would stay gapless.
