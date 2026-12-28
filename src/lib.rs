@@ -6,6 +6,7 @@ mod fixture;
 pub mod gui;
 pub mod history;
 pub mod library;
+pub mod lyrics;
 pub mod model;
 pub mod platform;
 pub mod player;

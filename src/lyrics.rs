@@ -1,0 +1,298 @@
+//! A song's lyrics, read from the LRC file beside it.
+
+use std::{borrow::Cow, fs, io, path::Path, time::Duration};
+
+use crate::model::TrackPath;
+
+/// A line of synchronised lyrics, which is current until the next one starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TimedLine {
+    start: Duration,
+    /// Empty for a gap in the singing.
+    text: String,
+}
+
+/// A song's lyrics, which always have at least one line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Lyrics {
+    /// Ordered by when each line starts.
+    Synced(Vec<TimedLine>),
+    /// Without any times, so no line is ever current.
+    Plain(Vec<String>),
+}
+
+impl Lyrics {
+    const EXTENSION: &str = "lrc";
+
+    /// Reads the lyrics of a track in the library at `root`, from the file with the track's name.
+    /// There are none if it's missing, or has no lines.
+    pub fn read(root: &Path, track: &TrackPath) -> io::Result<Option<Self>> {
+        match fs::read_to_string(root.join(track.as_path()).with_extension(Self::EXTENSION)) {
+            Ok(text) => Ok(Self::parse(&text)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Parses an LRC file. If any line has a time, those without one are left out.
+    fn parse(text: &str) -> Option<Self> {
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+        let mut offset = Offset::default();
+        let mut timed = Vec::new();
+        let mut plain = Vec::new();
+
+        for line in text.lines().map(str::trim) {
+            if let Some(tag) = HeaderTag::parse(line) {
+                offset = tag.offset().unwrap_or(offset);
+                continue;
+            }
+            let (starts, rest) = Timestamp::take_all(line);
+            let text = Timestamp::without_words(rest);
+            if starts.is_empty() {
+                plain.push(text.into_owned());
+            } else {
+                timed.extend(starts.into_iter().map(|start| TimedLine { start, text: text.to_string() }));
+            }
+        }
+
+        if !timed.is_empty() {
+            // The offset applies to the whole file, wherever its tag is.
+            for line in &mut timed {
+                line.start = offset.apply(line.start);
+            }
+            // Stable, so lines that start together stay in the file's order.
+            timed.sort_by_key(|line| line.start);
+            return Some(Lyrics::Synced(timed));
+        }
+
+        // Blank lines separate verses, but not the lyrics from the file's ends.
+        let first = plain.iter().position(|line| !line.is_empty())?;
+        let last = plain.iter().rposition(|line| !line.is_empty())?;
+        plain.truncate(last + 1);
+        plain.drain(..first);
+        Some(Lyrics::Plain(plain))
+    }
+
+    /// The text of each line, in order.
+    pub fn lines(&self) -> impl Iterator<Item = &str> {
+        let (timed, plain): (&[TimedLine], &[String]) = match self {
+            Lyrics::Synced(lines) => (lines, &[]),
+            Lyrics::Plain(lines) => (&[], lines),
+        };
+        timed.iter().map(|line| line.text.as_str()).chain(plain.iter().map(String::as_str))
+    }
+
+    /// The index of the line being sung at a position in the song. There is none before the first.
+    /// Of lines that start together, it's the last.
+    pub fn current(&self, position: Duration) -> Option<usize> {
+        match self {
+            Lyrics::Synced(lines) => lines.partition_point(|line| line.start <= position).checked_sub(1),
+            Lyrics::Plain(_) => None,
+        }
+    }
+}
+
+/// How much earlier each line starts than its timestamp says, in milliseconds.
+#[derive(Debug, Clone, Copy, Default)]
+struct Offset(i64);
+
+impl Offset {
+    fn apply(self, start: Duration) -> Duration {
+        let amount = Duration::from_millis(self.0.unsigned_abs());
+        if self.0 >= 0 { start.saturating_sub(amount) } else { start.saturating_add(amount) }
+    }
+}
+
+/// A line that describes the file, such as `[ar:Artist]`, rather than being sung.
+struct HeaderTag<'a> {
+    name: &'a str,
+    value: &'a str,
+}
+
+impl<'a> HeaderTag<'a> {
+    const OFFSET: &'static str = "offset";
+
+    /// Only these are header tags, as plain lyrics may have headings such as `[Chorus: Both]`.
+    const NAMES: [&'static str; 13] = [
+        "ti", "ar", "al", "au", "lr", "by", "re", "tool", "ve", "la", "length", "#", Self::OFFSET,
+    ];
+
+    fn parse(line: &'a str) -> Option<Self> {
+        let (name, value) = line.strip_prefix('[')?.strip_suffix(']')?.split_once(':')?;
+        Self::NAMES.iter()
+            .any(|known| name.eq_ignore_ascii_case(known))
+            .then_some(HeaderTag { name, value: value.trim() })
+    }
+
+    fn offset(&self) -> Option<Offset> {
+        if self.name.eq_ignore_ascii_case(Self::OFFSET) {
+            self.value.parse().ok().map(Offset)
+        } else {
+            None
+        }
+    }
+}
+
+/// Parses times of the form `mm:ss`, with up to three decimal places.
+struct Timestamp;
+
+impl Timestamp {
+    fn parse(text: &str) -> Option<Duration> {
+        let (minutes, rest) = text.split_once(':')?;
+        let (seconds, fraction) = match rest.split_once('.') {
+            Some((seconds, fraction)) => (seconds, Some(fraction)),
+            None => (rest, None),
+        };
+        let millis = match fraction {
+            Some(fraction) if fraction.len() <= 3 => {
+                Self::digits(fraction)? * 10_u64.pow(3 - fraction.len() as u32)
+            },
+            Some(_) => return None,
+            None => 0,
+        };
+        let seconds = Self::digits(seconds).filter(|&seconds| seconds < 60)?;
+        let seconds = Self::digits(minutes)?.checked_mul(60)?.checked_add(seconds)?;
+        Some(Duration::from_secs(seconds) + Duration::from_millis(millis))
+    }
+
+    /// Parses only digits, unlike `u64`'s own parsing, which accepts a sign.
+    fn digits(text: &str) -> Option<u64> {
+        text.bytes().all(|byte| byte.is_ascii_digit()).then(|| text.parse().ok())?
+    }
+
+    /// Takes every timestamp in square brackets from the start of a line, as a repeated line has
+    /// several, leaving its text.
+    fn take_all(line: &str) -> (Vec<Duration>, &str) {
+        let mut starts = Vec::new();
+        let mut rest = line;
+        while let Some((start, after)) = rest.strip_prefix('[')
+            .and_then(|inner| inner.split_once(']'))
+            .and_then(|(time, after)| Some((Self::parse(time)?, after)))
+        {
+            starts.push(start);
+            rest = after.trim_start();
+        }
+        (starts, rest)
+    }
+
+    /// Removes the timestamps in angle brackets that give each word's time. Any other angle
+    /// brackets are part of the text.
+    fn without_words(text: &str) -> Cow<'_, str> {
+        let mut kept = String::new();
+        // Up to where the text has been copied, and up to where it has been searched.
+        let (mut copied, mut searched) = (0, 0);
+        while let Some(open) = text[searched..].find('<').map(|index| searched + index) {
+            searched = open + 1;
+            let Some(close) = text[searched..].find('>').map(|index| searched + index) else { break };
+            if Self::parse(&text[searched..close]).is_some() {
+                kept.push_str(&text[copied..open]);
+                searched = close + 1;
+                copied = searched;
+            }
+        }
+
+        if copied == 0 {
+            return Cow::Borrowed(text);
+        }
+        kept.push_str(&text[copied..]);
+        // There may be spaces on both sides of each timestamp.
+        Cow::Owned(kept.split_whitespace().collect::<Vec<_>>().join(" "))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{io, time::Duration};
+
+    use super::{Lyrics, Timestamp};
+    use crate::fixture::Fixture;
+
+    /// Each line's start, in milliseconds, and text.
+    fn synced(text: &str) -> Vec<(u128, String)> {
+        match Lyrics::parse(text) {
+            Some(Lyrics::Synced(lines)) => {
+                lines.into_iter().map(|line| (line.start.as_millis(), line.text)).collect()
+            },
+            other => panic!("not synced: {other:?}"),
+        }
+    }
+
+    fn line(start: u128, text: &str) -> (u128, String) {
+        (start, text.to_owned())
+    }
+
+    #[test]
+    fn parses_timestamps() {
+        for (text, millis) in [
+            ("00:00.00", 0), ("01:02.34", 62_340), ("01:02.345", 62_345), ("01:02.3", 62_300),
+            ("01:02", 62_000), ("100:00.00", 6_000_000),
+        ] {
+            assert_eq!(Timestamp::parse(text), Some(Duration::from_millis(millis)), "{text}");
+        }
+        for text in ["", ":", "01", "01:", ":02", "01:60.00", "01:02.", "01:02.3456", "+1:02", "1:-2", "a:02"] {
+            assert_eq!(Timestamp::parse(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn reads_synced_lines() {
+        let text = "\u{feff}[ar:Artist]\r\n[00:01.00] One\r\n[00:02.50]\r\n\r\n[00:04.00]Two [live]\r\n";
+        assert_eq!(synced(text), [line(1000, "One"), line(2500, ""), line(4000, "Two [live]")]);
+    }
+
+    #[test]
+    fn repeats_and_orders_lines() {
+        let text = "[00:01.00][00:05.00] Chorus\n[00:03.00] Verse\n[00:03.00] Echo\nUntimed";
+        let expected = [line(1000, "Chorus"), line(3000, "Verse"), line(3000, "Echo"), line(5000, "Chorus")];
+        assert_eq!(synced(text), expected);
+    }
+
+    #[test]
+    fn applies_the_offset() {
+        assert_eq!(synced("[offset:+500]\n[00:00.20]A\n[00:01.00]B"), [line(0, "A"), line(500, "B")]);
+        assert_eq!(synced("[00:01.00]A\n[Offset: -500]"), [line(1500, "A")]);
+        assert_eq!(synced("[offset:soon]\n[00:01.00]A"), [line(1000, "A")]);
+    }
+
+    #[test]
+    fn removes_word_timings() {
+        let text = "[00:01.00] <00:01.00> I <00:01.20> <3 <00:01.40> you <00:02.00>\n[00:03.00] a < b > c";
+        assert_eq!(synced(text), [line(1000, "I <3 you"), line(3000, "a < b > c")]);
+    }
+
+    #[test]
+    fn reads_plain_lines() {
+        let lyrics = Lyrics::parse("[ti:Title]\n\n[Chorus: Both]\nOne\n\nTwo\n\n").unwrap();
+        assert_eq!(lyrics.lines().collect::<Vec<_>>(), ["[Chorus: Both]", "One", "", "Two"]);
+        assert_eq!(lyrics.current(Duration::MAX), None);
+    }
+
+    #[test]
+    fn has_no_lyrics_without_lines() {
+        for text in ["", "\n \n", "[ar:Artist]\n[#:comment]\n"] {
+            assert_eq!(Lyrics::parse(text), None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn finds_the_current_line() {
+        let lyrics = Lyrics::parse("[00:01.00]A\n[00:02.00]B\n[00:02.00]C").unwrap();
+        for (millis, current) in [(0, None), (999, None), (1000, Some(0)), (1999, Some(0)), (2000, Some(2)), (9000, Some(2))] {
+            assert_eq!(lyrics.current(Duration::from_millis(millis)), current, "{millis}");
+        }
+    }
+
+    #[test]
+    fn reads_the_file_beside_the_track() {
+        let fixture = Fixture::new();
+        fixture.write("Artist/Album/01. A.flac", "")
+            .write("Artist/Album/01. A.lrc", "[00:01.00]One")
+            .write("Artist/Album/03 - C.lrc", b"[00:01.00]\xff");
+        let read = |track: &str| Lyrics::read(fixture.music.path(), &track.into());
+
+        let lyrics = read("Artist/Album/01. A.flac").unwrap().unwrap();
+        assert_eq!(lyrics.lines().collect::<Vec<_>>(), ["One"]);
+        assert_eq!(read("Artist/Album/02 - B.flac").unwrap(), None);
+        assert_eq!(read("Artist/Album/03 - C.flac").unwrap_err().kind(), io::ErrorKind::InvalidData);
+    }
+}
