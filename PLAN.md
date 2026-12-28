@@ -334,7 +334,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 
 ### Adding to playlists
 
-- Right-clicking an item or track opens a menu with Enqueue, Shuffle and "Add to playlist". Enqueue and Shuffle add it to the end of the queue, as the pages' buttons do. Shuffle isn't offered for a single track. Escape or pressing outside it closes it.
+- Right-clicking an item or track opens a menu with Enqueue, Shuffle and "Add to playlist". Enqueue and Shuffle add it to the end of the queue, as the pages' buttons do. Shuffle isn't offered for a single track, which has View Lyrics instead (see [Lyrics page](#lyrics-page)). Escape or pressing outside it closes it.
 - The menu is on tracks (on album, List and Set pages, in the History tab and in the queue), albums (in the Albums grid, on artist pages and as Set headings), artists (in the Artists grid and as Set headings), queue entries, tracklists' tabs and playlists. An artist's, album's or playlist's own page opens its menu too, from anywhere on the page that isn't another item.
 - A playlist's menu also has Delete, which asks for confirmation as the page's button does.
 - Albums and artists add the tracks that queueing them would. A queue entry adds the tracks it holds, in their order. A List has them appended, including repeats, and a Set merges them in.
@@ -387,6 +387,15 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Selecting a tab shows that tracklist's tracks, and Enqueue and Shuffle then queue it. Changing tab isn't added to the navigation history, so Back leaves the album.
 - An album without alternates has no tabs.
 - A Back button at the top left, as on the artist page.
+
+### Lyrics page
+
+- Opens from View Lyrics, in the right-click menu of any single song, including in the queue. It isn't a tab, and has a Back button, as the album page does.
+- Lyrics are read from the `.lrc` file with the song's name, beside it, when the page opens. The scanner doesn't read them.
+- The song's cover, title, album artist and album stay at the top, with the album artist and album opening their pages. The lyrics scroll beneath.
+- Lyrics are shown line by line, as a vertical carousel: the line nearest the centre is the largest, and those on either side are larger than the rest. Gaps in the singing are shown as "♪".
+- Lyrics without any times scroll like ordinary text, with every line the same size.
+- A song without lyrics, or whose lyrics can't be read, has a message in place of them.
 
 ### Window resizing
 

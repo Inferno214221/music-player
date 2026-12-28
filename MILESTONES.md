@@ -248,7 +248,7 @@ Milestones 1 to 8 and 10 to 21 have been approved so far, and all but 21 are don
 
     Steps, checking in after each:
     1. Reading LRC files: a `Lyrics` type holding the lines, finding a track's file, and which line is current at a position. Tests. If any line has a timestamp, those without one are left out. Only known header tags are skipped, as unsynchronised lyrics may have headings such as `[Chorus: Both]`. A positive `offset` makes lines start earlier. (done 2026-12-29)
-    2. The lyrics page, with the song's details and the carousel, scrolled by hand, opened by View Lyrics.
+    2. The lyrics page, with the song's details and the carousel, scrolled by hand, opened by View Lyrics. The details stay at the top, with links to the album artist and album, while the lyrics scroll beneath. Gaps in the singing are shown as "♪". Which line is nearest the centre is found in the webview, by `carousel.js`, as asking it from Rust on every scroll would lag. (done 2026-12-29)
     3. Sync: the toggle, following the current track and position, and the now-playing button.
     4. (discarded 2026-12-29) Lyricsfile, read into the same `Lyrics` type, with a YAML parser chosen then. Tests.
 22. **Windows support**: the app running on Windows, through WebView2. Covers:
