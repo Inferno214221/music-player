@@ -237,13 +237,17 @@ Milestones 1 to 8 and 10 to 20 have been approved so far, and all are done. Mile
     - A song's lyrics are beside it, with the same name, such as `15 - Mosquito Song.lrc`. The collection has 917 LRC files (2026-12-29), each matching a track. All of their lines have one `[mm:ss.xx]` timestamp, without header tags or word timings. 951 of the lines are empty, marking gaps in the singing.
     - The parser also accepts what other LRC files may have: header tags, which are skipped except for `offset`, several timestamps on a line, two or three decimal places, and word timings, which are removed (proposed). Lines without any timestamps are shown as unsynchronised lyrics, which scroll but have no current line (proposed).
     - Lyrics are read when the page needs them, not by the scanner, so `library.sqlite` is unchanged and edited files don't need a rescan (proposed).
-    - A song without lyrics, or whose file can't be read, says so on the page, which keeps following the current track if sync is on (proposed).
+    - A song whose lyrics can't be read says so on the page, as one without lyrics does. With sync on, the page keeps following the current track either way (proposed).
+
+    Decided 2026-12-29:
+    - On Android, the now-playing button also switches to the content area's pane. On desktops, a window too narrow for the content area isn't handled yet.
+    - The button is hidden while the queue is expanded, like Stop and the settings button. Its icon is `view-media-lyrics-symbolic`.
+    - View Lyrics is offered for every song, in the queue's right-click menu too. For one without lyrics, the page opens with a message saying that they're missing.
+    - On Android, which has no right-click menu, only the now-playing button opens lyrics, for now.
+    - Selecting a line doesn't seek to it, for now.
 
     To decide:
-    - How the now-playing button works where the content area isn't beside the panel. On Android, it could also swipe to the content area's pane. On desktops, a narrow window hides the content area altogether.
-    - Whether the button is still shown while the queue is expanded, when the panel is a single row, and which icon it uses.
-    - Whether View Lyrics is offered for songs without lyrics, and in the queue's right-click menu as well as the library's. Android has no right-click menu, so there only the now-playing button would open lyrics, unless something else is added.
-    - Whether selecting a line seeks to it.
+    - The button's icon on Android. The bundled icons are Papirus-Dark's, which doesn't have `view-media-lyrics-symbolic`. Desktops find it in Breeze Dark, which Papirus-Dark inherits from. Either Breeze's is bundled too, or Papirus-Dark's `lyrics-on-symbolic` is used instead.
 
     Steps (proposed), checking in after each:
     1. Reading LRC files: a `Lyrics` type holding the lines, finding a track's file, and which line is current at a position. Tests.
