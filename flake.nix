@@ -101,8 +101,8 @@
         # crates.io, with tao patched by `patches/tao-0.34.8-android-wake.patch`. tao before 0.37.0
         # can lose the wake-ups that tell Android's event loop to run Dioxus, freezing the app's view,
         # and Dioxus 0.7 allows only tao 0.34. Source replacement, rather than a `[patch]`, keeps
-        # `Cargo.lock` the same as for desktop builds, which don't need the fix. See PLAN.md's
-        # milestone 19, "Android view freezing", for when to remove it.
+        # `Cargo.lock` the same as for desktop builds, which don't need the fix. See
+        # MILESTONES.md's milestone 19, "Android view freezing", for when to remove it.
         androidCrates =
           let
             crates = pkgs.rustPlatform.importCargoLock { lockFile = ./Cargo.lock; };

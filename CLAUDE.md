@@ -1,12 +1,12 @@
 # Music Player
 
-A personal, offline music player in Rust. See `PLAN.md` for the design and milestones.
+A personal, offline music player in Rust. See `PLAN.md` for the design and `MILESTONES.md` for the milestones.
 
 ## Rules
 
 - `./music` points to the user's actual music collection. Never modify it, and don't recommend changes to files within it unless asked.
   - The only exception is `./music/.music-player/`, which the app itself may create and modify. Claude must never change it directly.
-- The project is implemented one milestone at a time, as described in `PLAN.md`. Don't implement anything unless the user asks for it in the current session.
+- The project is implemented one milestone at a time, as described in `MILESTONES.md`. Don't implement anything unless the user asks for it in the current session.
 - Ask for more information rather than making assumptions.
 - Python is not installed and not wanted. Don't try to use it. Perl and standard shell tools are available.
 - Prefer the edit tools for reading changing files, even if slightly less efficient, because they are easier for the user to read. If editing would be really inefficient for a particular task, ask permission before using a find-and-replace script or similar.
