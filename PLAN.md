@@ -391,10 +391,10 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 ### Lyrics page
 
 - Opens from View Lyrics, in the right-click menu of any single song, including in the queue. It isn't a tab, and has a Back button, as the album page does.
-- Lyrics are read from the `.lrc` file with the song's name, beside it, when the page opens. The scanner doesn't read them.
+- Lyrics are read from the `.lrc` file with the song's name, beside it, or else the `.txt` file, which has plain lyrics without times. They are read when the page opens, not by the scanner.
 - The song's cover, title, album artist and album stay at the top, with the album artist and album opening their pages. The lyrics scroll beneath.
 - Lyrics are shown line by line, as a vertical carousel: the line nearest the centre is the largest, and those on either side are larger than the rest. Gaps in the singing are shown as "♪".
-- Lyrics without any times scroll like ordinary text, with every line the same size.
+- Plain lyrics are shown in the same way, but are only ever scrolled by hand. Blank lines between their verses are passed over, so they are never the largest line.
 - A song without lyrics, or whose lyrics can't be read, has a message in place of them.
 
 ### Window resizing

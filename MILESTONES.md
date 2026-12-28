@@ -225,7 +225,7 @@ Milestones 1 to 8 and 10 to 21 have been approved so far, and all but 21 are don
     - New follows the filter: while the filter shows only Lists, Sets or queries, New starts with that kind chosen, and with List otherwise. (done 2026-12-22)
     - Converting between Lists and Sets: the type on a playlist's page is a drop-down menu that converts it, asking for confirmation before making a List a Set, as that loses its order and repeats. This replaces the rule that a playlist can't change type. See [Playlists tab](PLAN.md#playlists-tab). (done 2026-12-28)
 21. **Lyrics**: a page showing a song's lyrics line by line, which can follow what is playing. Approved 2026-12-29, including the items marked (proposed). Covers:
-    - Lyrics read from LRC files. Files are only read, never written, and nothing is downloaded. Lyricsfile support was left out, as the format is still a draft, and may be added later (see [Future, low priority](#future-low-priority)).
+    - Lyrics read from LRC files, or from text files for songs with only plain lyrics (added 2026-12-29). Files are only read, never written, and nothing is downloaded. Lyricsfile support was left out, as the format is still a draft, and may be added later (see [Future, low priority](#future-low-priority)).
     - A lyrics page in the content area, opened like an album's page, with Back, rather than from a tab.
     - View Lyrics in the right-click menu of songs in the library, which opens the page for that song, with sync off.
     - A button in the now-playing panel, which opens the page for the current song, with sync on.
@@ -235,7 +235,9 @@ Milestones 1 to 8 and 10 to 21 have been approved so far, and all but 21 are don
 
     Lyrics files:
     - A song's lyrics are beside it, with the same name, such as `15 - Mosquito Song.lrc`. The collection has 917 LRC files (2026-12-29), each matching a track. All of their lines have one `[mm:ss.xx]` timestamp, without header tags or word timings. 951 of the lines are empty, marking gaps in the singing.
-    - The parser also accepts what other LRC files may have: header tags, which are skipped except for `offset`, several timestamps on a line, two or three decimal places, and word timings, which are removed (proposed). Lines without any timestamps are shown as unsynchronised lyrics, which scroll but have no current line (proposed).
+    - The parser also accepts what other LRC files may have: header tags, which are skipped except for `offset`, several timestamps on a line, two or three decimal places, and word timings, which are removed (proposed). An LRC file without any timestamps is read as plain lyrics (proposed).
+    - Plain lyrics are in a `.txt` file with the song's name, whose lines are all lyrics. The collection has 62 (2026-12-29), none for a song that also has an LRC file. With both, the LRC file is used.
+    - Plain lyrics are shown as the same carousel, but are always scrolled by hand, even with sync on, when the page still follows the current track (decided 2026-12-29). Blank lines between verses are never the largest line.
     - Lyrics are read when the page needs them, not by the scanner, so `library.sqlite` is unchanged and edited files don't need a rescan (proposed).
     - A song whose lyrics can't be read says so on the page, as one without lyrics does. With sync on, the page keeps following the current track either way (proposed).
 
