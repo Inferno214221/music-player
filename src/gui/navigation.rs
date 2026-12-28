@@ -69,7 +69,16 @@ pub(super) enum View {
     Playlist(PlaylistFile),
     Query(QueryFile),
     /// A song's lyrics.
-    Lyrics(TrackPath),
+    Lyrics(LyricsSong),
+}
+
+/// The song whose lyrics are shown.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum LyricsSong {
+    /// One song, whatever is playing.
+    Song(TrackPath),
+    /// Whichever is current, with its lyrics following it.
+    Current,
 }
 
 /// Every view that led to the current one, so that Back can return to each, scrolled as it was.
@@ -143,8 +152,12 @@ impl Navigator {
     }
 
     /// Opens a view from the current one. A searched grid is returned to unsearched, so it starts
-    /// at the top, as how far it was scrolled no longer applies.
+    /// at the top, as how far it was scrolled no longer applies. The view that is already open stays
+    /// as it is.
     pub(super) fn open(mut self, view: View) {
+        if self.history.peek().last() == Some(&view) {
+            return;
+        }
         if self.search.peek().is_active() {
             self.scrolled(0.0);
         }
@@ -165,6 +178,13 @@ impl Navigator {
         }
         history.push(view);
         offsets.push(0.0);
+    }
+
+    /// Changes the current view to another form of itself, which stays scrolled as it is.
+    pub(super) fn change_current(mut self, view: View) {
+        if let Some(last) = self.history.write().last_mut() {
+            *last = view;
+        }
     }
 
     /// Opens a tab, forgetting the history. The tab that is already open stays as it is scrolled.

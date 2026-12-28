@@ -72,7 +72,9 @@ pub(super) fn Content() -> Element {
                 View::Query(file) => rsx! {
                     QueryPage { key: "{file}", file }
                 },
-                View::Lyrics(track) => rsx! { LyricsPage { key: "{track}", track } },
+                // Not keyed, so that it stays scrolled as it is when synchronising is turned on or
+                // off. It starts each song's lyrics at the top itself.
+                View::Lyrics(song) => rsx! { LyricsPage { song } },
             }
         }
     }

@@ -4,9 +4,11 @@ use diesel::QueryResult;
 use dioxus::prelude::*;
 
 use super::{
+    Live,
     artwork::ArtworkImage,
+    icons::{Icon, IconAction},
     library::{loaded, use_query},
-    navigation::{Navigator, Page, View},
+    navigation::{LyricsSong, Navigator, Page, View},
     notices::sentence_case,
     pages::BackButton,
 };
@@ -18,41 +20,77 @@ use crate::{
 };
 
 /// Marks the line nearest the centre of the page as it scrolls, which the stylesheet makes the
-/// largest. It runs in the webview, as asking it where each line is on every scroll would lag.
+/// largest, and keeps the line being sung in the centre. It runs in the webview, as asking it where
+/// each line is on every scroll would lag.
 const CAROUSEL: &str = include_str!("carousel.js");
 
-/// What a song's lyrics page shows.
+/// What the lyrics page shows for a song.
 struct SongLyrics {
-    song: Arc<Play>,
+    track: TrackPath,
+    /// `None` if the song isn't in the library.
+    song: Option<Arc<Play>>,
     /// Its lyrics, if it has any, or why they couldn't be read, which is shown in place of them.
-    lyrics: Result<Option<Lyrics>, String>,
+    lyrics: Result<Option<Arc<Lyrics>>, String>,
 }
 
 impl SongLyrics {
-    /// `None` if the song isn't in the library.
-    fn read(path: &TrackPath, library: &mut Library) -> QueryResult<Option<Self>> {
-        let Some(song) = PlayReader::new(library).find(path)? else { return Ok(None) };
-        let lyrics = Lyrics::read(library.root(), path).map_err(|error| error.to_string());
-        Ok(Some(SongLyrics { song, lyrics }))
+    fn read(track: TrackPath, library: &mut Library) -> QueryResult<Self> {
+        let song = PlayReader::new(library).find(&track)?;
+        let lyrics = Lyrics::read(library.root(), &track)
+            .map(|lyrics| lyrics.map(Arc::new))
+            .map_err(|error| error.to_string());
+        Ok(SongLyrics { track, song, lyrics })
     }
 }
 
-/// A song's details, above its lyrics, which scroll by themselves.
+/// A song's details, above its lyrics, which scroll by themselves. While it's synchronised, it
+/// shows whichever song is current, and its lyrics follow the song. Otherwise, it stays on one song
+/// and doesn't react to what is playing.
 #[component]
-pub(super) fn LyricsPage(track: TrackPath) -> Element {
-    let details = use_query(move || {
-        let track = track.clone();
-        move |library: &mut Library| SongLyrics::read(&track, library)
+pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
+    let Live { state, .. } = use_context();
+    let synced = *song.read() == LyricsSong::Current;
+    // Only changes with the song, rather than with everything about the player's state, and stays
+    // the same as synchronising is turned off.
+    let track = use_memo(move || match &*song.read() {
+        LyricsSong::Song(track) => Some(track.clone()),
+        LyricsSong::Current => state.read().current_track().map(|track| track.path().clone()),
     });
+    let details = use_query(move || {
+        let track = track();
+        move |library: &mut Library| track.map(|track| SongLyrics::read(track, library)).transpose()
+    });
+    // The song that was last shown while synchronised.
+    let mut followed = use_hook(|| CopyValue::new(None::<TrackPath>));
+
+    let details = details.read();
+    let read = match &*details {
+        Some(Ok(details)) => details.as_ref().map(|details| &details.track),
+        _ => None,
+    };
+    // Once the page moves on to another song, the lyrics of the one before must start from the top.
+    let restart = synced && followed.read().as_ref().is_some_and(|followed| Some(followed) != read);
+    if followed.peek().as_ref() != read.filter(|_| synced) {
+        followed.set(read.filter(|_| synced).cloned());
+    }
+    // While another song is read, the one before stays if it's being followed, rather than the page
+    // flashing. Otherwise, a different page was opened.
+    let details = if synced || read == track.read().as_ref() { &*details } else { &None };
 
     rsx! {
         div { class: "lyrics-page",
             BackButton {}
-            {loaded(&details.read(), |details| match details {
-                Some(SongLyrics { song, lyrics }) => rsx! {
+            SyncToggle { synced, track }
+            {loaded(details, |details| match details {
+                Some(SongLyrics { track, song: Some(song), lyrics }) => rsx! {
                     SongHeader { song: Arc::clone(song) }
                     match lyrics {
-                        Ok(Some(lyrics)) => rsx! { Carousel { lyrics: lyrics.clone() } },
+                        // A list of one, as only a list's keys replace what they key.
+                        Ok(Some(lyrics)) => rsx! {
+                            for track in [track] {
+                                Carousel { key: "{track}", lyrics: Arc::clone(lyrics), synced, restart }
+                            }
+                        },
                         Ok(None) => rsx! { div { class: "status", "This song has no lyrics." } },
                         Err(error) => rsx! {
                             div { class: "status",
@@ -61,8 +99,37 @@ pub(super) fn LyricsPage(track: TrackPath) -> Element {
                         },
                     }
                 },
-                None => rsx! { div { class: "status", "This song isn't in the library." } },
+                Some(_) => rsx! { div { class: "lyrics-message", "This song isn't in the library." } },
+                None => rsx! { div { class: "lyrics-message", "Nothing is playing." } },
             })}
+        }
+    }
+}
+
+/// Turns synchronising with the current song on, or off, which stays on the song shown. It can't be
+/// turned off while nothing is current, as there's no song to stay on.
+#[component]
+fn SyncToggle(synced: bool, track: ReadSignal<Option<TrackPath>>) -> Element {
+    let navigator = use_context::<Navigator>();
+    let (name, description, class) = if synced {
+        ("Stop Syncing", "stay on this song", "action sync-toggle open")
+    } else {
+        ("Sync", "follow what is playing", "action sync-toggle")
+    };
+
+    rsx! {
+        IconAction {
+            icon: Icon::Sync,
+            name,
+            description,
+            class,
+            disabled: synced && track.read().is_none(),
+            onclick: move |_| {
+                let song = if synced { track().map(LyricsSong::Song) } else { Some(LyricsSong::Current) };
+                if let Some(song) = song {
+                    navigator.change_current(View::Lyrics(song));
+                }
+            },
         }
     }
 }
@@ -102,22 +169,46 @@ fn SongHeader(song: Arc<Play>) -> Element {
     }
 }
 
-/// Lyrics, line by line, scrolled by hand. The line nearest the centre is the largest.
+/// Lyrics, line by line, with the line nearest the centre the largest. If `synced`, the line being
+/// sung is kept in the centre, and they can't be scrolled by hand, unless they have no times. If
+/// `restart`, they start from the top, rather than where the page was scrolled.
 #[component]
-fn Carousel(lyrics: Lyrics) -> Element {
+fn Carousel(lyrics: Arc<Lyrics>, synced: ReadSignal<bool>, restart: bool) -> Element {
+    let Live { position, .. } = use_context();
+    let navigator = use_context::<Navigator>();
     // What's shown for an empty line, and its class.
-    let (gap, gap_class) = match &lyrics {
+    let (timed, gap, gap_class) = match &*lyrics {
         // A gap in the singing, which would otherwise look like nothing is current.
-        Lyrics::Synced(_) => ("♪", None),
+        Lyrics::Synced(_) => (true, "♪", None),
         // A gap between verses, which is never the largest line. It still needs some text, to be as
         // tall as a line.
-        Lyrics::Plain(_) => ("\u{a0}", Some("verse-gap")),
+        Lyrics::Plain(_) => (false, "\u{a0}", Some("verse-gap")),
     };
+    let following = timed && synced();
+    // Before the page is made, which returns to where it was scrolled. That would get in the way of
+    // following the song.
+    use_hook(|| {
+        if following || restart {
+            navigator.scrolled(0.0);
+        }
+    });
+    // Only changes with the line, rather than with the position, which isn't read unless it's
+    // followed.
+    let current = use_memo({
+        let lyrics = Arc::clone(&lyrics);
+        move || if synced() { lyrics.current(position()) } else { None }
+    });
+    // Before the first line, it waits in the centre, without being lit up.
+    let waiting = following && current().is_none();
+    let followed = following.then(|| current().unwrap_or(0).to_string());
+    let class = if following { "lyrics following" } else { "lyrics" };
 
     rsx! {
-        Page { class: "lyrics",
+        Page { class,
             ol {
-                class: "lines",
+                class: if waiting { "lines waiting" } else { "lines" },
+                // Read by carousel.js, which centres the line.
+                "data-current": followed,
                 onmounted: |_| {
                     document::eval(CAROUSEL);
                 },

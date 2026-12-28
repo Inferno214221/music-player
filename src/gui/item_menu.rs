@@ -7,7 +7,7 @@ use super::{
     Remote,
     enqueue::Enqueuer,
     library::{SharedLibrary, loaded, use_query},
-    navigation::{Navigator, View},
+    navigation::{LyricsSong, Navigator, View},
     notices::NoticeList,
     playlists::{DeletePopup, EntryChange, Image, NamePopup, NewKind, PlaylistChanges, PlaylistEditor, PlaylistImage, SavedFile, count, kind_label},
     popup::{Popup, PopupError},
@@ -291,7 +291,7 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                 if let Some(song) = song {
                     button {
                         onclick: move |_| {
-                            navigator.open(View::Lyrics(song.clone()));
+                            navigator.open(View::Lyrics(LyricsSong::Song(song.clone())));
                             onclose.call(());
                         },
                         "View Lyrics"

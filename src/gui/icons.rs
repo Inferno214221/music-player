@@ -94,6 +94,10 @@ icons! {
     CloseLibrary => "folder-symbolic", "🗀";
     /// Showing or hiding the search, on phones.
     Search => "system-search-symbolic", "⌕";
+    /// Opening the current song's lyrics. Only recent versions of Papirus have it.
+    Lyrics => "lyrics-on-symbolic", "❝";
+    /// Synchronising the lyrics page with what is playing.
+    Sync => "emblem-synchronizing-symbolic", "⇄";
 }
 
 impl Icon {
