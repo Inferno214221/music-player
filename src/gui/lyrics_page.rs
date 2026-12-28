@@ -102,28 +102,31 @@ fn SongHeader(song: Arc<Play>) -> Element {
     }
 }
 
-/// Lyrics, line by line, scrolled by hand. If they are synchronised, the line nearest the centre is
-/// the largest. Otherwise, every line is the same size.
+/// Lyrics, line by line, scrolled by hand. The line nearest the centre is the largest.
 #[component]
 fn Carousel(lyrics: Lyrics) -> Element {
-    let (class, gap) = match &lyrics {
+    // What's shown for an empty line, and its class.
+    let (gap, gap_class) = match &lyrics {
         // A gap in the singing, which would otherwise look like nothing is current.
-        Lyrics::Synced(_) => ("synced", "♪"),
-        // A gap between verses. It still needs some text, to be as tall as a line.
-        Lyrics::Plain(_) => ("plain", "\u{a0}"),
+        Lyrics::Synced(_) => ("♪", None),
+        // A gap between verses, which is never the largest line. It still needs some text, to be as
+        // tall as a line.
+        Lyrics::Plain(_) => ("\u{a0}", Some("verse-gap")),
     };
 
     rsx! {
         Page { class: "lyrics",
             ol {
-                class: "lines {class}",
-                onmounted: move |_| {
-                    if class == "synced" {
-                        document::eval(CAROUSEL);
-                    }
+                class: "lines",
+                onmounted: |_| {
+                    document::eval(CAROUSEL);
                 },
                 for (index, line) in lyrics.lines().enumerate() {
-                    li { key: "{index}", if line.is_empty() { {gap} } else { {line} } }
+                    if line.is_empty() {
+                        li { key: "{index}", class: gap_class, {gap} }
+                    } else {
+                        li { key: "{index}", {line} }
+                    }
                 }
             }
         }

@@ -1510,35 +1510,20 @@ input[type="range"] {
     line-height: 1.1;
     overflow-wrap: anywhere;
     color: var(--inf-white1);
-}
-
-.lines.synced > li {
     transform: scale(0.6);
     transition: transform 0.2s, color 0.2s;
 }
 
 /* The lines on either side of the centred one. */
-.lines.synced > li:has(+ [data-centred]),
-.lines.synced > [data-centred] + li {
+.lines > li:has(+ [data-centred]),
+.lines > [data-centred] + li {
     transform: scale(0.75);
     color: var(--inf-white2);
 }
 
 /* Set by carousel.js. */
-.lines.synced > li[data-centred] {
+.lines > li[data-centred] {
     transform: none;
-    color: var(--inf-white3);
-}
-
-/* Without times, no line is ever the current one, so they are read like any other text. */
-.lines.plain {
-    padding-top: 24px;
-    padding-bottom: 24px;
-}
-
-.lines.plain > li {
-    font-size: 1.2em;
-    font-weight: normal;
     color: var(--inf-white3);
 }
 

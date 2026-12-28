@@ -3,7 +3,8 @@
 // time a page's lines are added.
 const page = document.querySelector(".page.lyrics");
 if (page) {
-  const lines = [...page.querySelectorAll(".lines > li")];
+  // Gaps between verses are passed over, as nothing would look like the largest line.
+  const lines = [...page.querySelectorAll(".lines > li:not(.verse-gap)")];
   let centred = null;
   const update = () => {
     const bounds = page.getBoundingClientRect();
