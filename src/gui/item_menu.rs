@@ -7,6 +7,7 @@ use super::{
     Remote,
     enqueue::Enqueuer,
     library::{SharedLibrary, loaded, use_query},
+    navigation::{Navigator, View},
     notices::NoticeList,
     playlists::{DeletePopup, EntryChange, Image, NamePopup, NewKind, PlaylistChanges, PlaylistEditor, PlaylistImage, SavedFile, count, kind_label},
     popup::{Popup, PopupError},
@@ -186,13 +187,15 @@ pub(super) fn ItemMenus() -> Element {
     }
 }
 
-/// Enqueue, Shuffle, "Add to Playlist", Remove where the item can be removed from what shows it,
+/// Enqueue, Shuffle, "Add to Playlist", "View Lyrics" for a single song, whether or not it has any,
+/// Remove where the item can be removed from what shows it,
 /// "Edit in Sidebar" for a playlist, "Open in Editor" for a query, and Delete for either, at the
 /// pointer. Pressing anywhere outside it, or Escape, closes it.
 #[component]
 fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let enqueuer = use_context::<Enqueuer>();
     let item_menu = use_context::<ItemMenu>();
+    let navigator = use_context::<Navigator>();
     let remote = use_context::<Remote>();
     let editor = PlaylistEditor::use_new();
     let sidebar_playlist = use_context::<SidebarPlaylist>();
@@ -206,6 +209,7 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let shuffle = enqueue.as_ref()
         .filter(|item| !item.is_track() && shuffle_label.is_some())
         .map(|item| item.clone().shuffled());
+    let song = enqueue.as_ref().and_then(Enqueue::track).cloned();
     let saved = target.saved();
     // A playlist can be opened in the sidebar, and a query in another application.
     let (playlist, query) = match &saved {
@@ -218,6 +222,7 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let entries = 1 + [
         enqueue.is_some(),
         shuffle.is_some(),
+        song.is_some(),
         remove.is_some(),
         playlist.is_some(),
         query.is_some(),
@@ -282,6 +287,15 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                         }
                     },
                     "Add to Playlist"
+                }
+                if let Some(song) = song {
+                    button {
+                        onclick: move |_| {
+                            navigator.open(View::Lyrics(song.clone()));
+                            onclose.call(());
+                        },
+                        "View Lyrics"
+                    }
                 }
                 if let Some(remove) = remove {
                     button {

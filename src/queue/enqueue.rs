@@ -69,10 +69,15 @@ impl Enqueue {
 
     /// Whether this is a single track, with or without modifiers.
     pub fn is_track(&self) -> bool {
+        self.track().is_some()
+    }
+
+    /// The track, if this is a single one, with or without modifiers.
+    pub fn track(&self) -> Option<&TrackPath> {
         match self {
-            Enqueue::Track(_) => true,
-            Enqueue::Modified(_, inner) => inner.is_track(),
-            _ => false,
+            Enqueue::Track(path) => Some(path),
+            Enqueue::Modified(_, inner) => inner.track(),
+            _ => None,
         }
     }
 

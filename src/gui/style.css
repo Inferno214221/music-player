@@ -1447,6 +1447,101 @@ input[type="range"] {
     font-size: 0.95em;
 }
 
+/* Lyrics */
+
+/* The song's details, with the lyrics filling the rest, which scroll by themselves. */
+.lyrics-page {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.lyrics-page > .loading {
+    flex: 1;
+}
+
+.lyrics-header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    /* Clear of the Back button, on the left. */
+    padding: 12px 30px 12px 64px;
+    border-bottom: 1px solid #000;
+}
+
+.lyrics-header h1 {
+    font-size: 1.5em;
+    overflow-wrap: anywhere;
+}
+
+.lyrics-header h1 .detail {
+    font-weight: normal;
+}
+
+.lyrics-header .link {
+    text-align: left;
+}
+
+.lyrics-cover {
+    display: flex;
+    flex-shrink: 0;
+    width: 96px;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.lines {
+    margin: 0;
+    /* Room for the first and last lines to be scrolled to the centre, less half of a line. */
+    padding: calc(50cqh - 1.5em) 30px;
+    list-style: none;
+    text-align: center;
+}
+
+/* Every line is laid out at the largest size, and the others are scaled down from it, so that lines
+   never move or wrap differently as another becomes the largest. */
+.lines > li {
+    padding: 0.2em 0;
+    font-size: 2em;
+    font-weight: bold;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+    color: var(--inf-white1);
+}
+
+.lines.synced > li {
+    transform: scale(0.6);
+    transition: transform 0.2s, color 0.2s;
+}
+
+/* The lines on either side of the centred one. */
+.lines.synced > li:has(+ [data-centred]),
+.lines.synced > [data-centred] + li {
+    transform: scale(0.75);
+    color: var(--inf-white2);
+}
+
+/* Set by carousel.js. */
+.lines.synced > li[data-centred] {
+    transform: none;
+    color: var(--inf-white3);
+}
+
+/* Without times, no line is ever the current one, so they are read like any other text. */
+.lines.plain {
+    padding-top: 24px;
+    padding-bottom: 24px;
+}
+
+.lines.plain > li {
+    font-size: 1.2em;
+    font-weight: normal;
+    color: var(--inf-white3);
+}
+
 /* Popups, which ask for something over the dimmed window */
 
 .popup-backdrop {
@@ -2035,6 +2130,17 @@ input[type="range"] {
 
 .app.phone .sort .search-toggle.open {
     background-color: var(--inf-grey4);
+}
+
+/* There is no Back button to keep clear of. */
+.app.phone .lyrics-header {
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
+.app.phone .lines {
+    padding-left: 12px;
+    padding-right: 12px;
 }
 
 /* Filling the screen, as the panes do, which takes the place of its narrower width, so its padding

@@ -4,6 +4,7 @@ use super::{
     grids::{AlbumGrid, ArtistGrid},
     history_tab::HistoryTab,
     library::LibrarySettings,
+    lyrics_page::LyricsPage,
     navigation::{Navigator, Tab, View},
     notices::NoticeList,
     pages::{AlbumPage, ArtistPage, ArtistSongsPage},
@@ -71,6 +72,7 @@ pub(super) fn Content() -> Element {
                 View::Query(file) => rsx! {
                     QueryPage { key: "{file}", file }
                 },
+                View::Lyrics(track) => rsx! { LyricsPage { key: "{track}", track } },
             }
         }
     }

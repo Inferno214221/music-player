@@ -13,6 +13,7 @@ mod history_tab;
 mod item_menu;
 mod layout;
 mod library;
+mod lyrics_page;
 mod navigation;
 mod notices;
 mod now_playing;

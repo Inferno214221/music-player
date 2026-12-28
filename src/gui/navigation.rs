@@ -3,7 +3,7 @@ use std::rc::Rc;
 use dioxus::{html::geometry::PixelsVector2D, prelude::*};
 
 use super::{library::LibrarySettings, notices::NoticeList, search::Search};
-use crate::{app_data::Settings, model::{AlbumDir, ArtistDir}, playlist::PlaylistFile, query::QueryFile};
+use crate::{app_data::Settings, model::{AlbumDir, ArtistDir, TrackPath}, playlist::PlaylistFile, query::QueryFile};
 
 /// A top-level page, chosen from the tabs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -68,6 +68,8 @@ pub(super) enum View {
     Album(AlbumDir),
     Playlist(PlaylistFile),
     Query(QueryFile),
+    /// A song's lyrics.
+    Lyrics(TrackPath),
 }
 
 /// Every view that led to the current one, so that Back can return to each, scrolled as it was.
