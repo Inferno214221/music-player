@@ -202,7 +202,7 @@ input[type="range"] {
 
 .entry-item {
     position: relative;
-    width: 40%;
+    width: 35%;
     flex-shrink: 0;
     min-width: 0;
     padding: 6px 8px 6px 12px;
