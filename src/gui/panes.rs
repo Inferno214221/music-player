@@ -3,6 +3,8 @@
 //! and the one shown is saved, and shown again at the next launch. Swiping the now-playing panel up
 //! or down steps the queue between hidden, collapsed and expanded.
 
+use std::rc::Rc;
+
 use dioxus::prelude::*;
 
 use super::{back::BackStack, layout::QueueMode, library::SharedSettings, navigation::Navigator, notices::NoticeList};
@@ -57,6 +59,8 @@ impl Pane {
 #[derive(Clone, Copy)]
 pub(super) struct Panes {
     shown: CopyValue<Pane>,
+    /// The content area, once it's mounted.
+    content: CopyValue<Option<Rc<MountedData>>>,
     settings: CopyValue<SharedSettings>,
     notices: NoticeList,
 }
@@ -67,7 +71,12 @@ impl Panes {
         let saved = use_context::<Pane>();
         let settings = use_context::<SharedSettings>();
         let notices = use_context::<NoticeList>();
-        use_hook(|| Panes { shown: CopyValue::new(saved), settings: CopyValue::new(settings), notices })
+        use_hook(|| Panes {
+            shown: CopyValue::new(saved),
+            content: CopyValue::new(None),
+            settings: CopyValue::new(settings),
+            notices,
+        })
     }
 
     pub(super) fn shown(self) -> Pane {
@@ -85,10 +94,23 @@ impl Panes {
 
     /// Scrolls to the content area as it's mounted, if it's the pane shown, as the container of
     /// both starts at the sidebar. It's mounted again after a rescan.
-    pub(super) fn content_mounted(self, event: MountedEvent) {
+    pub(super) fn content_mounted(mut self, event: MountedEvent) {
+        self.content.set(Some(event.data()));
         if self.shown.cloned() == Pane::Content {
+            self.scroll_to_content(ScrollBehavior::Instant);
+        }
+    }
+
+    /// Scrolls to the content area, such as when something on the sidebar opens a page. It's saved
+    /// as the pane shown once the scroll ends, as after a swipe.
+    pub(super) fn show_content(self) {
+        self.scroll_to_content(ScrollBehavior::Smooth);
+    }
+
+    fn scroll_to_content(self, behavior: ScrollBehavior) {
+        if let Some(content) = self.content.cloned() {
             spawn(async move {
-                _ = event.scroll_to(ScrollBehavior::Instant).await;
+                _ = content.scroll_to(behavior).await;
             });
         }
     }

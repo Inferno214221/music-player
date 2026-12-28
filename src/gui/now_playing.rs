@@ -10,6 +10,7 @@ use super::{
     format_time,
     icons::{Icon, ThemeIcon},
     library::{LibrarySwitch, SharedSettings},
+    navigation::{LyricsSong, Navigator, View},
     notices::NoticeList,
 };
 use crate::{artwork::CoverSource, audio::Volume, player::{Command, PlayerState}};
@@ -86,8 +87,8 @@ fn TrackInfo() -> Element {
     }
 }
 
-/// Previous, play or pause, and next. If `full`, stop is before them and the settings toggle after,
-/// to balance the row, as `side` buttons.
+/// Previous, play or pause, and next. If `full`, stop is before them, and the lyrics button and
+/// settings toggle after, as `side` buttons. The stylesheet balances the row.
 #[component]
 fn Buttons(full: bool, settings_shown: Signal<bool>) -> Element {
     let remote = use_context::<Remote>();
@@ -120,8 +121,31 @@ fn Buttons(full: bool, settings_shown: Signal<bool>) -> Element {
                 ThemeIcon { icon: Icon::SkipForward }
             }
             if full {
+                LyricsButton {}
                 SettingsToggle { shown: settings_shown }
             }
+        }
+    }
+}
+
+/// Opens the lyrics page, synchronised with what is playing. On phones, that also shows the content
+/// area's pane.
+#[component]
+fn LyricsButton() -> Element {
+    let navigator = use_context::<Navigator>();
+    #[cfg(not(desktop))]
+    let panes = use_context::<super::panes::Panes>();
+
+    rsx! {
+        button {
+            class: "side",
+            title: "Lyrics",
+            onclick: move |_| {
+                navigator.open(View::Lyrics(LyricsSong::Current));
+                #[cfg(not(desktop))]
+                panes.show_content();
+            },
+            ThemeIcon { icon: Icon::Lyrics }
         }
     }
 }
