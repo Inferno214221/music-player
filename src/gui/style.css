@@ -1736,13 +1736,11 @@ input[type="range"] {
         background-color: transparent;
     }
 
-    /* In the track's row, for the same reason. */
+    /* In the track's row, for the same reason, and spaced like a single track's. */
     .queue-track .remove {
         position: static;
         align-self: stretch;
-        width: 1.4em;
-        margin: -3px -4px -3px 0;
-        padding: 0;
+        margin: -3px 0;
         background-color: transparent;
     }
 
