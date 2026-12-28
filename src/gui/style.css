@@ -305,6 +305,7 @@ input[type="range"] {
 
 /* Not a button, so that it can hold the button that removes it, but looks like one. */
 .queue-track {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -320,11 +321,20 @@ input[type="range"] {
     background-color: var(--inf-grey5);
 }
 
-/* After the duration, as in a playlist's rows, and only shown while the track is hovered. */
+/* Over the duration, like a single track's actions, so that durations line up, and only shown while
+   the track is hovered. */
 .queue-track .remove {
-    width: 1.4em;
-    margin: -3px -4px -3px 0;
-    align-self: stretch;
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    bottom: 3px;
+    width: auto;
+    padding: 0 6px;
+    background-color: var(--inf-grey2);
+}
+
+.queue-track .remove:hover {
+    background-color: var(--inf-grey5);
 }
 
 .queue-track:hover .remove {
@@ -1723,6 +1733,16 @@ input[type="range"] {
     /* In the entry's flow rather than over it, so that they don't cover its title or duration. */
     .entry-actions {
         position: static;
+        background-color: transparent;
+    }
+
+    /* In the track's row, for the same reason. */
+    .queue-track .remove {
+        position: static;
+        align-self: stretch;
+        width: 1.4em;
+        margin: -3px -4px -3px 0;
+        padding: 0;
         background-color: transparent;
     }
 
