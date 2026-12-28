@@ -1,4 +1,4 @@
-//! A song's lyrics, read from the LRC file beside it.
+//! A song's lyrics, read from the LRC or text file beside it.
 
 use std::{borrow::Cow, fs, io, path::Path, time::Duration};
 
@@ -22,21 +22,44 @@ pub enum Lyrics {
 }
 
 impl Lyrics {
-    const EXTENSION: &str = "lrc";
+    const LRC: &str = "lrc";
+    const TEXT: &str = "txt";
 
-    /// Reads the lyrics of a track in the library at `root`, from the file with the track's name.
-    /// There are none if it's missing, or has no lines.
+    /// Reads the lyrics of a track in the library at `root`, from the LRC file with the track's
+    /// name, or else the text file. There are none if both are missing, or have no lines.
     pub fn read(root: &Path, track: &TrackPath) -> io::Result<Option<Self>> {
-        match fs::read_to_string(root.join(track.as_path()).with_extension(Self::EXTENSION)) {
-            Ok(text) => Ok(Self::parse(&text)),
+        let path = root.join(track.as_path());
+        if let Some(lyrics) = Self::read_file(&path.with_extension(Self::LRC), Self::parse_lrc)? {
+            return Ok(Some(lyrics));
+        }
+        Self::read_file(&path.with_extension(Self::TEXT), Self::parse_text)
+    }
+
+    /// Reads a file, which may be missing, without any byte order mark.
+    fn read_file(path: &Path, parse: impl FnOnce(&str) -> Option<Self>) -> io::Result<Option<Self>> {
+        match fs::read_to_string(path) {
+            Ok(text) => Ok(parse(text.strip_prefix('\u{feff}').unwrap_or(&text))),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error),
         }
     }
 
+    /// Parses a text file, whose lines are all lyrics.
+    fn parse_text(text: &str) -> Option<Self> {
+        Self::plain(text.lines().map(|line| line.trim().to_owned()).collect())
+    }
+
+    /// Lyrics without times. Blank lines separate verses, but those at either end are left out.
+    fn plain(mut lines: Vec<String>) -> Option<Self> {
+        let first = lines.iter().position(|line| !line.is_empty())?;
+        let last = lines.iter().rposition(|line| !line.is_empty())?;
+        lines.truncate(last + 1);
+        lines.drain(..first);
+        Some(Lyrics::Plain(lines))
+    }
+
     /// Parses an LRC file. If any line has a time, those without one are left out.
-    fn parse(text: &str) -> Option<Self> {
-        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    fn parse_lrc(text: &str) -> Option<Self> {
         let mut offset = Offset::default();
         let mut timed = Vec::new();
         let mut plain = Vec::new();
@@ -55,22 +78,16 @@ impl Lyrics {
             }
         }
 
-        if !timed.is_empty() {
-            // The offset applies to the whole file, wherever its tag is.
-            for line in &mut timed {
-                line.start = offset.apply(line.start);
-            }
-            // Stable, so lines that start together stay in the file's order.
-            timed.sort_by_key(|line| line.start);
-            return Some(Lyrics::Synced(timed));
+        if timed.is_empty() {
+            return Self::plain(plain);
         }
-
-        // Blank lines separate verses, but not the lyrics from the file's ends.
-        let first = plain.iter().position(|line| !line.is_empty())?;
-        let last = plain.iter().rposition(|line| !line.is_empty())?;
-        plain.truncate(last + 1);
-        plain.drain(..first);
-        Some(Lyrics::Plain(plain))
+        // The offset applies to the whole file, wherever its tag is.
+        for line in &mut timed {
+            line.start = offset.apply(line.start);
+        }
+        // Stable, so lines that start together stay in the file's order.
+        timed.sort_by_key(|line| line.start);
+        Some(Lyrics::Synced(timed))
     }
 
     /// The text of each line, in order.
@@ -209,7 +226,7 @@ mod tests {
 
     /// Each line's start, in milliseconds, and text.
     fn synced(text: &str) -> Vec<(u128, String)> {
-        match Lyrics::parse(text) {
+        match Lyrics::parse_lrc(text) {
             Some(Lyrics::Synced(lines)) => {
                 lines.into_iter().map(|line| (line.start.as_millis(), line.text)).collect()
             },
@@ -236,7 +253,7 @@ mod tests {
 
     #[test]
     fn reads_synced_lines() {
-        let text = "\u{feff}[ar:Artist]\r\n[00:01.00] One\r\n[00:02.50]\r\n\r\n[00:04.00]Two [live]\r\n";
+        let text = "[ar:Artist]\r\n[00:01.00] One\r\n[00:02.50]\r\n\r\n[00:04.00]Two [live]\r\n";
         assert_eq!(synced(text), [line(1000, "One"), line(2500, ""), line(4000, "Two [live]")]);
     }
 
@@ -262,21 +279,28 @@ mod tests {
 
     #[test]
     fn reads_plain_lines() {
-        let lyrics = Lyrics::parse("[ti:Title]\n\n[Chorus: Both]\nOne\n\nTwo\n\n").unwrap();
+        let lyrics = Lyrics::parse_lrc("[ti:Title]\n\n[Chorus: Both]\nOne\n\nTwo\n\n").unwrap();
         assert_eq!(lyrics.lines().collect::<Vec<_>>(), ["[Chorus: Both]", "One", "", "Two"]);
         assert_eq!(lyrics.current(Duration::MAX), None);
     }
 
     #[test]
+    fn reads_every_line_of_a_text_file() {
+        let lyrics = Lyrics::parse_text("\r\n[by: the river]\r\n \r\n[00:01.00] <3 \r\n\r\n").unwrap();
+        assert_eq!(lyrics, Lyrics::Plain(["[by: the river]", "", "[00:01.00] <3"].map(String::from).to_vec()));
+        assert_eq!(Lyrics::parse_text(" \n\n"), None);
+    }
+
+    #[test]
     fn has_no_lyrics_without_lines() {
         for text in ["", "\n \n", "[ar:Artist]\n[#:comment]\n"] {
-            assert_eq!(Lyrics::parse(text), None, "{text:?}");
+            assert_eq!(Lyrics::parse_lrc(text), None, "{text:?}");
         }
     }
 
     #[test]
     fn finds_the_current_line() {
-        let lyrics = Lyrics::parse("[00:01.00]A\n[00:02.00]B\n[00:02.00]C").unwrap();
+        let lyrics = Lyrics::parse_lrc("[00:01.00]A\n[00:02.00]B\n[00:02.00]C").unwrap();
         for (millis, current) in [(0, None), (999, None), (1000, Some(0)), (1999, Some(0)), (2000, Some(2)), (9000, Some(2))] {
             assert_eq!(lyrics.current(Duration::from_millis(millis)), current, "{millis}");
         }
@@ -286,13 +310,21 @@ mod tests {
     fn reads_the_file_beside_the_track() {
         let fixture = Fixture::new();
         fixture.write("Artist/Album/01. A.flac", "")
-            .write("Artist/Album/01. A.lrc", "[00:01.00]One")
-            .write("Artist/Album/03 - C.lrc", b"[00:01.00]\xff");
+            .write("Artist/Album/01. A.lrc", "\u{feff}[00:01.00]One")
+            .write("Artist/Album/01. A.txt", "Not used")
+            .write("Artist/Album/03 - C.lrc", b"[00:01.00]\xff")
+            .write("Artist/Album/04 - D.txt", "\u{feff}Four")
+            .write("Artist/Album/05 - E.lrc", "[ti:E]")
+            .write("Artist/Album/05 - E.txt", "Five");
         let read = |track: &str| Lyrics::read(fixture.music.path(), &track.into());
+        let plain = |line: &str| Lyrics::Plain(vec![line.to_owned()]);
 
         let lyrics = read("Artist/Album/01. A.flac").unwrap().unwrap();
+        assert!(matches!(lyrics, Lyrics::Synced(_)));
         assert_eq!(lyrics.lines().collect::<Vec<_>>(), ["One"]);
         assert_eq!(read("Artist/Album/02 - B.flac").unwrap(), None);
         assert_eq!(read("Artist/Album/03 - C.flac").unwrap_err().kind(), io::ErrorKind::InvalidData);
+        assert_eq!(read("Artist/Album/04 - D.flac").unwrap(), Some(plain("Four")));
+        assert_eq!(read("Artist/Album/05 - E.flac").unwrap(), Some(plain("Five")));
     }
 }
