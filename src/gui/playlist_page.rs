@@ -11,10 +11,11 @@ use super::{
     format_time,
     icons::{Icon, IconAction, ThemeIcon},
     item_menu::{ItemMenu, Remove},
-    library::{LibraryDrag, loaded, use_query},
+    library::{LibraryDrag, SharedLibrary, loaded, use_query},
     navigation::{Navigator, Page, View},
+    notices::NoticeList,
     pages::{BackButton, EnqueueButtons, several_discs, track_number},
-    playlists::{DeletePopup, EntryChange, Image, ImagePicker, PlaylistChanges, PlaylistEditor, RenamePopup, SavedFile, kind_label},
+    playlists::{ConvertToSetPopup, DeletePopup, EntryChange, Image, ImagePicker, KindChoice, PlaylistChanges, PlaylistEditor, RenamePopup, SavedFile, kind_label},
     sidebar_playlist::SidebarPlaylist,
 };
 use crate::{
@@ -50,8 +51,8 @@ enum PagePopup {
     Delete,
 }
 
-/// A List's tracks in order, or a Set's grouped by album. Its name and image can be changed, and it
-/// can be deleted.
+/// A List's tracks in order, or a Set's grouped by album. Its name, kind and image can be changed,
+/// and it can be deleted.
 #[component]
 pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
     let rows = Rows {
@@ -97,6 +98,25 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
         }
     });
 
+    // The kind chosen from the menu, until the playlist is converted to it or that's cancelled. The
+    // menu follows it, so that it goes back to the playlist's kind if it isn't converted.
+    let mut converting = use_signal(|| None::<PlaylistKind>);
+    let library = use_context::<SharedLibrary>();
+    let mut notices = use_context::<NoticeList>();
+    let convert = use_callback({
+        let file = file.clone();
+        move |kind: PlaylistKind| {
+            let (library, file) = (library.clone(), file.clone());
+            spawn(async move {
+                if let Err(error) = library.query(move |library| file.convert(kind, library)).await {
+                    notices.error(format!("can't convert the playlist: {error}"));
+                }
+                changes.changed();
+                converting.set(None);
+            });
+        }
+    });
+
     rsx! {
         Page {
             {loaded(&details.read(), |PlaylistDetails { name, kind, image, tracks, missing, unknown_type }| {
@@ -123,6 +143,13 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                         },
                         None => rsx! {},
                     }
+                    if converting() == Some(PlaylistKind::Set) {
+                        ConvertToSetPopup {
+                            name: name.to_string(),
+                            onconfirm: move |_| convert(PlaylistKind::Set),
+                            oncancel: move |_| converting.set(None),
+                        }
+                    }
                     // Its background, image, name and buttons open the playlist's menu, as on an
                     // album's page. Tracks and Set headings open their own.
                     div {
@@ -137,7 +164,16 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                             }
                             div { class: "album-info",
                                 h1 { "{name}" }
-                                div { class: "detail", {kind_label} }
+                                KindChoice {
+                                    kind: converting().unwrap_or(*kind),
+                                    onchange: move |chosen| {
+                                        converting.set(Some(chosen));
+                                        // Nothing is lost by making a List, so only a Set is confirmed.
+                                        if chosen == PlaylistKind::List {
+                                            convert(chosen);
+                                        }
+                                    },
+                                }
                                 div { class: "detail", "{summary}" }
                                 div { class: "album-actions",
                                     EnqueueButtons { item }

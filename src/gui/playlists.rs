@@ -724,6 +724,49 @@ pub(super) fn DeletePopup(file: SavedFile, name: String, onclose: EventHandler) 
     }
 }
 
+/// A playlist's kind, as a menu that chooses another. `onchange` is given the one chosen.
+#[component]
+pub(super) fn KindChoice(kind: PlaylistKind, onchange: EventHandler<PlaylistKind>) -> Element {
+    rsx! {
+        select {
+            class: "playlist-kind",
+            title: "Convert to a List or Set",
+            onchange: move |event| {
+                let chosen = event.value();
+                if let Some(kind) = PlaylistKind::ALL.into_iter().find(|&kind| kind_label(kind) == chosen) {
+                    onchange.call(kind);
+                }
+            },
+            for each in PlaylistKind::ALL {
+                option {
+                    key: "{kind_label(each)}",
+                    value: kind_label(each),
+                    selected: each == kind,
+                    {kind_label(each)}
+                }
+            }
+        }
+    }
+}
+
+/// Confirms making a List a Set, which loses its order and repeats.
+#[component]
+pub(super) fn ConvertToSetPopup(name: String, onconfirm: EventHandler, oncancel: EventHandler) -> Element {
+    rsx! {
+        Popup { title: "Convert to Set", oncancel,
+            form {
+                class: "popup-form",
+                onsubmit: move |event| {
+                    event.prevent_default();
+                    onconfirm.call(());
+                },
+                p { "{name} will be sorted in library order, and repeated tracks will be removed. This can't be undone." }
+                PopupButtons { confirm: "Convert", oncancel }
+            }
+        }
+    }
+}
+
 /// A playlist's or query's image, which picks a new one with the system's file picker when
 /// selected, and a button to remove it. `onchange` is called once it has changed.
 #[component]

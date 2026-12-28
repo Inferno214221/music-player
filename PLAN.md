@@ -188,7 +188,7 @@ The library's schema is `src/library/schema.sql`. Those of `history.sqlite` and 
 - Missing entries in playlists and sets are never queued, because their metadata isn't available. Files are never rewritten automatically to remove them.
 - **Set**: a deduplicated list of tracks in library order. Stored as `.m3u`, sorted and deduplicated on load. Other `Enqueue` items are decomposed when added. Missing entries are written at the end, sorted by path.
 - Lists and Sets are in the same directory, so they can't share a name. Names whose file names match ignoring case are refused too, so that the files also work on other operating systems.
-- A playlist can't be changed between a List and a Set. Instead, a new one can be made, and the original added to it.
+- Since 2026-12-28, a playlist can be converted between a List and a Set, keeping its name, file and image. Converting to a Set sorts and deduplicates its entries, which converting back doesn't undo. Before that, a new one had to be made, and the original added to it.
 - A playlist's file name is its name, with each of `*:<>?|"/.` replaced by `_`. The name itself is stored in the file, as `#PLAYLIST:`, and falls back to the file name if missing.
 - A Set's file says that it is one, with the custom directive `#PLAYLISTTYPE:Set`, whose value ignores case. Any other file is a List, and Lists don't need the directive, though `List` is accepted. Any other value is read as a List, with a warning when the playlist is queued or its page is opened.
 - A queued playlist is read as whichever kind its file is then.
@@ -309,6 +309,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - Since 2026-12-22, New is icon-only, with Add to Playlist's `playlist-symbolic` icon and the tooltip "New: create a playlist or query", styled like the sort direction buttons rather than as a bordered button. It no longer stretches when the filter has its own row.
 - Since 2026-12-22, while the filter shows only Lists, Sets or queries, New starts with that kind chosen. With every playlist shown, it starts with List, as before.
 - Rename and Delete buttons are on a playlist's page. Rename opens a popup with the name filled in, and Delete asks for confirmation.
+- The type on a playlist's page is a drop-down menu, with the class `playlist-kind`, which converts it between a List and a Set. Converting to a Set asks for confirmation, as the List's order and repeats are lost.
 - A name that is already taken is refused in the popup.
 - Selecting the image on a playlist's page picks a new one with the system's file picker, and a button removes it.
 - A playlist's page is laid out like an album page, with its image, name and type, Enqueue and Shuffle, and a Back button.

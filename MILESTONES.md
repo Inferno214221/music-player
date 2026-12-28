@@ -223,6 +223,7 @@ Milestones 1 to 8 and 10 to 18 have been approved so far, and all are done. Mile
     - Icon-only New: the Playlists tab's New button uses Add to Playlist's `playlist-symbolic` icon, with the tooltip "New: create a playlist or query", styled like the sort direction buttons. (done 2026-12-22)
     - Search width: the search is 160 px wide on every tab, rather than stretching with the sort menus or the playlist filter where they have their own row, which made it a different size on each tab. (done 2026-12-22)
     - New follows the filter: while the filter shows only Lists, Sets or queries, New starts with that kind chosen, and with List otherwise. (done 2026-12-22)
+    - Converting between Lists and Sets: the type on a playlist's page is a drop-down menu that converts it, asking for confirmation before making a List a Set, as that loses its order and repeats. This replaces the rule that a playlist can't change type. See [Playlists tab](PLAN.md#playlists-tab).
 21. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
