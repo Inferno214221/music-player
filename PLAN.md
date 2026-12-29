@@ -395,6 +395,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - While synced with nothing current, it says that nothing is playing, and the toggle is disabled.
 - Lyrics are read from the `.lrc` file with the song's name, beside it, or else the `.txt` file, which has plain lyrics without times. They are read when the page opens, not by the scanner.
 - The song's cover, title, album artist and album stay at the top, with the album artist and album opening their pages. The lyrics scroll beneath.
+- The background is the same as the album page's, with the same fade: the album's own, if it has one, else the album artist's. It stays still as the lyrics scroll.
 - Lyrics are shown line by line, as a vertical carousel: the line nearest the centre is the largest, and those on either side are larger than the rest. Gaps in the singing are shown as "♪".
 - Plain lyrics are shown in the same way, but are only ever scrolled by hand, even while synced. Blank lines between their verses are passed over, so they are never the largest line.
 - A song without lyrics, or whose lyrics can't be read, has a message in place of them.
