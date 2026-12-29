@@ -69,7 +69,7 @@ pub(super) fn EnqueueButtons(item: Enqueue) -> Element {
 
 /// A background, such as the artist's, fading into the page's colour, without a placeholder.
 #[component]
-fn Backdrop(path: Option<std::path::PathBuf>) -> Element {
+pub(super) fn Backdrop(path: Option<std::path::PathBuf>) -> Element {
     rsx! {
         div { class: "backdrop",
             ArtworkImage {

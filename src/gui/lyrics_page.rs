@@ -10,7 +10,7 @@ use super::{
     library::{loaded, use_query},
     navigation::{LyricsSong, Navigator, Page, View},
     notices::sentence_case,
-    pages::BackButton,
+    pages::{BackButton, Backdrop},
 };
 use crate::{
     library::Library,
@@ -83,6 +83,12 @@ pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
             SyncToggle { synced, track }
             {loaded(details, |details| match details {
                 Some(SongLyrics { track, song: Some(song), lyrics }) => rsx! {
+                    // The album's own background, else the artist's, as on the album's page.
+                    Backdrop {
+                        path: song.album().background()
+                            .or(song.artist().background())
+                            .map(|background| background.to_path_buf()),
+                    }
                     SongHeader { song: Arc::clone(song) }
                     match lyrics {
                         // A list of one, as only a list's keys replace what they key.

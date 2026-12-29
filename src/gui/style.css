@@ -909,7 +909,8 @@ input[type="range"] {
 /* The background, and its fade, stop at the bottom of the page, so that they never make it scroll.
    Only its bottom is cut off. */
 .hero .backdrop-image,
-.album-page .backdrop-image {
+.album-page .backdrop-image,
+.lyrics-page .backdrop-image {
     max-height: 100cqh;
     object-fit: cover;
     object-position: top;
@@ -967,15 +968,17 @@ input[type="range"] {
     min-height: 100cqh;
 }
 
-.album-page > .backdrop {
+.album-page > .backdrop,
+.lyrics-page > .backdrop {
     position: absolute;
     top: 0;
     left: 0;
     right: 0;
 }
 
-/* Darker sooner than the artist page's, so that the tracks over it are easy to read. */
-.album-page .fade {
+/* Darker sooner than the artist page's, so that the tracks or lyrics over it are easy to read. */
+.album-page .fade,
+.lyrics-page .fade {
     background-image: linear-gradient(#0000, #272a3460 20%, #272a34c0 50%, var(--inf-grey4) 100%);
 }
 
@@ -1467,6 +1470,15 @@ input[type="range"] {
     display: flex;
     flex-direction: column;
     min-height: 0;
+    /* So that the background can be sized from its height, as on other pages. */
+    container: page / size;
+}
+
+/* Over the background, which stays still as the lyrics scroll. */
+.lyrics-header,
+.lyrics-page > .page,
+.lyrics-page > .status {
+    position: relative;
 }
 
 .lyrics-page > .loading {
