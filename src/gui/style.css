@@ -1516,11 +1516,10 @@ input[type="range"] {
     color: var(--inf-blue1);
 }
 
-/* The lyrics follow the song, so they can't be scrolled by hand. They keep the scrollbar's space, so
-   that they don't move as synchronising is turned on or off. */
+/* The lyrics follow the song, so they can't be scrolled by hand. Their overflow isn't hidden instead,
+   as they returned to the top once it was shown again. */
 .page.following {
-    overflow-y: hidden;
-    scrollbar-gutter: stable;
+    pointer-events: none;
 }
 
 .lyrics-header h1 {
@@ -1579,8 +1578,15 @@ input[type="range"] {
     color: var(--inf-white3);
 }
 
-/* Before the first line is sung. */
+/* Before the first line is sung, it looks like the line after the current one, and the line after it
+   like the rest. */
 .lines.waiting > li[data-centred] {
+    transform: scale(0.75);
+    color: var(--inf-white2);
+}
+
+.lines.waiting > [data-centred] + li {
+    transform: scale(0.6);
     color: var(--inf-white1);
 }
 
