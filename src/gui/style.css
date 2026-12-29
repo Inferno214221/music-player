@@ -976,9 +976,8 @@ input[type="range"] {
     right: 0;
 }
 
-/* Darker sooner than the artist page's, so that the tracks or lyrics over it are easy to read. */
-.album-page .fade,
-.lyrics-page .fade {
+/* Darker sooner than the artist page's, so that the tracks over it are easy to read. */
+.album-page .fade {
     background-image: linear-gradient(#0000, #272a3460 20%, #272a34c0 50%, var(--inf-grey4) 100%);
 }
 
@@ -1474,6 +1473,11 @@ input[type="range"] {
     container: page / size;
 }
 
+/* Separate from the album page's, so that each can be changed alone. */
+.lyrics-page .fade {
+    background-image: linear-gradient(#0000, #272a3460 20%, #272a34c0 50%, var(--inf-grey4) 100%);
+}
+
 /* Over the background, which stays still as the lyrics scroll. */
 .lyrics-header,
 .lyrics-page > .page,
@@ -1491,7 +1495,6 @@ input[type="range"] {
     gap: 20px;
     /* Clear of the Back button, on the left, and the sync toggle, on the right. */
     padding: 12px 64px;
-    border-bottom: 1px solid #000;
 }
 
 /* In place of the song's details and lyrics. */
