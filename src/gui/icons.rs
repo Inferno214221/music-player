@@ -97,7 +97,7 @@ icons! {
     /// Opening the current song's lyrics. Only recent versions of Papirus have it.
     Lyrics => "lyrics-on-symbolic", "❝";
     /// Synchronising the lyrics page with what is playing.
-    Sync => "emblem-synchronizing-symbolic", "⇄";
+    Sync => "media-playback-playing-symbolic", "⇄";
 }
 
 impl Icon {
