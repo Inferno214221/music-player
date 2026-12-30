@@ -37,6 +37,10 @@ pub(crate) struct LibraryDrag {
 }
 
 impl LibraryDrag {
+    /// The `draggable` attribute of items that can only be dropped on the queue. On phones, it's on
+    /// the other pane, out of reach, so only what dragging reorders can be dragged.
+    pub(crate) const DRAGGABLE: &str = if cfg!(desktop) { "true" } else { "false" };
+
     pub(crate) fn new() -> Self {
         LibraryDrag { item: Signal::new(None), target: Signal::new(None) }
     }

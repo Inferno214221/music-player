@@ -143,7 +143,7 @@ pub(super) fn HistoryTab() -> Element {
                                 move |_| enqueuer.push(item.clone())
                             },
                             oncontextmenu: item_menu.opener(Enqueue::Track(played.track.path().clone())),
-                            draggable: "true",
+                            draggable: LibraryDrag::DRAGGABLE,
                             ondragstart: library_drag.starter(Enqueue::Track(played.track.path().clone())),
                             ondragend: library_drag.ender(),
                             span { class: "time", {played.played_at.get(11..16).unwrap_or_default()} }

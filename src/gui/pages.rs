@@ -218,7 +218,7 @@ pub(super) fn ArtistSongsPage(dir: ArtistDir) -> Element {
                                     div {
                                         class: "set-heading",
                                         oncontextmenu: item_menu.opener(Enqueue::Album(album.dir().clone())),
-                                        draggable: "true",
+                                        draggable: LibraryDrag::DRAGGABLE,
                                         ondragstart: library_drag.starter(Enqueue::Album(album.dir().clone())),
                                         ondragend: library_drag.ender(),
                                         ArtworkImage {
@@ -380,7 +380,7 @@ fn TrackList(tracks: Vec<Track>, album_artist: ArcStr, #[props(default)] grouped
                             move |_| enqueuer.push(item.clone())
                         },
                         oncontextmenu: item_menu.opener(Enqueue::Track(track.path().clone())),
-                        draggable: "true",
+                        draggable: LibraryDrag::DRAGGABLE,
                         ondragstart: library_drag.starter(Enqueue::Track(track.path().clone())),
                         ondragend: library_drag.ender(),
                         span { class: "number", {track_number(track, discs)} }

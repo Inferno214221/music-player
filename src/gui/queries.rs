@@ -353,7 +353,7 @@ fn QueryTracks(tracks: Vec<Arc<Play>>) -> Element {
                             move |_| enqueuer.push(item.clone())
                         },
                         oncontextmenu: item_menu.opener(Enqueue::Track(track.path().clone())),
-                        draggable: "true",
+                        draggable: LibraryDrag::DRAGGABLE,
                         ondragstart: library_drag.starter(Enqueue::Track(track.path().clone())),
                         ondragend: library_drag.ender(),
                         span { class: "number", "{row + 1}" }

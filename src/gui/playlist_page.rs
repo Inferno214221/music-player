@@ -413,7 +413,7 @@ fn artist_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
             div {
                 class: "set-heading",
                 oncontextmenu: rows.menu(Enqueue::Artist(artist.dir().clone()), removal.clone()),
-                draggable: "true",
+                draggable: LibraryDrag::DRAGGABLE,
                 ondragstart: rows.library_drag.starter(Enqueue::Artist(artist.dir().clone())),
                 ondragend: rows.library_drag.ender(),
                 // Their stylised name, as on their page, or their name without one, with the button
@@ -454,7 +454,7 @@ fn album_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
             div {
                 class: "set-heading",
                 oncontextmenu: rows.menu(Enqueue::Album(album.dir().clone()), removal.clone()),
-                draggable: "true",
+                draggable: LibraryDrag::DRAGGABLE,
                 ondragstart: rows.library_drag.starter(Enqueue::Album(album.dir().clone())),
                 ondragend: rows.library_drag.ender(),
                 ArtworkImage {
@@ -476,7 +476,7 @@ fn album_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
                             title: rows.enqueuer.add_title(),
                             onclick: rows.enqueue(track),
                             oncontextmenu: rows.menu(Enqueue::Track(track.path().clone()), Removal::Entry(entry.clone())),
-                            draggable: "true",
+                            draggable: LibraryDrag::DRAGGABLE,
                             ondragstart: rows.library_drag.starter(Enqueue::Track(track.path().clone())),
                             ondragend: rows.library_drag.ender(),
                             span { class: "number", {track_number(track, discs)} }

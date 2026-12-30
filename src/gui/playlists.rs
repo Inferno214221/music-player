@@ -513,7 +513,7 @@ pub(super) fn PlaylistGrid() -> Element {
                                     move |_| navigator.open(view.clone())
                                 },
                                 oncontextmenu: item_menu.opener(tile.item()),
-                                draggable: "true",
+                                draggable: LibraryDrag::DRAGGABLE,
                                 ondragstart: library_drag.starter(tile.item()),
                                 ondragend: library_drag.ender(),
                                 PlaylistImage { image: tile.image.clone(), class: "tile-image" }

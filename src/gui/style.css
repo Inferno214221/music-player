@@ -2192,6 +2192,11 @@ input[type="range"] {
     padding-right: 12px;
 }
 
+/* Browsers let any image be dragged, which holding one would do. */
+.app.phone img {
+    -webkit-user-drag: none;
+}
+
 /* Across the bottom of the screen, rather than at the finger, with the rest dimmed, as behind a
    popup. */
 .app.phone .menu-backdrop {

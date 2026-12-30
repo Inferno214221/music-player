@@ -54,7 +54,7 @@ pub(super) fn ArtistTile(artist: Artist) -> Element {
             class: "tile",
             onclick: move |_| navigator.open(view.clone()),
             oncontextmenu: item_menu.opener(Enqueue::Artist(artist.dir().clone())),
-            draggable: "true",
+            draggable: LibraryDrag::DRAGGABLE,
             ondragstart: library_drag.starter(Enqueue::Artist(artist.dir().clone())),
             ondragend: library_drag.ender(),
             ArtworkImage {
@@ -113,7 +113,7 @@ pub(super) fn AlbumTile(album: Album, detail: ArcStr) -> Element {
             class: "tile",
             onclick: move |_| navigator.open(view.clone()),
             oncontextmenu: item_menu.opener(Enqueue::Album(album.dir().clone())),
-            draggable: "true",
+            draggable: LibraryDrag::DRAGGABLE,
             ondragstart: library_drag.starter(Enqueue::Album(album.dir().clone())),
             ondragend: library_drag.ender(),
             ArtworkImage {
