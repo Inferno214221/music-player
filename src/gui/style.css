@@ -2204,6 +2204,8 @@ input[type="range"] {
 }
 
 .app.phone .menu {
+    /* The first entries are the nearest to the thumb. */
+    flex-direction: column-reverse;
     right: 0;
     bottom: 0;
     left: 0;
