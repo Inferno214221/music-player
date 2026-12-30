@@ -335,7 +335,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 ### Adding to playlists
 
 - Right-clicking an item or track opens a menu with Enqueue, Shuffle and "Add to playlist". Enqueue and Shuffle add it to the end of the queue, as the pages' buttons do. Shuffle isn't offered for a single track, which has View Lyrics instead (see [Lyrics page](#lyrics-page)). Escape or pressing outside it closes it.
-- Since 2026-12-30, holding an item or track on Android, then letting go, opens the same menu, across the bottom of the screen, with the rest dimmed. Pressing outside it or Back closes it. It has every entry that it has on desktops, except a query's Open in Editor, as Android has no editor to open it in. Holding also starts dragging what can be dragged, such as to reorder the queue, so the phone vibrates once it has been held for long enough, but the menu only opens if the finger lifts without moving.
+- Since 2026-12-30, holding an item or track on Android opens the same menu, across the bottom of the screen, with the rest dimmed. Pressing outside it or Back closes it. It has every entry that it has on desktops, except a query's Open in Editor, as Android has no editor to open it in. Holding also starts dragging what can be dragged, such as to reorder the queue, so the menu closes if the finger then moves, and the drag carries on.
 - The menu is on tracks (on album, List and Set pages, in the History tab and in the queue), albums (in the Albums grid, on artist pages and as Set headings), artists (in the Artists grid and as Set headings), queue entries, tracklists' tabs and playlists. An artist's, album's or playlist's own page opens its menu too, from anywhere on the page that isn't another item.
 - A playlist's menu also has Delete, which asks for confirmation as the page's button does.
 - Albums and artists add the tracks that queueing them would. A queue entry adds the tracks it holds, in their order. A List has them appended, including repeats, and a Set merges them in.
@@ -347,6 +347,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 ### Dragging to the queue
 
 - Every artist, album, track and playlist in a list or grid can be dragged: in the Artists, Albums and Playlists tabs, on artist, album and playlist pages, including a Set's headings, in the History tab and on an artist's songs page.
+- Since 2026-12-30, none of these can be dragged on Android, as the queue is on the other pane, out of reach. Only what dragging reorders can be: the queue's entries, and a List's tracks, on its page or open in place of the queue.
 - Dropping one on the queue adds it where it was dropped, as Enqueue would add it to the end. Dropped onto an entry, it goes after that entry, onto the queue's header, it goes at the start, and below the last entry, it goes at the end.
 - While dragging over the queue, it shows where the item will go, with a line as reordering does.
 - While a playlist is open in place of the queue, dropping adds to the playlist, as "Add to" does. A Set merges the tracks in, wherever they were dropped.
