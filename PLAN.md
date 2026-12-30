@@ -394,8 +394,9 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - A toggle below the song's details syncs the page. While synced, it shows the current track's lyrics, whichever that is, and keeps the line being sung in the centre, so they can't be scrolled by hand. Otherwise, it stays on its song and doesn't react to the track or playback changing. Turning it off stays on the song shown, with the lyrics held where they are.
 - Until the first line is sung, it waits in the centre, at the size and colour of the lines beside the current one.
 - While synced with nothing current, it says that nothing is playing, without the toggle, as there's no song to stay on.
-- Lyrics are read from the `.lrc` file with the song's name, beside it, or else the `.txt` file, which has plain lyrics without times. They are read when the page opens, not by the scanner.
-- The song's cover, title, album artist and album stay at the top, with the album artist and album on one line, opening their pages. Below them are the sync toggle and Enqueue. The lyrics scroll beneath.
+- Lyrics are read from the `.lrc` file with the song's name, beside it, or else the `.txt` file, which has plain lyrics without times. They are read when the page opens, and again when the window regains focus, not by the scanner.
+- The song's cover, title, album artist and album stay at the top, with the album artist and album on one line, opening their pages. Below them are the sync toggle, Enqueue and, on desktops, Open in Editor. The lyrics scroll beneath.
+- Open in Editor opens the lyrics file in the system's default application for it, as for a query. It's disabled for a song without a lyrics file, as the app never creates one.
 - The background is the same as the album page's: the album's own, if it has one, else the album artist's. Its fade is set separately from the album page's. It stays still as the lyrics scroll.
 - Lyrics are shown line by line, as a vertical carousel: the line nearest the centre is the largest, and those on either side are larger than the rest. Gaps in the singing are shown as "♪".
 - Plain lyrics are shown in the same way, but are only ever scrolled by hand, even while synced. Blank lines between their verses are passed over, so they are never the largest line.

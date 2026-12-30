@@ -256,6 +256,7 @@ Milestones 1 to 8 and 10 to 21 have been approved so far, and all but 21 are don
        - Turning sync off holds the lyrics where they are, rather than scrolling to the top. (done 2026-12-29)
        - The album artist and album on one line, with the sync toggle moved below them, beside a new Enqueue button, and a larger cover, of 120 px. (done 2026-12-30)
        - The icons of icon-only page actions and Back drawn at 20 px, rather than 19.2 px, which cut off the right edge of the sync toggle's. (done 2026-12-30)
+       - Open in Editor beside Enqueue, only on desktops, which opens the lyrics file in the system's default application for it. The lyrics are read again when the window regains focus. (done 2026-12-30)
     4. (discarded 2026-12-29) Lyricsfile, read into the same `Lyrics` type, with a YAML parser chosen then. Tests.
 22. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
