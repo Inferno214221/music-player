@@ -884,6 +884,14 @@ input[type="range"] {
     font-size: 1.2em;
 }
 
+/* About the size of the text, but in whole pixels, as is the space around it. Otherwise, the edge of
+   an icon that fills its box, such as the lyrics page's sync toggle, is cut off. */
+.action.icon-action .icon,
+.back .icon {
+    width: 20px;
+    height: 20px;
+}
+
 .action.icon-action:hover:not(:disabled) {
     background-color: var(--inf-grey5);
 }
