@@ -156,7 +156,7 @@ Milestones 1 to 8 and 10 to 21 have been approved so far, and all but 21 are don
     Approved 2026-12-12. Decided 2026-12-12:
     - (discarded 2026-12-12) The three panes become tabs, Playing, Queue and Library, switched between from a bar at the bottom. Playing is the now-playing panel, Queue the queue, and Library the content area, with its own tabs and pages. A playlist being edited takes the queue's place in the Queue tab, as it does in the sidebar.
     - Decided 2026-12-12, in place of tabs: the sidebar and the content area are two panes side by side, as on desktops, each filling the screen. Swiping left from the sidebar reveals the content area, and swiping right goes back, following the finger and snapping to whichever pane is more than half shown. Swiping up on the now-playing panel expands the queue, and swiping down collapses it, once the finger lifts, with a short animation. The queue's toggle is hidden on Android. The pane shown is remembered, and whether the queue is expanded uses the same setting as desktops. Swipes from the screen's edges are Android's Back gesture.
-    - There is no right-click menu, and nothing in its place, such as long-press. Add to Playlist is the only action that the menu alone has, so it's added to page headers, after Shuffle, and to the queue's header, on desktops too, with the `playlist-symbolic` icon. Everything else the menu does is reachable from rows and page headers, once their actions are shown at all times. Artists and albums can only be queued from their pages.
+    - There is no right-click menu, and nothing in its place, such as long-press (replaced 2026-12-30, when holding an item was made to open the menu, in milestone 21). Add to Playlist is the only action that the menu alone has, so it's added to page headers, after Shuffle, and to the queue's header, on desktops too, with the `playlist-symbolic` icon. Everything else the menu does is reachable from rows and page headers, once their actions are shown at all times. Artists and albums can only be queued from their pages.
     - The query editor is kept, but Open in Editor and Reload are left out, as Android has no editor to open a query in, and nothing else changes the file.
     - The queue, and Lists open in place of it, are reordered by dragging rows by a handle, with touch events, so that dragging doesn't get in the way of scrolling. Nothing is dragged from the library to the queue.
 
@@ -245,7 +245,7 @@ Milestones 1 to 8 and 10 to 21 have been approved so far, and all but 21 are don
     - On Android, the now-playing button also switches to the content area's pane. On desktops, a window too narrow for the content area isn't handled yet.
     - The button is hidden while the queue is expanded, like Stop and the settings button. Its icon is Papirus's `lyrics-on-symbolic`, on every platform, as Papirus-Dark, whose icons Android bundles, doesn't have `view-media-lyrics-symbolic`.
     - View Lyrics is offered for every song, in the queue's right-click menu too. For one without lyrics, the page opens with a message saying that they're missing.
-    - On Android, which has no right-click menu, only the now-playing button opens lyrics, for now.
+    - On Android, which has no right-click menu, only the now-playing button opens lyrics, for now. (replaced 2026-12-30 by holding an item to open the menu, below)
     - Selecting a line doesn't seek to it, for now.
 
     Steps, checking in after each:
@@ -257,6 +257,7 @@ Milestones 1 to 8 and 10 to 21 have been approved so far, and all but 21 are don
        - The album artist and album on one line, with the sync toggle moved below them, beside a new Enqueue button, and a larger cover, of 120 px. (done 2026-12-30)
        - The icons of icon-only page actions and Back drawn at 20 px, rather than 19.2 px, which cut off the right edge of the sync toggle's. (done 2026-12-30)
        - Open in Editor and Reload beside Enqueue, only on desktops, as for a query. The first opens the lyrics file in the system's default application for it. The lyrics are also read again when the window regains focus. (done 2026-12-30)
+       - The right-click menu on Android, so that any song's lyrics can be opened there: holding an item opens it, across the bottom of the screen, with the same entries as on desktops, except a query's Open in Editor. Android's WebView starts dragging what is held at the same time, so the menu closes once the finger moves 16 px, leaving the drag, such as to reorder the queue. (done 2026-12-30)
     4. (discarded 2026-12-29) Lyricsfile, read into the same `Lyrics` type, with a YAML parser chosen then. Tests.
 22. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
