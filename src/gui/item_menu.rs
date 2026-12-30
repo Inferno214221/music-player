@@ -1,7 +1,7 @@
-//! The menu that right-clicking an item or track opens, and the popup for adding tracks to a
-//! playlist. Both are shown over the whole window.
+//! The menu that right-clicking an item or track opens, or holding it on phones, and the popup for
+//! adding tracks to a playlist. Both are shown over the whole window.
 
-use dioxus::prelude::*;
+use dioxus::{html::geometry::ClientPoint, prelude::*};
 
 use super::{
     Remote,
@@ -135,14 +135,10 @@ impl ItemMenu {
         self.open_removable(event, target, None);
     }
 
-    /// Opens the menu, with an entry that removes the item from what shows it. Phones have no menu,
-    /// as everything in it can be done from rows and page headers, so a long press does nothing.
+    /// Opens the menu, with an entry that removes the item from what shows it.
     pub(super) fn open_removable(mut self, event: MouseEvent, target: Target, remove: Option<Remove>) {
         event.prevent_default();
         event.stop_propagation();
-        if cfg!(not(desktop)) {
-            return;
-        }
         let point = event.client_coordinates();
         self.menu.set(Some(OpenMenu { x: point.x, y: point.y, target, remove }));
     }
@@ -187,10 +183,18 @@ pub(super) fn ItemMenus() -> Element {
     }
 }
 
+/// How far, in pixels, a held item is dragged before the menu gives way to the drag. Less is only
+/// the finger wavering.
+const DRAG_DISTANCE: f64 = 16.0;
+
 /// Enqueue, Shuffle, "Add to Playlist", "View Lyrics" for a single song, whether or not it has any,
-/// Remove where the item can be removed from what shows it,
-/// "Edit in Sidebar" for a playlist, "Open in Editor" for a query, and Delete for either, at the
-/// pointer. Pressing anywhere outside it, or Escape, closes it.
+/// Remove where the item can be removed from what shows it, "Edit in Sidebar" for a playlist, "Open
+/// in Editor" for a query, on desktops, and Delete for either. It's at the pointer, or on phones,
+/// across the bottom of the screen. Pressing anywhere outside it, Escape, or Android's Back, closes
+/// it.
+///
+/// Holding an item on a phone also starts dragging it, if it can be, so the menu closes if the
+/// finger then moves, and the drag carries on.
 #[component]
 fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let enqueuer = use_context::<Enqueuer>();
@@ -201,6 +205,12 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let sidebar_playlist = use_context::<SidebarPlaylist>();
     let library = use_context::<SharedLibrary>();
     let notices = use_context::<NoticeList>();
+    #[cfg(not(desktop))]
+    let panes = use_context::<super::panes::Panes>();
+    #[cfg(not(desktop))]
+    super::back::BackStack::use_handler(move |()| onclose.call(()));
+    // Where the item was first dragged over the menu.
+    let mut dragged_from = use_hook(|| CopyValue::new(None::<ClientPoint>));
     let OpenMenu { x, y, target, remove } = open;
     let enqueue = target.item().cloned();
     let enqueue_label = enqueuer.enqueue_label();
@@ -211,11 +221,12 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
         .map(|item| item.clone().shuffled());
     let song = enqueue.as_ref().and_then(Enqueue::track).cloned();
     let saved = target.saved();
-    // A playlist can be opened in the sidebar, and a query in another application.
+    // A playlist can be opened in the sidebar, and a query in another application, which only
+    // desktops have.
     let (playlist, query) = match &saved {
         Some((SavedFile::Playlist(file), _)) => (Some(file.clone()), None),
-        Some((SavedFile::Query(file), _)) => (None, Some(file.clone())),
-        None => (None, None),
+        Some((SavedFile::Query(file), _)) if cfg!(desktop) => (None, Some(file.clone())),
+        _ => (None, None),
     };
     // Kept within the window, as far as the menu's size. Its width is fixed in the styles, and
     // its height is about 31 px for each entry, plus its padding and border.
@@ -232,11 +243,12 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
         .filter(|&shown| shown)
         .count();
     let height = entries * 31 + 10;
-    let style = format!(
+    // On phones, the styles alone place it.
+    let style = cfg!(desktop).then(|| format!(
         "--menu-height: {height}px; \
          left: min({x}px, calc(100vw - var(--menu-width))); \
          top: min({y}px, calc(100vh - var(--menu-height)));"
-    );
+    ));
 
     rsx! {
         div {
@@ -245,6 +257,14 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
             oncontextmenu: move |event| {
                 event.prevent_default();
                 onclose.call(());
+            },
+            // The item can't be dropped here, so letting go without moving leaves the menu open.
+            ondragover: move |event: DragEvent| {
+                let point = event.client_coordinates();
+                let from = *dragged_from.write().get_or_insert(point);
+                if (point - from).length() > DRAG_DISTANCE {
+                    onclose.call(());
+                }
             },
             div {
                 class: "menu",
@@ -292,6 +312,9 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
                     button {
                         onclick: move |_| {
                             navigator.open(View::Lyrics(LyricsSong::Song(song.clone())));
+                            // The song may be in the queue, on the other pane.
+                            #[cfg(not(desktop))]
+                            panes.show_content();
                             onclose.call(());
                         },
                         "View Lyrics"

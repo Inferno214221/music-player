@@ -2192,6 +2192,29 @@ input[type="range"] {
     padding-right: 12px;
 }
 
+/* Across the bottom of the screen, rather than at the finger, with the rest dimmed, as behind a
+   popup. */
+.app.phone .menu-backdrop {
+    background-color: #0008;
+}
+
+.app.phone .menu {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 80vh;
+    padding: 8px;
+    border-width: 1px 0 0;
+    border-radius: 12px 12px 0 0;
+    overflow-y: auto;
+}
+
+.app.phone .menu button {
+    flex: none;
+    padding: 14px 16px;
+}
+
 /* Filling the screen, as the panes do, which takes the place of its narrower width, so its padding
    leaves the space at the sides instead. */
 .app.phone .library-selection {
