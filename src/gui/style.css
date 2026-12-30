@@ -1475,7 +1475,7 @@ input[type="range"] {
 
 /* Separate from the album page's, so that each can be changed alone. */
 .lyrics-page .fade {
-    background-image: linear-gradient(#0000, #272a3460 20%, #272a34c0 50%, var(--inf-grey4) 100%);
+    background-image: linear-gradient(#272a3460 00%, #272a34c0 40%, var(--inf-grey4) 100%);
 }
 
 /* Over the background, which stays still as the lyrics scroll. */
