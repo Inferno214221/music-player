@@ -1493,22 +1493,14 @@ input[type="range"] {
     display: flex;
     align-items: center;
     gap: 20px;
-    /* Clear of the Back button, on the left, and the sync toggle, on the right. */
-    padding: 12px 64px;
+    /* Clear of the Back button, on the left. */
+    padding: 12px 30px 12px 64px;
 }
 
 /* In place of the song's details and lyrics. */
 .lyrics-message {
-    padding: 20px 64px;
+    padding: 20px 30px 20px 64px;
     color: var(--inf-white2);
-}
-
-/* Opposite the Back button. */
-.sync-toggle {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 1;
 }
 
 .action.sync-toggle.open {
@@ -1538,7 +1530,8 @@ input[type="range"] {
 .lyrics-cover {
     display: flex;
     flex-shrink: 0;
-    width: 96px;
+    /* About as tall as the details beside it. */
+    width: 120px;
     aspect-ratio: 1;
     object-fit: cover;
     border-radius: 4px;

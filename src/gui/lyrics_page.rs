@@ -6,6 +6,7 @@ use dioxus::prelude::*;
 use super::{
     Live,
     artwork::ArtworkImage,
+    enqueue::Enqueuer,
     icons::{Icon, IconAction},
     library::{loaded, use_query},
     navigation::{LyricsSong, Navigator, Page, View},
@@ -16,7 +17,7 @@ use crate::{
     library::Library,
     lyrics::Lyrics,
     model::TrackPath,
-    queue::{Play, PlayReader},
+    queue::{Enqueue, Play, PlayReader},
 };
 
 /// Marks the line nearest the centre of the page as it scrolls, which the stylesheet makes the
@@ -80,7 +81,6 @@ pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
     rsx! {
         div { class: "lyrics-page",
             BackButton {}
-            SyncToggle { synced, track }
             {loaded(details, |details| match details {
                 Some(SongLyrics { track, song: Some(song), lyrics }) => rsx! {
                     // The album's own background, else the artist's, as on the album's page.
@@ -89,7 +89,7 @@ pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
                             .or(song.artist().background())
                             .map(|background| background.to_path_buf()),
                     }
-                    SongHeader { song: Arc::clone(song) }
+                    SongHeader { song: Arc::clone(song), synced }
                     match lyrics {
                         // A list of one, as only a list's keys replace what they key.
                         Ok(Some(lyrics)) => rsx! {
@@ -105,17 +105,23 @@ pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
                         },
                     }
                 },
-                Some(_) => rsx! { div { class: "lyrics-message", "This song isn't in the library." } },
+                Some(SongLyrics { track, song: None, .. }) => rsx! {
+                    div { class: "lyrics-message",
+                        "This song isn't in the library."
+                        div { class: "album-actions",
+                            SyncToggle { synced, track: track.clone() }
+                        }
+                    }
+                },
                 None => rsx! { div { class: "lyrics-message", "Nothing is playing." } },
             })}
         }
     }
 }
 
-/// Turns synchronising with the current song on, or off, which stays on the song shown. It can't be
-/// turned off while nothing is current, as there's no song to stay on.
+/// Turns synchronising with the current song on, or off, which stays on `track`, the song shown.
 #[component]
-fn SyncToggle(synced: bool, track: ReadSignal<Option<TrackPath>>) -> Element {
+fn SyncToggle(synced: bool, track: TrackPath) -> Element {
     let navigator = use_context::<Navigator>();
     let (name, description, class) = if synced {
         ("Stop Syncing", "stay on this song", "action sync-toggle open")
@@ -129,21 +135,21 @@ fn SyncToggle(synced: bool, track: ReadSignal<Option<TrackPath>>) -> Element {
             name,
             description,
             class,
-            disabled: synced && track.read().is_none(),
             onclick: move |_| {
-                let song = if synced { track().map(LyricsSong::Song) } else { Some(LyricsSong::Current) };
-                if let Some(song) = song {
-                    navigator.change_current(View::Lyrics(song));
-                }
+                let song = if synced { LyricsSong::Song(track.clone()) } else { LyricsSong::Current };
+                navigator.change_current(View::Lyrics(song));
             },
         }
     }
 }
 
-/// The song's cover, title and artist, with links to its album artist and album.
+/// The song's cover, title and artist, with links to its album artist and album, and the sync toggle
+/// and Enqueue beneath.
 #[component]
-fn SongHeader(song: Arc<Play>) -> Element {
+fn SongHeader(song: Arc<Play>, synced: bool) -> Element {
     let navigator = use_context::<Navigator>();
+    let enqueuer = use_context::<Enqueuer>();
+    let item = Enqueue::Track(song.path().clone());
     let open = move |view: View| move |_: MouseEvent| navigator.open(view.clone());
 
     rsx! {
@@ -160,15 +166,26 @@ fn SongHeader(song: Arc<Play>) -> Element {
                         span { class: "detail", " - {song.artist_text()}" }
                     }
                 }
-                button {
-                    class: "link",
-                    onclick: open(View::Artist(song.artist().dir().clone())),
-                    "{song.artist().name()}"
+                div {
+                    button {
+                        class: "link",
+                        onclick: open(View::Artist(song.artist().dir().clone())),
+                        "{song.artist().name()}"
+                    }
+                    " - "
+                    button {
+                        class: "link",
+                        onclick: open(View::Album(song.album().dir().clone())),
+                        "{song.album().title()}"
+                    }
                 }
-                button {
-                    class: "link",
-                    onclick: open(View::Album(song.album().dir().clone())),
-                    "{song.album().title()}"
+                div { class: "album-actions",
+                    SyncToggle { synced, track: song.path().clone() }
+                    IconAction {
+                        icon: Icon::Enqueue,
+                        name: enqueuer.enqueue_label(),
+                        onclick: move |_| enqueuer.push(item.clone()),
+                    }
                 }
             }
         }
