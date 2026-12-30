@@ -71,12 +71,6 @@ const HEAD: &str = concat!(
     "</script>",
 );
 
-/// Added to the page's head on phones, after [`HEAD`].
-#[cfg(not(desktop))]
-const PHONE_HEAD: &str = concat!("<script>", include_str!("hold.js"), "</script>");
-#[cfg(desktop)]
-const PHONE_HEAD: &str = "";
-
 /// Tells the app whenever Ctrl+Shift+I is pressed, and keeps running so that it can.
 #[cfg(desktop)]
 const DEVTOOLS_SHORTCUT: &str = r#"
@@ -189,7 +183,7 @@ pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), 
     let config = Config::new()
         .with_window(window)
         .with_menu(None)
-        .with_custom_head([HEAD, PHONE_HEAD].concat())
+        .with_custom_head(HEAD.to_owned())
         // Disabling the menu through Dioxus would also disable the developer tools, and does by
         // default in release builds. HEAD disables the menu instead.
         .with_disable_context_menu(false)

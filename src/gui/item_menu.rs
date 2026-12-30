@@ -1,8 +1,7 @@
 //! The menu that right-clicking an item or track opens, or holding it on phones, and the popup for
-//! adding tracks to a playlist. Both are shown over the whole window. On phones, `hold.js` sends the
-//! `contextmenu` event that opens the menu once the finger lifts.
+//! adding tracks to a playlist. Both are shown over the whole window.
 
-use dioxus::prelude::*;
+use dioxus::{html::geometry::ClientPoint, prelude::*};
 
 use super::{
     Remote,
@@ -184,11 +183,18 @@ pub(super) fn ItemMenus() -> Element {
     }
 }
 
+/// How far, in pixels, a held item is dragged before the menu gives way to the drag. Less is only
+/// the finger wavering.
+const DRAG_DISTANCE: f64 = 16.0;
+
 /// Enqueue, Shuffle, "Add to Playlist", "View Lyrics" for a single song, whether or not it has any,
 /// Remove where the item can be removed from what shows it, "Edit in Sidebar" for a playlist, "Open
 /// in Editor" for a query, on desktops, and Delete for either. It's at the pointer, or on phones,
 /// across the bottom of the screen. Pressing anywhere outside it, Escape, or Android's Back, closes
 /// it.
+///
+/// Holding an item on a phone also starts dragging it, if it can be, so the menu closes if the
+/// finger then moves, and the drag carries on.
 #[component]
 fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let enqueuer = use_context::<Enqueuer>();
@@ -203,6 +209,8 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let panes = use_context::<super::panes::Panes>();
     #[cfg(not(desktop))]
     super::back::BackStack::use_handler(move |()| onclose.call(()));
+    // Where the item was first dragged over the menu.
+    let mut dragged_from = use_hook(|| CopyValue::new(None::<ClientPoint>));
     let OpenMenu { x, y, target, remove } = open;
     let enqueue = target.item().cloned();
     let enqueue_label = enqueuer.enqueue_label();
@@ -249,6 +257,14 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
             oncontextmenu: move |event| {
                 event.prevent_default();
                 onclose.call(());
+            },
+            // The item can't be dropped here, so letting go without moving leaves the menu open.
+            ondragover: move |event: DragEvent| {
+                let point = event.client_coordinates();
+                let from = *dragged_from.write().get_or_insert(point);
+                if (point - from).length() > DRAG_DISTANCE {
+                    onclose.call(());
+                }
             },
             div {
                 class: "menu",
