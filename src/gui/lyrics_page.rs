@@ -69,8 +69,11 @@ pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
         LyricsSong::Song(track) => Some(track.clone()),
         LyricsSong::Current => state.read().current_track().map(|track| track.path().clone()),
     });
+    // Increases whenever the lyrics are reloaded.
+    let mut reloads = use_signal(|| 0_u64);
     let details = use_query(move || {
         focus.track();
+        reloads.read();
         let track = track();
         move |library: &mut Library| track.map(|track| SongLyrics::read(track, library)).transpose()
     });
@@ -102,7 +105,12 @@ pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
                             .or(song.artist().background())
                             .map(|background| background.to_path_buf()),
                     }
-                    SongHeader { song: Arc::clone(song), synced, file: file.clone() }
+                    SongHeader {
+                        song: Arc::clone(song),
+                        synced,
+                        file: file.clone(),
+                        onreload: move |_| reloads += 1,
+                    }
                     match lyrics {
                         // A list of one, as only a list's keys replace what they key. Edited lyrics
                         // are replaced too, but stay where they were scrolled.
@@ -178,9 +186,10 @@ fn OpenInEditor(file: Option<PathBuf>) -> Element {
 }
 
 /// The song's cover, title and artist, with links to its album artist and album, and the sync
-/// toggle, Enqueue and Open in Editor beneath, which opens `file`, where its lyrics are.
+/// toggle, Enqueue, Open in Editor and Reload beneath. Its lyrics are in `file`, and reloading calls
+/// `onreload`, to read them again.
 #[component]
-fn SongHeader(song: Arc<Play>, synced: bool, file: Option<PathBuf>) -> Element {
+fn SongHeader(song: Arc<Play>, synced: bool, file: Option<PathBuf>, onreload: EventHandler) -> Element {
     let navigator = use_context::<Navigator>();
     let enqueuer = use_context::<Enqueuer>();
     let item = Enqueue::Track(song.path().clone());
@@ -220,9 +229,16 @@ fn SongHeader(song: Arc<Play>, synced: bool, file: Option<PathBuf>) -> Element {
                         name: enqueuer.enqueue_label(),
                         onclick: move |_| enqueuer.push(item.clone()),
                     }
-                    // Only desktops have an editor to open it in.
+                    // Only desktops have an editor to open it in, and so a way for it to change
+                    // elsewhere.
                     if cfg!(desktop) {
                         OpenInEditor { file }
+                        IconAction {
+                            icon: Icon::Reload,
+                            name: "Reload",
+                            description: "read the lyrics again, in case they were changed elsewhere",
+                            onclick: move |_| onreload.call(()),
+                        }
                     }
                 }
             }
