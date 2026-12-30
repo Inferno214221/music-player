@@ -1,22 +1,24 @@
-use std::sync::Arc;
+use std::{hash::{DefaultHasher, Hash, Hasher}, path::PathBuf, sync::Arc};
 
 use diesel::QueryResult;
 use dioxus::prelude::*;
 
 use super::{
     Live,
+    WindowFocus,
     artwork::ArtworkImage,
     enqueue::Enqueuer,
     icons::{Icon, IconAction},
     library::{loaded, use_query},
     navigation::{LyricsSong, Navigator, Page, View},
-    notices::sentence_case,
+    notices::{NoticeList, sentence_case},
     pages::{BackButton, Backdrop},
 };
 use crate::{
     library::Library,
-    lyrics::Lyrics,
+    lyrics::{Lyrics, LyricsFile},
     model::TrackPath,
+    platform::{Files, SystemFiles},
     queue::{Enqueue, Play, PlayReader},
 };
 
@@ -30,26 +32,36 @@ struct SongLyrics {
     track: TrackPath,
     /// `None` if the song isn't in the library.
     song: Option<Arc<Play>>,
+    /// The file its lyrics are in, if it has one, even if that has no lines or can't be read.
+    file: Option<PathBuf>,
     /// Its lyrics, if it has any, or why they couldn't be read, which is shown in place of them.
     lyrics: Result<Option<Arc<Lyrics>>, String>,
+    /// Differs once its lyrics are edited.
+    version: u64,
 }
 
 impl SongLyrics {
     fn read(track: TrackPath, library: &mut Library) -> QueryResult<Self> {
         let song = PlayReader::new(library).find(&track)?;
-        let lyrics = Lyrics::read(library.root(), &track)
-            .map(|lyrics| lyrics.map(Arc::new))
-            .map_err(|error| error.to_string());
-        Ok(SongLyrics { track, song, lyrics })
+        let (file, lyrics) = match LyricsFile::find(library.root(), &track) {
+            Some(LyricsFile { path, lyrics }) => (Some(path), lyrics.map_err(|error| error.to_string())),
+            None => (None, Ok(None)),
+        };
+        let mut hasher = DefaultHasher::new();
+        lyrics.hash(&mut hasher);
+        let lyrics = lyrics.map(|lyrics| lyrics.map(Arc::new));
+        Ok(SongLyrics { track, song, file, lyrics, version: hasher.finish() })
     }
 }
 
 /// A song's details, above its lyrics, which scroll by themselves. While it's synchronised, it
 /// shows whichever song is current, and its lyrics follow the song. Otherwise, it stays on one song
-/// and doesn't react to what is playing.
+/// and doesn't react to what is playing. Its lyrics are read again whenever the window regains
+/// focus, in case they were edited elsewhere.
 #[component]
 pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
     let Live { state, .. } = use_context();
+    let focus = use_context::<WindowFocus>();
     let synced = *song.read() == LyricsSong::Current;
     // Only changes with the song, rather than with everything about the player's state, and stays
     // the same as synchronising is turned off.
@@ -58,6 +70,7 @@ pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
         LyricsSong::Current => state.read().current_track().map(|track| track.path().clone()),
     });
     let details = use_query(move || {
+        focus.track();
         let track = track();
         move |library: &mut Library| track.map(|track| SongLyrics::read(track, library)).transpose()
     });
@@ -82,19 +95,20 @@ pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
         div { class: "lyrics-page",
             BackButton {}
             {loaded(details, |details| match details {
-                Some(SongLyrics { track, song: Some(song), lyrics }) => rsx! {
+                Some(SongLyrics { track, song: Some(song), file, lyrics, version }) => rsx! {
                     // The album's own background, else the artist's, as on the album's page.
                     Backdrop {
                         path: song.album().background()
                             .or(song.artist().background())
                             .map(|background| background.to_path_buf()),
                     }
-                    SongHeader { song: Arc::clone(song), synced }
+                    SongHeader { song: Arc::clone(song), synced, file: file.clone() }
                     match lyrics {
-                        // A list of one, as only a list's keys replace what they key.
+                        // A list of one, as only a list's keys replace what they key. Edited lyrics
+                        // are replaced too, but stay where they were scrolled.
                         Ok(Some(lyrics)) => rsx! {
                             for track in [track] {
-                                Carousel { key: "{track}", lyrics: Arc::clone(lyrics), synced, restart }
+                                Carousel { key: "{version} {track}", lyrics: Arc::clone(lyrics), synced, restart }
                             }
                         },
                         Ok(None) => rsx! { div { class: "status", "This song has no lyrics." } },
@@ -143,10 +157,30 @@ fn SyncToggle(synced: bool, track: TrackPath) -> Element {
     }
 }
 
-/// The song's cover, title and artist, with links to its album artist and album, and the sync toggle
-/// and Enqueue beneath.
+/// Opens the song's lyrics file in the system's default application for it. Disabled without one.
 #[component]
-fn SongHeader(song: Arc<Play>, synced: bool) -> Element {
+fn OpenInEditor(file: Option<PathBuf>) -> Element {
+    let mut notices = use_context::<NoticeList>();
+
+    rsx! {
+        IconAction {
+            icon: Icon::OpenInEditor,
+            name: "Open in Editor",
+            description: "open the lyrics in the default application for them",
+            disabled: file.is_none(),
+            onclick: move |_| {
+                if let Some(Err(error)) = file.as_deref().map(SystemFiles::open) {
+                    notices.error(format!("can't open the lyrics: {error}"));
+                }
+            },
+        }
+    }
+}
+
+/// The song's cover, title and artist, with links to its album artist and album, and the sync
+/// toggle, Enqueue and Open in Editor beneath, which opens `file`, where its lyrics are.
+#[component]
+fn SongHeader(song: Arc<Play>, synced: bool, file: Option<PathBuf>) -> Element {
     let navigator = use_context::<Navigator>();
     let enqueuer = use_context::<Enqueuer>();
     let item = Enqueue::Track(song.path().clone());
@@ -185,6 +219,10 @@ fn SongHeader(song: Arc<Play>, synced: bool) -> Element {
                         icon: Icon::Enqueue,
                         name: enqueuer.enqueue_label(),
                         onclick: move |_| enqueuer.push(item.clone()),
+                    }
+                    // Only desktops have an editor to open it in.
+                    if cfg!(desktop) {
+                        OpenInEditor { file }
                     }
                 }
             }

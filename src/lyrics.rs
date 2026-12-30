@@ -1,11 +1,49 @@
 //! A song's lyrics, read from the LRC or text file beside it.
 
-use std::{borrow::Cow, fs, io, path::Path, time::Duration};
+use std::{borrow::Cow, fs, io, path::{Path, PathBuf}, time::Duration};
 
 use crate::model::TrackPath;
 
+/// Parses the text of a file, giving `None` if it has no lines.
+type Parse = fn(&str) -> Option<Lyrics>;
+
+/// The file that a song's lyrics are in.
+#[derive(Debug)]
+pub struct LyricsFile {
+    pub path: PathBuf,
+    /// What was read from it, which is `None` if it has no lines.
+    pub lyrics: io::Result<Option<Lyrics>>,
+}
+
+impl LyricsFile {
+    /// Each kind of file, by its extension, and how it's parsed. The first with any lines is used.
+    const KINDS: [(&str, Parse); 2] = [("lrc", Lyrics::parse_lrc), ("txt", Lyrics::parse_text)];
+
+    /// Finds and reads the lyrics of a track in the library at `root`, from the LRC file with the
+    /// track's name, or else the text file. If neither has any lines, it's the first that exists.
+    pub fn find(root: &Path, track: &TrackPath) -> Option<Self> {
+        let track = root.join(track.as_path());
+        let mut empty = None;
+        for (extension, parse) in Self::KINDS {
+            let path = track.with_extension(extension);
+            let lyrics = match fs::read_to_string(&path) {
+                // Without any byte order mark.
+                Ok(text) => Ok(parse(text.strip_prefix('\u{feff}').unwrap_or(&text))),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                Err(error) => Err(error),
+            };
+            let file = LyricsFile { path, lyrics };
+            if !matches!(file.lyrics, Ok(None)) {
+                return Some(file);
+            }
+            empty = empty.or(Some(file));
+        }
+        empty
+    }
+}
+
 /// A line of synchronised lyrics, which is current until the next one starts.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TimedLine {
     start: Duration,
     /// Empty for a gap in the singing.
@@ -13,7 +51,7 @@ pub struct TimedLine {
 }
 
 /// A song's lyrics, which always have at least one line.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Lyrics {
     /// Ordered by when each line starts.
     Synced(Vec<TimedLine>),
@@ -22,28 +60,6 @@ pub enum Lyrics {
 }
 
 impl Lyrics {
-    const LRC: &str = "lrc";
-    const TEXT: &str = "txt";
-
-    /// Reads the lyrics of a track in the library at `root`, from the LRC file with the track's
-    /// name, or else the text file. There are none if both are missing, or have no lines.
-    pub fn read(root: &Path, track: &TrackPath) -> io::Result<Option<Self>> {
-        let path = root.join(track.as_path());
-        if let Some(lyrics) = Self::read_file(&path.with_extension(Self::LRC), Self::parse_lrc)? {
-            return Ok(Some(lyrics));
-        }
-        Self::read_file(&path.with_extension(Self::TEXT), Self::parse_text)
-    }
-
-    /// Reads a file, which may be missing, without any byte order mark.
-    fn read_file(path: &Path, parse: impl FnOnce(&str) -> Option<Self>) -> io::Result<Option<Self>> {
-        match fs::read_to_string(path) {
-            Ok(text) => Ok(parse(text.strip_prefix('\u{feff}').unwrap_or(&text))),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error),
-        }
-    }
-
     /// Parses a text file, whose lines are all lyrics.
     fn parse_text(text: &str) -> Option<Self> {
         Self::plain(text.lines().map(|line| line.trim().to_owned()).collect())
@@ -221,7 +237,7 @@ impl Timestamp {
 mod tests {
     use std::{io, time::Duration};
 
-    use super::{Lyrics, Timestamp};
+    use super::{Lyrics, LyricsFile, Timestamp};
     use crate::fixture::Fixture;
 
     /// Each line's start, in milliseconds, and text.
@@ -315,16 +331,27 @@ mod tests {
             .write("Artist/Album/03 - C.lrc", b"[00:01.00]\xff")
             .write("Artist/Album/04 - D.txt", "\u{feff}Four")
             .write("Artist/Album/05 - E.lrc", "[ti:E]")
-            .write("Artist/Album/05 - E.txt", "Five");
-        let read = |track: &str| Lyrics::read(fixture.music.path(), &track.into());
+            .write("Artist/Album/05 - E.txt", "Five")
+            .write("Artist/Album/06 - F.lrc", "[ti:F]")
+            .write("Artist/Album/06 - F.txt", "\n");
+        let root = fixture.music.path();
+        assert!(LyricsFile::find(root, &"Artist/Album/02 - B.flac".into()).is_none());
+
+        // Finds the lyrics of a track, checking which file they are from.
+        let read = |track: &str, file: &str| {
+            let found = LyricsFile::find(root, &format!("Artist/Album/{track}").as_str().into()).unwrap();
+            assert_eq!(found.path, root.join("Artist/Album").join(file));
+            found.lyrics
+        };
         let plain = |line: &str| Lyrics::Plain(vec![line.to_owned()]);
 
-        let lyrics = read("Artist/Album/01. A.flac").unwrap().unwrap();
+        let lyrics = read("01. A.flac", "01. A.lrc").unwrap().unwrap();
         assert!(matches!(lyrics, Lyrics::Synced(_)));
         assert_eq!(lyrics.lines().collect::<Vec<_>>(), ["One"]);
-        assert_eq!(read("Artist/Album/02 - B.flac").unwrap(), None);
-        assert_eq!(read("Artist/Album/03 - C.flac").unwrap_err().kind(), io::ErrorKind::InvalidData);
-        assert_eq!(read("Artist/Album/04 - D.flac").unwrap(), Some(plain("Four")));
-        assert_eq!(read("Artist/Album/05 - E.flac").unwrap(), Some(plain("Five")));
+        assert_eq!(read("03 - C.flac", "03 - C.lrc").unwrap_err().kind(), io::ErrorKind::InvalidData);
+        assert_eq!(read("04 - D.flac", "04 - D.txt").unwrap(), Some(plain("Four")));
+        assert_eq!(read("05 - E.flac", "05 - E.txt").unwrap(), Some(plain("Five")));
+        // Neither has any lines.
+        assert_eq!(read("06 - F.flac", "06 - F.lrc").unwrap(), None);
     }
 }
