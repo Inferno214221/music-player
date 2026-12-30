@@ -5,7 +5,7 @@
 
 use std::rc::Rc;
 
-use dioxus::prelude::*;
+use dioxus::{core::spawn_forever, prelude::*};
 
 use super::{back::BackStack, layout::QueueMode, library::SharedSettings, navigation::Navigator, notices::NoticeList};
 use crate::app_data::Settings;
@@ -107,9 +107,10 @@ impl Panes {
         self.scroll_to_content(ScrollBehavior::Smooth);
     }
 
+    /// This continues even if what asked, such as the menu, closes.
     fn scroll_to_content(self, behavior: ScrollBehavior) {
         if let Some(content) = self.content.cloned() {
-            spawn(async move {
+            spawn_forever(async move {
                 _ = content.scroll_to(behavior).await;
             });
         }
