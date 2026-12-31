@@ -15,7 +15,7 @@ use super::{
     navigation::{Navigator, Page, View},
     notices::NoticeList,
     pages::{BackButton, EnqueueButtons, several_discs, track_number},
-    playlists::{ConvertToSetPopup, DeletePopup, EntryChange, Image, ImagePicker, KindChoice, PlaylistChanges, PlaylistEditor, RenamePopup, SavedFile, kind_label},
+    playlists::{ConvertToSetPopup, DeletePopup, EntryChange, Image, ImagePicker, KindChoice, NewKind, PlaylistChanges, PlaylistEditor, RenamePopup, SavedFile, kind_label},
     sidebar_playlist::SidebarPlaylist,
 };
 use crate::{
@@ -165,7 +165,7 @@ pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
                             div { class: "album-info",
                                 h1 { "{name}" }
                                 KindChoice {
-                                    kind: converting().unwrap_or(*kind),
+                                    kind: NewKind::Playlist(converting().unwrap_or(*kind)),
                                     onchange: move |chosen| {
                                         converting.set(Some(chosen));
                                         // Nothing is lost by making a List, so only a Set is confirmed.

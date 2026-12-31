@@ -398,7 +398,7 @@ impl SavedFile {
     }
 }
 
-/// What can be created from a name: a List, a Set or a query.
+/// What can be created from a name, or converted to a playlist: a List, a Set or a query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum NewKind {
     Playlist(PlaylistKind),
@@ -724,9 +724,15 @@ pub(super) fn DeletePopup(file: SavedFile, name: String, onclose: EventHandler) 
     }
 }
 
-/// A playlist's kind, as a menu that chooses another. `onchange` is given the one chosen.
+/// A playlist's or query's kind, as a menu that chooses which kind of playlist to convert it to.
+/// `onchange` is given the one chosen. Nothing can become a query, so only a query's menu has it.
 #[component]
-pub(super) fn KindChoice(kind: PlaylistKind, onchange: EventHandler<PlaylistKind>) -> Element {
+pub(super) fn KindChoice(kind: NewKind, onchange: EventHandler<PlaylistKind>) -> Element {
+    let kinds: &[NewKind] = match kind {
+        NewKind::Playlist(_) => &NewKind::PLAYLISTS,
+        NewKind::Query => &NewKind::ALL,
+    };
+
     rsx! {
         select {
             class: "playlist-kind",
@@ -737,13 +743,44 @@ pub(super) fn KindChoice(kind: PlaylistKind, onchange: EventHandler<PlaylistKind
                     onchange.call(kind);
                 }
             },
-            for each in PlaylistKind::ALL {
+            for &each in kinds {
                 option {
-                    key: "{kind_label(each)}",
-                    value: kind_label(each),
+                    key: "{each.label()}",
+                    value: each.label(),
                     selected: each == kind,
-                    {kind_label(each)}
+                    {each.label()}
                 }
+            }
+        }
+    }
+}
+
+/// Confirms replacing a query with a List or Set of its tracks, which loses its SQL.
+#[component]
+pub(super) fn ConvertQueryPopup(
+    name: String,
+    kind: PlaylistKind,
+    onconfirm: EventHandler,
+    oncancel: EventHandler,
+) -> Element {
+    let order = match kind {
+        PlaylistKind::List => "in their current order",
+        PlaylistKind::Set => "sorted in library order, without repeats",
+    };
+
+    rsx! {
+        Popup { title: "Convert to {kind_label(kind)}", oncancel,
+            form {
+                class: "popup-form",
+                onsubmit: move |event| {
+                    event.prevent_default();
+                    onconfirm.call(());
+                },
+                p {
+                    "{name} will become a {kind_label(kind)} of its current tracks, {order}, and won't "
+                    "update by itself any more. Its SQL will be deleted. This can't be undone."
+                }
+                PopupButtons { confirm: "Convert", oncancel }
             }
         }
     }

@@ -18,12 +18,13 @@ use super::{
     navigation::{Navigator, Page, View},
     notices::{NoticeList, sentence_case},
     pages::{BackButton, EnqueueButtons},
-    playlists::{DeletePopup, Image, ImagePicker, PlaylistChanges, RenamePopup, SavedFile},
+    playlists::{ConvertQueryPopup, DeletePopup, Image, ImagePicker, KindChoice, NewKind, PlaylistChanges, RenamePopup, SavedFile},
 };
 use crate::{
     library::Library,
     model::{Album, Artist},
     platform::{Files, SystemFiles},
+    playlist::PlaylistKind,
     query::{QueryFile, Rows},
     queue::{Enqueue, Play},
     storage,
@@ -122,7 +123,7 @@ impl QueryDetails {
 /// A query, laid out like a playlist's page, with an editor for its SQL, and its results, or why
 /// it couldn't be run in their place. It runs whenever the page opens, it is saved or reloaded, or
 /// the window regains focus, in case it was edited elsewhere. Its name and image can be changed,
-/// and it can be deleted.
+/// and it can be deleted, or converted to a List or Set, whose page replaces it.
 #[component]
 pub(super) fn QueryPage(file: QueryFile) -> Element {
     let item_menu = use_context::<ItemMenu>();
@@ -146,6 +147,32 @@ pub(super) fn QueryPage(file: QueryFile) -> Element {
     });
     let item = Enqueue::Query(file.clone());
 
+    // The kind chosen from the menu, until the query is converted to it or that's cancelled. The
+    // menu follows it, so that it goes back to Query if it isn't converted.
+    let mut converting = use_signal(|| None::<PlaylistKind>);
+    let library = use_context::<SharedLibrary>();
+    let navigator = use_context::<Navigator>();
+    let mut notices = use_context::<NoticeList>();
+    let convert = use_callback({
+        let file = file.clone();
+        move |kind: PlaylistKind| {
+            let (library, file) = (library.clone(), file.clone());
+            spawn(async move {
+                match library.query(move |library| file.convert(kind, library)).await {
+                    Ok(playlist) => {
+                        // Left first, so that the page isn't read again without its file.
+                        navigator.replace(View::Playlist(playlist));
+                        changes.changed();
+                    },
+                    Err(error) => {
+                        notices.error(format!("can't convert the query: {error}"));
+                        converting.set(None);
+                    },
+                }
+            });
+        }
+    });
+
     rsx! {
         Page {
             {loaded(&page.read(), |QueryDetails { image, sql, results }| rsx! {
@@ -163,6 +190,14 @@ pub(super) fn QueryPage(file: QueryFile) -> Element {
                     },
                     None => rsx! {},
                 }
+                if let Some(kind) = converting() {
+                    ConvertQueryPopup {
+                        name: file.to_string(),
+                        kind,
+                        onconfirm: move |_| convert(kind),
+                        oncancel: move |_| converting.set(None),
+                    }
+                }
                 // Its background, image, name and buttons open the query's menu. Results open
                 // their own.
                 div {
@@ -177,7 +212,10 @@ pub(super) fn QueryPage(file: QueryFile) -> Element {
                         }
                         div { class: "album-info",
                             h1 { "{file}" }
-                            div { class: "detail", "Query" }
+                            KindChoice {
+                                kind: converting().map_or(NewKind::Query, NewKind::Playlist),
+                                onchange: move |chosen| converting.set(Some(chosen)),
+                            }
                             if let Ok(results) = results {
                                 div { class: "detail", "{results.summary}" }
                             }
