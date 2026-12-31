@@ -109,6 +109,8 @@ The library's schema is `src/library/schema.sql`. Those of `history.sqlite` and 
 - The single-valued `ARTIST` tag stays on `track` as display text.
 - `artist` is the primary table. It contains only album artists, with all of their details.
 - `track_artist` is the per-track table, from `ARTISTS`. It links tracks to artist names, stored as text with no other details.
+- `playlist_track` has a row for each entry of a List or Set, by the playlist's name, like `tracklist_track`, so that queries can read them (2026-12-31). A playlist's tracks need no joins: `SELECT track_path FROM playlist_track WHERE playlist = 'Road Trip' ORDER BY position`. Entries that aren't in the library are left out, without gaps in the positions.
+- The playlists' files are still what is kept. Each scan fills `playlist_track` from them, and every change that the app makes to a playlist updates its rows, so a file edited outside the app is only seen by queries after a rescan. Only files written by hand can have the same name, of which only the first, by file name, is filled in, and the others are printed.
 - History is separate, in a single `history` table with one row per play. There is no view over it.
 - `track_performer` is the per-track table, from `PERFORMER`. When reading tags, each value is split on `;`, then the role, a final bracketed group which can contain others, is removed from each name. Names are trimmed, and repeats on the same track are merged. `Erwan Castex (Rone) (electronic instruments)` becomes `Erwan Castex (Rone)`.
 - Tables are `STRICT`, and dates are text. Otherwise SQLite would turn a date of only a year into a number.
@@ -195,7 +197,7 @@ The library's schema is `src/library/schema.sql`. Those of `history.sqlite` and 
 - Lists and Sets are separate `Enqueue` items, as Queries will be.
 - A playlist may have an image, picked in the interface and copied next to its file, with the same name. It may be a JPEG, PNG, WebP or SVG. Renaming or deleting the playlist does the same to its image.
 - Deleting a playlist removes its file and image permanently.
-- **Query**: a saved, read-only `.sql` file, queued as one `Enqueue` item. It can read the library and history.
+- **Query**: a saved, read-only `.sql` file, queued as one `Enqueue` item. It can read the library, history and, since 2026-12-31, Lists and Sets.
   - All rows are the same type, decided by the smallest identifying column present: Track, then Album, then Artist.
   - Identifying columns are `track_path`, `album_dir` and `artist_dir`, with the same names as foreign keys.
   - Row order and duplicates are kept. A missing or null identifier is an error.
