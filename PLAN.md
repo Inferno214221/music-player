@@ -413,7 +413,7 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - A song without lyrics, or whose lyrics can't be read, has a message in place of them.
 - Show Booklet Page is a toggle, beside the sync toggle, that shows an image of the song's page in the booklet in place of its lyrics, including for a song without any. It's highlighted while it's on, and disabled for a song without a booklet page.
 - A song's booklet page is the `.jpg` file with its name, beside it, or else the `.png` file, of any size and shape. It's found when lyrics are read, not by the scanner.
-- The booklet page is shown whole, as large as fits below the song's details, but no larger than its actual size. Scrolling with Control held, or pinching on phones, zooms it smoothly around the pointer or fingers, up to four times its actual size. It's then moved by scrolling either way or dragging, without scrollbars. It can't be zoomed smaller than it was fitted.
+- The booklet page is shown whole, as large as fits below the song's details, but no larger than its actual size. Scrolling, or pinching on phones, zooms it smoothly around the pointer or fingers, up to four times its actual size. It's then moved by dragging it, without scrollbars. It can't be zoomed smaller than it was fitted.
 - The toggle stays on as a synced page moves to the next song, and a song without a booklet page shows its lyrics. It's off whenever the page is opened, or returned to with Back.
 
 ### Window resizing
