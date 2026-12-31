@@ -1,5 +1,5 @@
-// Zooms the open booklet page, by scrolling with Control held or by pinching, around the pointer or
-// fingers, and moves it while it's zoomed, by scrolling or dragging. It's never smaller than the
+// Zooms the open booklet page, by scrolling or pinching, around the pointer or fingers, and moves it
+// while it's zoomed, by dragging it with the mouse or a finger. It's never smaller than the
 // stylesheet fits it. While it's larger, it has `data-zoomed`, which Dioxus doesn't know of, so it
 // never removes it. Run each time a booklet page is added.
 //
@@ -91,29 +91,16 @@ if (booklet) {
   let touched = null;
 
   booklet.addEventListener("wheel", (event) => {
-    const image = loadedImage();
-    if (event.ctrlKey) {
-      // Otherwise, it could zoom the whole interface.
-      event.preventDefault();
-    }
-    if (!image || !(event.ctrlKey || view)) {
-      return;
-    }
+    // With Control held, it could otherwise zoom the whole interface.
     event.preventDefault();
-    const unit = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : LINE;
-    let [across, down] = [event.deltaX * unit, event.deltaY * unit];
-    if (event.ctrlKey) {
-      const factor = Math.exp(-Math.min(Math.max(down, -MOST), MOST) * SPEED);
+    const image = loadedImage();
+    if (image) {
+      const pixels = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaY : event.deltaY * LINE;
+      const factor = Math.exp(-Math.min(Math.max(pixels, -MOST), MOST) * SPEED);
       move(image, hold(image, [event]), [event], factor);
-    } else {
-      // Some webviews leave it to the page to scroll sideways with Shift.
-      if (event.shiftKey && across === 0) {
-        [across, down] = [down, 0];
-      }
-      show(image, view.width, view.x - across, view.y - down);
+      // A drag carries on from where the image is now.
+      dragged &&= hold(image, [event]);
     }
-    // A drag carries on from where the image is now.
-    dragged &&= hold(image, [event]);
   }, { passive: false });
 
   booklet.addEventListener("pointerdown", (event) => {

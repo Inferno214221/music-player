@@ -28,8 +28,8 @@ use crate::{
 /// each line is on every scroll would lag.
 const CAROUSEL: &str = include_str!("carousel.js");
 
-/// Zooms the booklet page with Control and scrolling, or by pinching. It also runs in the webview, to
-/// keep up with either.
+/// Zooms the booklet page by scrolling or pinching, and moves it by dragging. It also runs in the
+/// webview, to keep up with them.
 const BOOKLET_ZOOM: &str = include_str!("booklet.js");
 
 /// What the lyrics page shows for a song.
