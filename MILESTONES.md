@@ -2,7 +2,7 @@
 
 The milestones of the design in [`PLAN.md`](PLAN.md), implemented one at a time.
 
-Milestones 1 to 8 and 10 to 21 have been approved so far, and all but 21 are done. Milestone 9 was discarded. Later ones haven't been approved.
+Milestones 1 to 8 and 10 to 21 have been approved so far, and all are done. Milestone 9 was discarded. Later ones haven't been approved.
 
 1. **Spikes** (done 2026-12-01, on the `spikes` branch): gapless FLAC, local artwork in Dioxus, media keys, tags, Diesel read-only and attached databases. *Done when each crate is confirmed or replaced.* All were confirmed.
 2. **Library** (done 2026-12-01): scanner, schema, tracklists, ordering. *Done when every album and tracklist loads, with outliers reported.* All load, with no problems found in the collection. `history.sqlite` was left for milestone 3.
@@ -224,7 +224,7 @@ Milestones 1 to 8 and 10 to 21 have been approved so far, and all but 21 are don
     - Search width: the search is 160 px wide on every tab, rather than stretching with the sort menus or the playlist filter where they have their own row, which made it a different size on each tab. (done 2026-12-22)
     - New follows the filter: while the filter shows only Lists, Sets or queries, New starts with that kind chosen, and with List otherwise. (done 2026-12-22)
     - Converting between Lists and Sets: the type on a playlist's page is a drop-down menu that converts it, asking for confirmation before making a List a Set, as that loses its order and repeats. This replaces the rule that a playlist can't change type. See [Playlists tab](PLAN.md#playlists-tab). (done 2026-12-28)
-21. **Lyrics**: a page showing a song's lyrics line by line, which can follow what is playing. Approved 2026-12-29, including the items marked (proposed). Covers:
+21. **Lyrics** (done 2026-12-31): a page showing a song's lyrics line by line, which can follow what is playing. Approved 2026-12-29, including the items marked (proposed). Covers:
     - Lyrics read from LRC files, or from text files for songs with only plain lyrics (added 2026-12-29). Files are only read, never written, and nothing is downloaded. Lyricsfile support was left out, as the format is still a draft, and may be added later (see [Future, low priority](#future-low-priority)).
     - A lyrics page in the content area, opened like an album's page, with Back, rather than from a tab.
     - View Lyrics in the right-click menu of songs in the library, which opens the page for that song, with sync off.
