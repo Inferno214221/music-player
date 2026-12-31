@@ -1489,6 +1489,15 @@ input[type="range"] {
     padding: 12px 30px 12px 64px;
 }
 
+/* The actions carry on in a row from the Back button, as far from it as from each other. */
+.lyrics-header.actions-only {
+    padding-left: 56px;
+}
+
+.lyrics-header.actions-only .album-actions {
+    margin-top: 0;
+}
+
 /* In place of the song's details and lyrics. */
 .lyrics-message {
     padding: 20px 30px 20px 64px;

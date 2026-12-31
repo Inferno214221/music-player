@@ -227,7 +227,8 @@ fn OpenInEditor(file: Option<PathBuf>) -> Element {
 
 /// The song's cover, title and artist, with links to its album artist and album, and the sync and
 /// booklet page toggles, Enqueue, Open in Editor and Reload beneath. Its lyrics are in `file`, and
-/// reloading calls `onreload`, to read them again.
+/// reloading calls `onreload`, to read them again. On desktops, only the actions are shown while it's
+/// synchronised, as the now-playing panel beside the page shows the same song.
 #[component]
 fn SongHeader(
     song: Arc<Play>,
@@ -241,32 +242,37 @@ fn SongHeader(
     let enqueuer = use_context::<Enqueuer>();
     let item = Enqueue::Track(song.path().clone());
     let open = move |view: View| move |_: MouseEvent| navigator.open(view.clone());
+    let actions_only = cfg!(desktop) && synced;
 
     rsx! {
-        header { class: "lyrics-header",
-            ArtworkImage {
-                path: song.album().cover().map(|cover| cover.to_path_buf()),
-                class: "lyrics-cover",
+        header { class: if actions_only { "lyrics-header actions-only" } else { "lyrics-header" },
+            if !actions_only {
+                ArtworkImage {
+                    path: song.album().cover().map(|cover| cover.to_path_buf()),
+                    class: "lyrics-cover",
+                }
             }
             div { class: "album-info",
-                // The song's artist only where it differs from the album's, as on album pages.
-                h1 {
-                    "{song.title()}"
-                    if *song.artist_text() != *song.artist().name() {
-                        span { class: "detail", " - {song.artist_text()}" }
+                if !actions_only {
+                    // The song's artist only where it differs from the album's, as on album pages.
+                    h1 {
+                        "{song.title()}"
+                        if *song.artist_text() != *song.artist().name() {
+                            span { class: "detail", " - {song.artist_text()}" }
+                        }
                     }
-                }
-                div {
-                    button {
-                        class: "link",
-                        onclick: open(View::Artist(song.artist().dir().clone())),
-                        "{song.artist().name()}"
-                    }
-                    " - "
-                    button {
-                        class: "link",
-                        onclick: open(View::Album(song.album().dir().clone())),
-                        "{song.album().title()}"
+                    div {
+                        button {
+                            class: "link",
+                            onclick: open(View::Artist(song.artist().dir().clone())),
+                            "{song.artist().name()}"
+                        }
+                        " - "
+                        button {
+                            class: "link",
+                            onclick: open(View::Album(song.album().dir().clone())),
+                            "{song.album().title()}"
+                        }
                     }
                 }
                 div { class: "album-actions",
