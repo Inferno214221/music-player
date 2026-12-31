@@ -292,8 +292,8 @@ fn SongHeader(
     }
 }
 
-/// A song's booklet page, whole, and no larger than its actual size until it's zoomed, which makes it
-/// scroll both ways. It isn't a [`Page`], so the lyrics are still scrolled as they were once they're
+/// A song's booklet page, whole, and no larger than its actual size until it's zoomed, after which
+/// it can be moved. It isn't a [`Page`], so the lyrics are still scrolled as they were once they're
 /// shown again, unless `restart`, as they're then another song's.
 #[component]
 fn BookletImage(page: BookletPage, restart: bool) -> Element {

@@ -1,7 +1,11 @@
 // Zooms the open booklet page, by scrolling with Control held or by pinching, around the pointer or
-// fingers. It's never smaller than the stylesheet fits it, which is without a width of its own.
-// While it's larger, it has `data-zoomed`, which Dioxus doesn't know of, so it never removes it. Run
-// each time a booklet page is added.
+// fingers, and moves it while it's zoomed, by scrolling or dragging. It's never smaller than the
+// stylesheet fits it. While it's larger, it has `data-zoomed`, which Dioxus doesn't know of, so it
+// never removes it. Run each time a booklet page is added.
+//
+// The page isn't scrolled to move the image, as the webview can draw the image's new size before how
+// far it's scrolled, which would make it jump. Its size and position are both styles instead, so
+// they're always drawn together.
 const booklet = document.querySelector(".booklet");
 if (booklet) {
   // The largest that it can be, as a multiple of its actual size.
@@ -12,110 +16,156 @@ if (booklet) {
   // About how far a line is scrolled, where scrolling is measured in lines.
   const LINE = 40;
 
+  // The image's width, and where its top left is within the page, or null while it's fitted.
+  let view = null;
+
   // Found each time, as the image is replaced by a message if it can't be loaded.
   const loadedImage = () => {
     const image = booklet.querySelector(".booklet-image");
     return image?.naturalWidth ? image : null;
   };
 
-  // How wide the image is when it's fitted, the same as the stylesheet makes it. Measured without
-  // any scrollbars, which it only has while it's zoomed.
-  const fittedWidth = (image) => {
+  // The room that the image is fitted within along one side of the page: where it starts and its size.
+  const room = (size, before, after) => {
+    const start = parseFloat(before);
+    return { start, size: size - start - parseFloat(after) };
+  };
+
+  // Where the image is along one side. It's centred if it's smaller than the room, and otherwise
+  // never leaves any of it empty.
+  const within = (position, size, { start, size: available }) => size <= available
+    ? start + (available - size) / 2
+    : Math.min(Math.max(position, start + available - size), start);
+
+  // Shows the image at a width and position, as near as it can be, or fits it.
+  const show = (image, width, x, y) => {
     const style = getComputedStyle(booklet);
-    const width = booklet.offsetWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const height = booklet.offsetHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    return Math.min(image.naturalWidth, width, height * image.naturalWidth / image.naturalHeight);
-  };
-
-  const resize = (image, width) => {
-    if (width > fittedWidth(image)) {
-      image.style.width = `${Math.min(width, image.naturalWidth * LARGEST)}px`;
-      booklet.setAttribute("data-zoomed", "");
-    } else {
+    const across = room(booklet.clientWidth, style.paddingLeft, style.paddingRight);
+    const down = room(booklet.clientHeight, style.paddingTop, style.paddingBottom);
+    const shape = image.naturalHeight / image.naturalWidth;
+    // The same as the stylesheet makes it.
+    const fitted = Math.min(image.naturalWidth, across.size, down.size / shape);
+    if (width <= fitted) {
+      view = null;
       image.style.width = "";
+      image.style.transform = "";
       booklet.removeAttribute("data-zoomed");
-    }
-  };
-
-  // The part of the image at a point of the window, as fractions of its size.
-  const partAt = (image, { x, y }) => {
-    const box = image.getBoundingClientRect();
-    const fraction = (offset, size) => Math.min(Math.max(offset / size, 0), 1);
-    return { x: fraction(x - box.left, box.width), y: fraction(y - box.top, box.height) };
-  };
-
-  // Resizes the image, then scrolls that part of it to the point, as far as it can be.
-  const zoom = (image, width, part, point) => {
-    resize(image, width);
-    const box = image.getBoundingClientRect();
-    booklet.scrollLeft += box.left + part.x * box.width - point.x;
-    booklet.scrollTop += box.top + part.y * box.height - point.y;
-  };
-
-  booklet.addEventListener("wheel", (event) => {
-    if (!event.ctrlKey) {
       return;
     }
-    // Neither scrolls, nor zooms the whole interface.
-    event.preventDefault();
-    const image = loadedImage();
-    if (image) {
-      const pixels = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaY : event.deltaY * LINE;
-      const factor = Math.exp(-Math.min(Math.max(pixels, -MOST), MOST) * SPEED);
-      const point = { x: event.clientX, y: event.clientY };
-      zoom(image, image.getBoundingClientRect().width * factor, partAt(image, point), point);
-    }
-  }, { passive: false });
+    view = { width, x: within(x, width, across), y: within(y, width * shape, down) };
+    image.style.width = `${view.width}px`;
+    image.style.transform = `translate(${view.x}px, ${view.y}px)`;
+    booklet.setAttribute("data-zoomed", "");
+  };
 
-  // Where two fingers are: the point between them, and how far apart they are.
-  const fingers = ([first, second]) => ({
-    point: { x: (first.clientX + second.clientX) / 2, y: (first.clientY + second.clientY) / 2 },
-    apart: Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY),
-  });
-
-  // How the current pinch started, if there is one.
-  let pinch = null;
-
-  // Starts or ends a pinch as fingers are added or lifted.
-  const follow = (event) => {
-    const image = event.touches.length === 2 ? loadedImage() : null;
-    if (!image) {
-      pinch = null;
-      return;
-    }
-    const { point, apart } = fingers(event.touches);
-    pinch = {
-      // Never 0, which it's divided by.
-      apart: Math.max(apart, 1),
-      width: image.getBoundingClientRect().width,
-      part: partAt(image, point),
+  // The point between one or two pointers or fingers, and how far apart they are.
+  const between = (points) => {
+    const [first, second = first] = points;
+    return {
+      x: (first.clientX + second.clientX) / 2,
+      y: (first.clientY + second.clientY) / 2,
+      // Never 0, as it's divided by.
+      apart: Math.max(Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY), 1),
     };
   };
 
+  // Takes hold of the part of the image at some points, as fractions of its size.
+  const hold = (image, points) => {
+    const { x, y, apart } = between(points);
+    const box = image.getBoundingClientRect();
+    return { apart, width: box.width, x: (x - box.left) / box.width, y: (y - box.top) / box.height };
+  };
+
+  // Moves the part of the image that is held to where the points are now, zooming by how much
+  // further apart they are, and by `factor`.
+  const move = (image, held, points, factor = 1) => {
+    const { x, y, apart } = between(points);
+    const page = booklet.getBoundingClientRect();
+    const width = Math.min(held.width * factor * apart / held.apart, image.naturalWidth * LARGEST);
+    const height = width * image.naturalHeight / image.naturalWidth;
+    show(image, width, x - page.left - held.x * width, y - page.top - held.y * height);
+  };
+
+  // What the mouse and fingers each hold, if anything.
+  let dragged = null;
+  let touched = null;
+
+  booklet.addEventListener("wheel", (event) => {
+    const image = loadedImage();
+    if (event.ctrlKey) {
+      // Otherwise, it could zoom the whole interface.
+      event.preventDefault();
+    }
+    if (!image || !(event.ctrlKey || view)) {
+      return;
+    }
+    event.preventDefault();
+    const unit = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : LINE;
+    let [across, down] = [event.deltaX * unit, event.deltaY * unit];
+    if (event.ctrlKey) {
+      const factor = Math.exp(-Math.min(Math.max(down, -MOST), MOST) * SPEED);
+      move(image, hold(image, [event]), [event], factor);
+    } else {
+      // Some webviews leave it to the page to scroll sideways with Shift.
+      if (event.shiftKey && across === 0) {
+        [across, down] = [down, 0];
+      }
+      show(image, view.width, view.x - across, view.y - down);
+    }
+    // A drag carries on from where the image is now.
+    dragged &&= hold(image, [event]);
+  }, { passive: false });
+
+  booklet.addEventListener("pointerdown", (event) => {
+    const image = loadedImage();
+    if (image && view && event.pointerType === "mouse" && event.button === 0) {
+      dragged = hold(image, [event]);
+      booklet.setPointerCapture(event.pointerId);
+    }
+  });
+  booklet.addEventListener("pointermove", (event) => {
+    const image = loadedImage();
+    if (image && dragged && event.pointerType === "mouse") {
+      move(image, dragged, [event]);
+    }
+  });
+  for (const name of ["pointerup", "pointercancel"]) {
+    booklet.addEventListener(name, () => {
+      dragged = null;
+    });
+  }
+  // Images can otherwise be dragged out of the window.
+  booklet.addEventListener("dragstart", (event) => event.preventDefault());
+
+  // Two fingers zoom, and one moves the image while it's zoomed. Otherwise, one is left to scroll
+  // between a phone's panes. Starts again as fingers are added or lifted.
+  const touch = (event) => {
+    const image = loadedImage();
+    const count = event.touches.length;
+    touched = image && (count === 2 || (count === 1 && view)) ? hold(image, event.touches) : null;
+  };
   for (const name of ["touchstart", "touchend", "touchcancel"]) {
-    booklet.addEventListener(name, follow, { passive: true });
+    booklet.addEventListener(name, touch, { passive: true });
   }
   booklet.addEventListener("touchmove", (event) => {
-    const image = pinch && event.touches.length === 2 ? loadedImage() : null;
-    if (image) {
-      // Otherwise, it would scroll as well. It can't be stopped once it has started.
+    const image = loadedImage();
+    if (image && touched) {
+      // It can't be stopped from scrolling the panes once it has started to.
       if (event.cancelable) {
         event.preventDefault();
       }
-      const { point, apart } = fingers(event.touches);
-      zoom(image, pinch.width * apart / pinch.apart, pinch.part, point);
+      move(image, touched, event.touches);
     }
   }, { passive: false });
 
-  // Fits it again if it's no longer larger than that, once the window is resized or the image has
-  // changed.
-  const refit = () => {
+  // Keeps it in place once the window is resized or the image has changed.
+  const refresh = () => {
     const image = loadedImage();
-    if (image?.style.width) {
-      resize(image, parseFloat(image.style.width));
+    if (image && view) {
+      show(image, Math.min(view.width, image.naturalWidth * LARGEST), view.x, view.y);
     }
   };
-  new ResizeObserver(refit).observe(booklet);
+  new ResizeObserver(refresh).observe(booklet);
   // Images' load events don't bubble.
-  booklet.addEventListener("load", refit, true);
+  booklet.addEventListener("load", refresh, true);
 }

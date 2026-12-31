@@ -1606,16 +1606,24 @@ input[type="range"] {
     max-height: 100cqh;
 }
 
-/* Set by booklet.js, which also sets the image's width. */
+/* Set by booklet.js, which also sets the image's width, and moves it from the page's top left. */
 .booklet[data-zoomed] {
-    overflow: auto;
-    /* Reaching its edge doesn't scroll between a phone's panes. */
-    overscroll-behavior: contain;
+    cursor: grab;
+    /* Moves the image, rather than scrolling between a phone's panes. */
+    touch-action: none;
+}
+
+.booklet[data-zoomed]:active {
+    cursor: grabbing;
 }
 
 .booklet[data-zoomed] .booklet-image {
+    position: absolute;
+    top: 0;
+    left: 0;
     max-width: none;
     max-height: none;
+    margin: 0;
 }
 
 /* Popups, which ask for something over the dimmed window */
