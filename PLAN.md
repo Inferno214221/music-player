@@ -334,6 +334,8 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 - New offers Query as a third kind. A new query starts with a short example, such as every track in library order.
 - A query's page runs it when opened, and shows its results, laid out by their type: tracks as a List's are, and albums and artists as grids. Errors, such as invalid SQL or a missing identifier, are shown in place of the results.
 - The page has a basic editor for the SQL: a monospaced text area, with Save and Revert buttons. Saving runs the query again.
+- Since 2026-12-31, the type on a query's page is a drop-down menu, as on a playlist's page, with Query, List and Set, which converts it to a List or Set. Either asks for confirmation, as the SQL is deleted. Playlists can't be converted to queries.
+- Converting runs the query as it was last saved. The playlist has the tracks that queueing the query would yield, without rows that aren't in the library, and one without rows makes an empty playlist. It keeps the query's name and image, and its page replaces the query's. A query that fails is left as it was, with an error notice.
 - An "Open in editor" button opens the file in the system's default application for it. The page reads the file again when the window regains focus, or with a Reload button.
 
 ### Adding to playlists
