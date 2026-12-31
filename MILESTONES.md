@@ -295,7 +295,7 @@ Milestones 1 to 8 and 10 to 22 have been approved so far, and all but 22 are don
     - The image is found when the page needs it, as lyrics are, not by the scanner (proposed).
 
     Steps, checking in after each:
-    1. Refreshing images on a rescan.
+    1. Refreshing images on a rescan. Opening a library counts as one, so that another library's images at the same paths are never shown. Generated images keep each cover's modification time and size, as well as its path, to tell whether it has changed, and each scan runs the queries without a chosen image to find theirs. (done 2026-12-31)
     2. The `playlist_track` table, filled by scans and kept up to date by changes to playlists. Tests.
     3. Converting queries to Lists and Sets. Tests.
     4. The now-playing panel: removing Stop and the embedded cover toggle, and moving Lyrics.
