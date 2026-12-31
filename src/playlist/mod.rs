@@ -47,6 +47,19 @@ impl PlaylistKind {
         }
     }
 
+    /// Writes a playlist of this kind to the file named after it, replacing any that is there.
+    pub(crate) fn write(
+        self,
+        name: PlaylistName,
+        entries: Vec<TrackPath>,
+        library: &mut Library,
+    ) -> Result<PlaylistFile, Error> {
+        match self {
+            PlaylistKind::List => Playlist::<List>::new(name, entries).write(library),
+            PlaylistKind::Set => Playlist::<Set>::new(name, entries).write(library),
+        }
+    }
+
     /// The kind that a file says it is, ignoring the case of ASCII letters. Without the directive,
     /// it is a List. With a value that isn't recognised, it is also a List, and the value is
     /// returned too.
@@ -190,6 +203,13 @@ impl PlaylistName {
 
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+/// A query's name, which is its file's, so it's always a usable file name too.
+impl From<&QueryFile> for PlaylistName {
+    fn from(query: &QueryFile) -> Self {
+        PlaylistName(query.as_str().into())
     }
 }
 
@@ -492,11 +512,25 @@ impl PlaylistFile {
     /// Removes the playlist's image, asking for one generated from its covers in its place.
     pub fn remove_image(&self, library: &mut Library) -> Result<(), PlaylistError> {
         self.image_beside(library.data_dir()).remove()?;
+        self.refresh_image(library);
+        Ok(())
+    }
+
+    /// Takes the images of a query that this playlist replaces, chosen and generated, then asks for
+    /// one generated from its own covers, which is only made if there isn't a chosen one.
+    pub(crate) fn take_images(&self, images: &ImageBeside, library: &mut Library) -> io::Result<()> {
+        let moved = images.move_to(&self.image_beside(library.data_dir()));
+        self.refresh_image(library);
+        moved
+    }
+
+    /// Reads the playlist to ask for its generated image. If it can't be read, it is reported, and
+    /// none is.
+    fn refresh_image(&self, library: &mut Library) {
         match self.read(library) {
             Ok((playlist, _)) => self.request_image(playlist.kind(), playlist.entries(), library),
             Err(error) => eprintln!("can't read {self} for its image: {error}"),
         }
-        Ok(())
     }
 
     /// Reads every playlist after a scan, which removed their rows from the library's database, to

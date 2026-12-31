@@ -15,7 +15,7 @@ use crate::{
     artwork::CoverGrid,
     library::Library,
     model::{AlbumDir, ArcStr, ArtistDir, TrackPath},
-    playlist::{ImageBeside, ImageRequest, NameOwner, PlaylistError, PlaylistFile, PlaylistName, album_covers},
+    playlist::{ImageBeside, ImageRequest, NameOwner, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, album_covers},
     queue::{Enqueue, PlayReader, Resolved, Warning},
     storage,
 };
@@ -140,6 +140,31 @@ impl QueryFile {
             fs::rename(self.path(data_dir), renamed.path(data_dir))?;
         }
         Ok(renamed)
+    }
+
+    /// Replaces the query with a List or Set of the tracks that queueing it would yield, which keeps
+    /// its name and image. The query's file is deleted, permanently. If it can't be run, or anything
+    /// else fails before then, it's left as it was.
+    pub fn convert(&self, kind: PlaylistKind, library: &mut Library) -> Result<PlaylistFile, PlaylistError> {
+        let sql = self.read(library.data_dir())?;
+        let resolved = library.run_query(&sql)?.resolve(library)?;
+        // Only a file that was written by hand could have its name.
+        if let Some(owner) = PlaylistFile::matching(library.data_dir(), self.as_str(), None)? {
+            return Err(PlaylistError::Taken(owner));
+        }
+        let entries = resolved.tracks.iter().map(|track| track.path().clone()).collect();
+        let playlist = kind.write(PlaylistName::from(self), entries, library)?;
+
+        if let Err(error) = fs::remove_file(self.path(library.data_dir())) {
+            // Otherwise, both would have the name.
+            playlist.delete(library)?;
+            return Err(error.into());
+        }
+        // Too late to go back, but nothing else depends on the image.
+        if let Err(error) = playlist.take_images(&self.image_beside(library.data_dir()), library) {
+            eprintln!("can't move the image of {self}: {error}");
+        }
+        Ok(playlist)
     }
 
     /// Removes the query's file and images, permanently.

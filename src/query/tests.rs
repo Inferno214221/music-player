@@ -6,7 +6,7 @@ use crate::{
     fixture::Fixture,
     history::History,
     library::Library,
-    playlist::{List, NameOwner, Playlist, PlaylistError, PlaylistKind, PlaylistName},
+    playlist::{List, NameOwner, Playlist, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName},
     queue::{Enqueue, Entry, Warning},
     storage::Error,
 };
@@ -290,6 +290,107 @@ fn generated_images_move_with_their_queries_and_go_when_one_is_chosen() {
     renamed.generate_image(data_dir, &grid, root).unwrap();
     renamed.delete(data_dir).unwrap();
     assert_eq!(files_in(&library), Vec::<String>::new());
+}
+
+/// The kind, name and entries of a playlist, as read from its file.
+fn read(file: &PlaylistFile, library: &mut Library) -> (PlaylistKind, String, Vec<String>) {
+    let (playlist, _) = file.read(library).unwrap();
+    let entries = playlist.entries().iter().map(ToString::to_string).collect();
+    (playlist.kind(), playlist.name().to_string(), entries)
+}
+
+#[test]
+fn converting_replaces_a_query_with_the_tracks_it_would_queue() {
+    let (_fixture, mut library) = library();
+    let convert = |stem: &str, sql: &str, kind: PlaylistKind, library: &mut Library| {
+        let file = QueryFile::create(&name(stem), library.data_dir()).unwrap();
+        file.write(library.data_dir(), sql).unwrap();
+        let playlist = file.convert(kind, library).unwrap();
+        assert_eq!(files_in(library), Vec::<String>::new());
+        read(&playlist, library)
+    };
+
+    // A row that isn't in the library is left out.
+    let repeated = "SELECT 'B/Y/1.flac' AS track_path UNION ALL SELECT 'Z/gone.flac' \
+        UNION ALL SELECT 'A/X/1.flac' UNION ALL SELECT 'B/Y/1.flac'";
+    assert_eq!(
+        convert("List", repeated, PlaylistKind::List, &mut library),
+        (PlaylistKind::List, "List".to_owned(), ["B/Y/1.flac", "A/X/1.flac", "B/Y/1.flac"].map(String::from).into()),
+    );
+    assert_eq!(
+        convert("Set", repeated, PlaylistKind::Set, &mut library),
+        (PlaylistKind::Set, "Set".to_owned(), ["A/X/1.flac", "B/Y/1.flac"].map(String::from).into()),
+    );
+    // Artists become their tracks.
+    let artists = "SELECT artist_dir FROM artist ORDER BY name DESC";
+    assert_eq!(
+        convert("Artists", artists, PlaylistKind::List, &mut library).2,
+        ["B/Y/1.flac", "A/X/1.flac", "A/X/2.flac"],
+    );
+    // One without rows is empty.
+    assert!(convert("Empty", "SELECT * FROM track WHERE 0", PlaylistKind::List, &mut library).2.is_empty());
+
+    // Other queries can read what it became.
+    let from_list = "SELECT track_path FROM playlist_track WHERE playlist = 'List' ORDER BY position";
+    assert_eq!(run(&mut library, from_list), tracks(&["B/Y/1.flac", "A/X/1.flac", "B/Y/1.flac"]));
+}
+
+#[test]
+fn queries_that_cant_be_converted_are_left_as_they_were() {
+    let (_fixture, mut library) = library();
+    let file = QueryFile::create(&name("Mix"), library.data_dir()).unwrap();
+    file.write(library.data_dir(), "SELECT nonsense").unwrap();
+    let failed = file.convert(PlaylistKind::List, &mut library);
+    assert!(matches!(failed, Err(PlaylistError::Storage(Error::Query(_)))));
+    assert!(PlaylistFile::all(library.data_dir()).unwrap().is_empty());
+
+    // A playlist with its name, which was written by hand, isn't replaced.
+    file.write(library.data_dir(), "SELECT track_path FROM track").unwrap();
+    let other = PlaylistFile::from_stem("MIX").unwrap();
+    fs::create_dir_all(PlaylistFile::dir(library.data_dir())).unwrap();
+    fs::write(other.path(library.data_dir()), "B/Y/1.flac\n").unwrap();
+    let taken = file.convert(PlaylistKind::Set, &mut library);
+    assert!(matches!(taken, Err(PlaylistError::Taken(NameOwner::List))));
+    assert_eq!(read(&other, &mut library).2, ["B/Y/1.flac"]);
+    assert_eq!(PlaylistFile::all(library.data_dir()).unwrap().len(), 1);
+    assert_eq!(files_in(&library), ["Mix.sql"]);
+}
+
+#[test]
+fn converting_keeps_a_chosen_image_or_asks_for_a_generated_one() {
+    let (fixture, mut library) = library();
+    fixture.write("A/X/cover.png", Fixture::png()).write("A/mug.png", Fixture::png());
+    library.rescan().unwrap();
+    library.take_image_requests();
+    let playlist_files = |library: &Library| {
+        let mut files: Vec<String> = fs::read_dir(PlaylistFile::dir(library.data_dir())).unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        files.sort();
+        files
+    };
+
+    let chosen = QueryFile::create(&name("Chosen"), library.data_dir()).unwrap();
+    let source = fixture.data.path().join("picked.png");
+    fs::write(&source, "image").unwrap();
+    chosen.set_image(library.data_dir(), &source).unwrap();
+    let converted = chosen.convert(PlaylistKind::Set, &mut library).unwrap();
+    library.take_image_requests().make(library.root());
+    assert_eq!(playlist_files(&library), ["Chosen.m3u", "Chosen.png"]);
+    assert_eq!(fs::read_to_string(converted.image(library.data_dir()).unwrap()).unwrap(), "image");
+    converted.delete(&mut library).unwrap();
+
+    // One generated from artists' mugs moves, then is made again from albums' covers.
+    let generated = QueryFile::create(&name("Generated"), library.data_dir()).unwrap();
+    generated.write(library.data_dir(), "SELECT artist_dir FROM artist").unwrap();
+    generated.run(&mut library).unwrap();
+    assert!(library.take_image_requests().make(library.root()));
+    generated.convert(PlaylistKind::List, &mut library).unwrap();
+    assert_eq!(files_in(&library), Vec::<String>::new());
+    assert_eq!(playlist_files(&library), ["Generated.generated.jpg", "Generated.m3u"]);
+    let requests = library.take_image_requests();
+    assert_eq!(requests.images(), [("Generated.m3u".to_owned(), vec!["A/X/cover.png"])]);
+    assert!(requests.make(library.root()));
 }
 
 #[test]

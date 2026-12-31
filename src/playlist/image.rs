@@ -176,12 +176,17 @@ impl<'a> ImageBeside<'a> {
 
     /// Moves the images, chosen and generated, to be beside the file with another stem.
     pub(crate) fn rename(&self, stem: &str) -> io::Result<()> {
-        let renamed = ImageBeside::new(self.dir.clone(), stem);
+        self.move_to(&ImageBeside::new(self.dir.clone(), stem))
+    }
+
+    /// Moves the images, chosen and generated, to be beside another file, whose directory must
+    /// exist.
+    pub(crate) fn move_to(&self, other: &ImageBeside) -> io::Result<()> {
         if let Some(image) = self.find() {
-            fs::rename(&image, renamed.path(extension(&image)))?;
+            fs::rename(&image, other.path(extension(&image)))?;
         }
         if let Some(generated) = self.generated() {
-            fs::rename(generated, renamed.generated_path())?;
+            fs::rename(generated, other.generated_path())?;
         }
         Ok(())
     }
