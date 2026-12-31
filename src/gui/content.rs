@@ -2,16 +2,18 @@ use dioxus::prelude::*;
 
 use super::{
     components::notices::NoticeList,
-    grids::{AlbumGrid, ArtistGrid},
-    history_tab::HistoryTab,
     library::LibrarySettings,
-    lyrics_page::LyricsPage,
     navigation::{Navigator, Tab, View},
-    pages::{AlbumPage, ArtistPage, ArtistSongsPage},
+    pages::{
+        artist_album::{AlbumPage, ArtistPage, ArtistSongsPage},
+        grids::{AlbumGrid, ArtistGrid},
+        history::HistoryTab,
+        lyrics::LyricsPage,
+        sorting::{AlbumSortControls, ArtistAlbumSortControls, ArtistSortControls},
+    },
     playlist_page::PlaylistPage,
     playlists::{PlaylistFilterControls, PlaylistGrid},
     queries::QueryPage,
-    sorting::{AlbumSortControls, ArtistAlbumSortControls, ArtistSortControls},
 };
 
 /// The right side of the window: the tabs, and the page that is open.

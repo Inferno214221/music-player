@@ -3,7 +3,8 @@ use std::{hash::{DefaultHasher, Hash, Hasher}, path::PathBuf, sync::Arc};
 use diesel::QueryResult;
 use dioxus::prelude::*;
 
-use super::{
+use super::artist_album::{BackButton, Backdrop};
+use crate::gui::{
     Live,
     WindowFocus,
     components::{
@@ -14,7 +15,6 @@ use super::{
     enqueue::Enqueuer,
     library::{loaded, use_query},
     navigation::{LyricsSong, Navigator, Page, View},
-    pages::{BackButton, Backdrop},
 };
 use crate::{
     artwork::BookletPage,
@@ -68,7 +68,7 @@ impl SongLyrics {
 /// and doesn't react to what is playing. Its lyrics are read again whenever the window regains
 /// focus, in case they were edited elsewhere. The song's booklet page can be shown in place of them.
 #[component]
-pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
+pub(crate) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
     let Live { state, .. } = use_context();
     let focus = use_context::<WindowFocus>();
     let synced = *song.read() == LyricsSong::Current;

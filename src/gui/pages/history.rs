@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use super::{
+use crate::gui::{
     Live,
     components::{artwork::ArtworkImage, item_menu::ItemMenu, notices::NoticeList},
     enqueue::Enqueuer,
@@ -53,7 +53,7 @@ impl Loaded {
 }
 
 #[component]
-pub(super) fn HistoryTab() -> Element {
+pub(crate) fn HistoryTab() -> Element {
     let library = use_context::<SharedLibrary>();
     let mut notices = use_context::<NoticeList>();
     let enqueuer = use_context::<Enqueuer>();

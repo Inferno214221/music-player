@@ -16,10 +16,9 @@ use super::{
     },
     enqueue::Enqueuer,
     format_time,
-    grids::{AlbumTile, ArtistTile},
     library::{LibraryDrag, SharedLibrary, loaded, use_query},
     navigation::{Navigator, Page, View},
-    pages::{BackButton, EnqueueButtons},
+    pages::{artist_album::{BackButton, EnqueueButtons}, grids::{AlbumTile, ArtistTile}},
     playlists::{ConvertQueryPopup, DeletePopup, Image, ImagePicker, KindChoice, NewKind, PlaylistChanges, RenamePopup, SavedFile},
 };
 use crate::{

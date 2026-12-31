@@ -3,7 +3,8 @@
 use diesel::QueryResult;
 use dioxus::prelude::*;
 
-use super::{
+use super::{grids::AlbumTile, sorting::Sorts};
+use crate::gui::{
     TrackSummary,
     components::{
         artwork::ArtworkImage,
@@ -12,10 +13,8 @@ use super::{
     },
     enqueue::Enqueuer,
     format_time,
-    grids::AlbumTile,
     library::{LibraryDrag, loaded, use_query},
     navigation::{Navigator, Page, View},
-    sorting::Sorts,
 };
 use crate::{
     library::Library,
@@ -25,7 +24,7 @@ use crate::{
 
 /// Returns to the previous view. Android has its own Back instead.
 #[component]
-pub(super) fn BackButton() -> Element {
+pub(crate) fn BackButton() -> Element {
     if cfg!(not(desktop)) {
         return rsx! {};
     }
@@ -43,7 +42,7 @@ pub(super) fn BackButton() -> Element {
 /// Adds an item to the end of the queue, or of the playlist open in its place, as it is or
 /// shuffled, or to a playlist. Laid out by the page's row of actions, which they start.
 #[component]
-pub(super) fn EnqueueButtons(item: Enqueue) -> Element {
+pub(crate) fn EnqueueButtons(item: Enqueue) -> Element {
     let enqueuer = use_context::<Enqueuer>();
     let item_menu = use_context::<ItemMenu>();
     let shuffled = item.clone().shuffled();
@@ -71,7 +70,7 @@ pub(super) fn EnqueueButtons(item: Enqueue) -> Element {
 
 /// A background, such as the artist's, fading into the page's colour, without a placeholder.
 #[component]
-pub(super) fn Backdrop(path: Option<std::path::PathBuf>) -> Element {
+pub(crate) fn Backdrop(path: Option<std::path::PathBuf>) -> Element {
     rsx! {
         div { class: "backdrop",
             ArtworkImage {
@@ -93,7 +92,7 @@ struct ArtistDetails {
 
 /// An artist, with their albums.
 #[component]
-pub(super) fn ArtistPage(dir: ArtistDir) -> Element {
+pub(crate) fn ArtistPage(dir: ArtistDir) -> Element {
     let navigator = use_context::<Navigator>();
     let sorting = use_context::<Sorts>().artist_albums;
     let item_menu = use_context::<ItemMenu>();
@@ -164,7 +163,7 @@ struct ArtistSongs {
 /// Every track that queueing an artist would yield, grouped by album, beside its cover and title,
 /// as on a Set's page.
 #[component]
-pub(super) fn ArtistSongsPage(dir: ArtistDir) -> Element {
+pub(crate) fn ArtistSongsPage(dir: ArtistDir) -> Element {
     let navigator = use_context::<Navigator>();
     let sorting = use_context::<Sorts>().artist_albums;
     let item_menu = use_context::<ItemMenu>();
@@ -258,7 +257,7 @@ struct AlbumDetails {
 /// selected. Without a default, every track is shown. Changing tab isn't added to the navigation
 /// history, and the page always opens on the default.
 #[component]
-pub(super) fn AlbumPage(dir: AlbumDir) -> Element {
+pub(crate) fn AlbumPage(dir: AlbumDir) -> Element {
     let navigator = use_context::<Navigator>();
     let item_menu = use_context::<ItemMenu>();
     // The selected alternate tracklist, or `None` for the default.
@@ -402,14 +401,14 @@ fn TrackList(tracks: Vec<Track>, album_artist: ArcStr, #[props(default)] grouped
 
 /// Whether the tracks shown together are from more than one disc, so that their disc numbers are
 /// worth showing. A tracklist of only the second disc doesn't show them.
-pub(super) fn several_discs<'a>(tracks: impl IntoIterator<Item = &'a Track>) -> bool {
+pub(crate) fn several_discs<'a>(tracks: impl IntoIterator<Item = &'a Track>) -> bool {
     let mut discs = tracks.into_iter().map(Track::disc_number);
     let Some(first) = discs.next() else { return false };
     discs.any(|disc| disc != first)
 }
 
 /// A track's number, with its disc if `discs`, as in `2-03`.
-pub(super) fn track_number(track: &Track, discs: bool) -> String {
+pub(crate) fn track_number(track: &Track, discs: bool) -> String {
     let number = track.track_number().map(|number| number.to_string()).unwrap_or_default();
     match track.disc_number().filter(|_| discs) {
         Some(disc) => format!("{disc}-{number:0>2}"),

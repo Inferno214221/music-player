@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use super::{
+use crate::gui::{
     components::{icons::{Icon, ThemeIcon}, notices::NoticeList, search::SearchControls},
     library::LibrarySettings,
 };
@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// A key's name in the interface.
-pub(super) trait Label: SortKey {
+pub(crate) trait Label: SortKey {
     fn label(self) -> &'static str;
 }
 
@@ -60,11 +60,11 @@ impl Part {
 
 /// The sorts chosen for each grid, which belong to the library.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct SavedSorts {
-    pub(super) artists: Sorting<ArtistKey>,
-    pub(super) albums: Sorting<AlbumKey>,
+pub(crate) struct SavedSorts {
+    pub(crate) artists: Sorting<ArtistKey>,
+    pub(crate) albums: Sorting<AlbumKey>,
     /// Used for every artist's page.
-    pub(super) artist_albums: Sorting<AlbumKey>,
+    pub(crate) artist_albums: Sorting<AlbumKey>,
 }
 
 impl SavedSorts {
@@ -77,7 +77,7 @@ impl SavedSorts {
         &[AlbumKey::Title, AlbumKey::Release, AlbumKey::TrackCount, AlbumKey::RecentlyPlayed];
 
     /// Reads the sorts that were saved, using the default for any that weren't or can't be read.
-    pub(super) fn load(settings: &mut Settings) -> Self {
+    pub(crate) fn load(settings: &mut Settings) -> Self {
         let artist_albums = Sorting {
             primary: SortBy::new(AlbumKey::Release),
             secondary: SortBy::new(AlbumKey::Title),
@@ -102,14 +102,14 @@ impl SavedSorts {
 
 /// The sorts in use, which the grids follow. Cheap to copy.
 #[derive(Clone, Copy)]
-pub(super) struct Sorts {
-    pub(super) artists: Signal<Sorting<ArtistKey>>,
-    pub(super) albums: Signal<Sorting<AlbumKey>>,
-    pub(super) artist_albums: Signal<Sorting<AlbumKey>>,
+pub(crate) struct Sorts {
+    pub(crate) artists: Signal<Sorting<ArtistKey>>,
+    pub(crate) albums: Signal<Sorting<AlbumKey>>,
+    pub(crate) artist_albums: Signal<Sorting<AlbumKey>>,
 }
 
 impl Sorts {
-    pub(super) fn new(saved: SavedSorts) -> Self {
+    pub(crate) fn new(saved: SavedSorts) -> Self {
         Sorts {
             artists: Signal::new(saved.artists),
             albums: Signal::new(saved.albums),
@@ -120,7 +120,7 @@ impl Sorts {
 
 /// Chooses how the Artists grid is sorted.
 #[component]
-pub(super) fn ArtistSortControls() -> Element {
+pub(crate) fn ArtistSortControls() -> Element {
     let sorts = use_context::<Sorts>();
     rsx! {
         SortControls::<ArtistKey> {
@@ -134,7 +134,7 @@ pub(super) fn ArtistSortControls() -> Element {
 
 /// Chooses how the Albums grid is sorted.
 #[component]
-pub(super) fn AlbumSortControls() -> Element {
+pub(crate) fn AlbumSortControls() -> Element {
     let sorts = use_context::<Sorts>();
     rsx! {
         SortControls::<AlbumKey> {
@@ -148,7 +148,7 @@ pub(super) fn AlbumSortControls() -> Element {
 
 /// Chooses how the albums on every artist's page are sorted.
 #[component]
-pub(super) fn ArtistAlbumSortControls() -> Element {
+pub(crate) fn ArtistAlbumSortControls() -> Element {
     let sorts = use_context::<Sorts>();
     rsx! {
         SortControls::<AlbumKey> {

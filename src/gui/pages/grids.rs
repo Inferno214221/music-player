@@ -2,17 +2,17 @@
 
 use dioxus::prelude::*;
 
-use super::{
+use super::sorting::Sorts;
+use crate::gui::{
     components::{artwork::ArtworkImage, item_menu::ItemMenu},
     library::{LibraryDrag, loaded, use_query},
     navigation::{Navigator, Page, View},
-    sorting::Sorts,
 };
 use crate::{library::Library, model::{Album, ArcStr, Artist}, queue::Enqueue};
 
 /// Every album artist whose name matches the search, sorted as chosen.
 #[component]
-pub(super) fn ArtistGrid() -> Element {
+pub(crate) fn ArtistGrid() -> Element {
     let search = use_context::<Navigator>().search();
     let sorting = use_context::<Sorts>().artists;
     let artists = use_query(move || {
@@ -43,7 +43,7 @@ pub(super) fn ArtistGrid() -> Element {
 
 /// An artist in a grid, which opens their page.
 #[component]
-pub(super) fn ArtistTile(artist: Artist) -> Element {
+pub(crate) fn ArtistTile(artist: Artist) -> Element {
     let navigator = use_context::<Navigator>();
     let item_menu = use_context::<ItemMenu>();
     let library_drag = use_context::<LibraryDrag>();
@@ -67,7 +67,7 @@ pub(super) fn ArtistTile(artist: Artist) -> Element {
 
 /// Every album whose title matches the search, sorted as chosen.
 #[component]
-pub(super) fn AlbumGrid() -> Element {
+pub(crate) fn AlbumGrid() -> Element {
     let search = use_context::<Navigator>().search();
     let sorting = use_context::<Sorts>().albums;
     let albums = use_query(move || {
@@ -102,7 +102,7 @@ pub(super) fn AlbumGrid() -> Element {
 
 /// An album in a grid, which opens its page.
 #[component]
-pub(super) fn AlbumTile(album: Album, detail: ArcStr) -> Element {
+pub(crate) fn AlbumTile(album: Album, detail: ArcStr) -> Element {
     let navigator = use_context::<Navigator>();
     let item_menu = use_context::<ItemMenu>();
     let library_drag = use_context::<LibraryDrag>();

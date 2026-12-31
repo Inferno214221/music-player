@@ -16,7 +16,7 @@ use super::{
     format_time,
     library::{LibraryDrag, SharedLibrary, loaded, use_query},
     navigation::{Navigator, Page, View},
-    pages::{BackButton, EnqueueButtons, several_discs, track_number},
+    pages::artist_album::{BackButton, EnqueueButtons, several_discs, track_number},
     playlists::{ConvertToSetPopup, DeletePopup, EntryChange, Image, ImagePicker, KindChoice, NewKind, PlaylistChanges, PlaylistEditor, RenamePopup, SavedFile, kind_label},
     sidebar_playlist::SidebarPlaylist,
 };

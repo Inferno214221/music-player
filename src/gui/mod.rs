@@ -6,11 +6,8 @@ mod components;
 mod content;
 mod desktop;
 mod enqueue;
-mod grids;
-mod history_tab;
 mod layout;
 mod library;
-mod lyrics_page;
 mod navigation;
 mod now_playing;
 mod pages;
@@ -21,7 +18,6 @@ mod playlists;
 mod queries;
 mod queue_list;
 mod sidebar_playlist;
-mod sorting;
 #[cfg(desktop)]
 mod window_geometry;
 
@@ -62,10 +58,10 @@ use self::{
     library::{LibraryDrag, LibrarySelection, LibrarySession, LibrarySwitch, SharedSettings},
     navigation::Navigator,
     now_playing::NowPlaying,
+    pages::sorting::Sorts,
     playlists::{PlaylistChanges, PlaylistsTab},
     queue_list::QueueList,
     sidebar_playlist::SidebarPlaylist,
-    sorting::Sorts,
 };
 #[cfg(desktop)]
 use self::window_geometry::{WindowGeometry, WindowTracker};
