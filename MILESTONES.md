@@ -288,9 +288,9 @@ Milestones 1 to 8 and 10 to 21 have been approved so far, and all are done. Mile
     - The embedded cover toggle is removed, with its setting. The album's cover file is always used for the current track, else the embedded cover, then the placeholder, as by default now, including for the tray icon and media controls (proposed). The settings row is left with Close Library, Rescan and the volume.
 
     Booklet pages:
-    - A song's booklet page is beside it, with the same name, as a JPG or PNG, such as `02 - Demons.jpg`. With both, the JPG is used, as for other images (proposed). The collection has 16 (2026-12-31), in two albums, all square images of 300 or 544 px, for songs that also have lyrics.
+    - A song's booklet page is beside it, with the same name, as a JPG or PNG, such as `02 - Demons.jpg`. With both, the JPG is used, as for other images (proposed). They can be any size and shape. The 16 images that the collection has with such names (2026-12-31) aren't booklet pages, and aren't what will be used.
     - A "Show Booklet Page" toggle, beside the sync toggle, highlighted while it's on. It's disabled for a song without one (proposed).
-    - While it's on, the image takes the place of the lyrics, below the song's details, as large as fits, but no larger than its actual size (proposed). It also works for songs without lyrics.
+    - While it's on, the image takes the place of the lyrics, below the song's details, whole, as large as fits without cropping it or changing its shape, but no larger than its actual size (proposed). Selecting it switches to its actual size, which scrolls both ways, and back, so that small print can be read (proposed). It also works for songs without lyrics.
     - It stays on as a synced page moves to the next song. A song without a booklet page shows its lyrics (proposed). It's off whenever the page is opened (proposed).
     - The image is found when the page needs it, as lyrics are, not by the scanner (proposed).
 
