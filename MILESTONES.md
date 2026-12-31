@@ -260,7 +260,10 @@ Milestones 1 to 8 and 10 to 21 have been approved so far, and all are done. Mile
        - The right-click menu on Android, so that any song's lyrics can be opened there: holding an item opens it, across the bottom of the screen, with the same entries as on desktops, except a query's Open in Editor, in the reverse order. Android's WebView starts dragging what is held at the same time, so the menu closes once the finger moves 16 px, leaving the drag, such as to reorder the queue. Opening it only once the finger lifts was tried, then undone. (done 2026-12-30)
        - On Android, only the queue's entries and a List's tracks can be dragged, to reorder them. Everything else could only be dropped on the queue, which is on the other pane. (done 2026-12-30)
     4. (discarded 2026-12-29) Lyricsfile, read into the same `Lyrics` type, with a YAML parser chosen then. Tests.
-22. **Windows support**: the app running on Windows, through WebView2. Covers:
+22. **Interface tweaks**: changes to how existing parts of the interface work. The details of each are still to be decided. Covers:
+    - Interacting with Lists, Sets and queries.
+    - The secondary controls in the now-playing panel, those besides previous, play or pause, and next.
+23. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
     - The tray through Dioxus's `tray-icon`, which gets clicks on Windows.
