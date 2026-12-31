@@ -12,9 +12,9 @@ use crate::gui::{
         notices::NoticeList,
     },
     format_time,
-    layout::QueueMode,
     library::{DropTarget, LibraryDrag, SharedSettings},
     playlists::{EntryChange, PlaylistEditor, kind_label},
+    window::layout::QueueMode,
 };
 use crate::{
     player::Command,
@@ -185,9 +185,9 @@ pub(crate) fn QueueList(mode: Signal<QueueMode>) -> Element {
     // steps the queue's mode, as its toggle is hidden.
     #[cfg(not(desktop))]
     let (header, end) = (
-        rsx! { crate::gui::panes::QueueSwipe { mode, {header} } },
+        rsx! { crate::gui::window::panes::QueueSwipe { mode, {header} } },
         rsx! {
-            crate::gui::panes::QueueSwipe { mode,
+            crate::gui::window::panes::QueueSwipe { mode,
                 div { class: "queue-end", {status} }
             }
         },

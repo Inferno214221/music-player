@@ -3,27 +3,32 @@
 
 use dioxus::prelude::*;
 
-use super::webview::{LogicalSize, tao::event::{Event, WindowEvent}, use_wry_event_handler, window};
+use crate::gui::webview::{
+    LogicalSize,
+    tao::event::{Event, WindowEvent},
+    use_wry_event_handler,
+    window,
+};
 
-use super::{components::notices::NoticeList, library::SharedSettings};
+use crate::gui::{components::notices::NoticeList, library::SharedSettings};
 use crate::app_data::Settings;
 
 /// How the window is laid out at its size: which breakpoints it is below, and how wide the sidebar
 /// is. Each region is hidden rather than removed, so that it keeps its state, such as the pages
 /// that led to the current one.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct WindowFit {
+pub(crate) struct WindowFit {
     /// Only the sidebar is shown, filling the window.
-    pub(super) narrow: bool,
+    pub(crate) narrow: bool,
     /// The queue is expanded, or if the window is also narrow, only the now-playing panel is shown.
-    pub(super) short: bool,
+    pub(crate) short: bool,
     /// The sidebar's width beside the content area, in whole pixels.
-    pub(super) sidebar: f64,
+    pub(crate) sidebar: f64,
 }
 
 impl WindowFit {
     /// The narrowest that the sidebar can be, and its default width.
-    pub(super) const MIN_SIDEBAR: f64 = 360.0;
+    pub(crate) const MIN_SIDEBAR: f64 = 360.0;
     /// The narrowest that the content area can be. Otherwise, only the sidebar is shown.
     const MIN_CONTENT: f64 = 340.0;
     /// The height of the full now-playing panel without its cover, which is as tall as the panel
@@ -31,11 +36,11 @@ impl WindowFit {
     const MIN_HEIGHT_BESIDES_COVER: f64 = 290.0;
     /// The sidebar's narrowest width, in both directions. The full panel fits, with its cover
     /// shrunk.
-    pub(super) const MIN_SIZE: LogicalSize<f64> =
+    pub(crate) const MIN_SIZE: LogicalSize<f64> =
         LogicalSize::new(Self::MIN_SIDEBAR, Self::MIN_SIDEBAR);
 
     /// How a window of a size is laid out, with the width chosen for the sidebar.
-    pub(super) fn of(size: LogicalSize<f64>, chosen: f64) -> Self {
+    pub(crate) fn of(size: LogicalSize<f64>, chosen: f64) -> Self {
         // No wider than half the window, so the content area keeps at least as much.
         let sidebar = chosen.min(size.width / 2.0).max(Self::MIN_SIDEBAR).round();
         let narrow = size.width < sidebar + Self::MIN_CONTENT;
@@ -46,7 +51,7 @@ impl WindowFit {
 
     /// How the window is laid out, kept up to date as it is resized or the sidebar's width is
     /// chosen.
-    pub(super) fn use_current(chosen: ReadSignal<f64>) -> Memo<Self> {
+    pub(crate) fn use_current(chosen: ReadSignal<f64>) -> Memo<Self> {
         let mut size = use_signal(|| {
             let window = window();
             window.inner_size().to_logical(window.scale_factor())
@@ -63,7 +68,7 @@ impl WindowFit {
     /// Whether the queue is expanded, given the user's choice. While the window is short, the queue
     /// is expanded if it is shown, and otherwise hidden, leaving the full panel.
     #[cfg(desktop)]
-    pub(super) fn queue_expanded(self, chosen: bool) -> bool {
+    pub(crate) fn queue_expanded(self, chosen: bool) -> bool {
         match self {
             WindowFit { short: false, .. } => chosen,
             WindowFit { narrow, short: true, .. } => !narrow,
@@ -73,7 +78,7 @@ impl WindowFit {
     /// The classes of the app's root, which the stylesheet hides regions by. Phones use their pane's
     /// instead.
     #[cfg(desktop)]
-    pub(super) fn class(self) -> &'static str {
+    pub(crate) fn class(self) -> &'static str {
         match (self.narrow, self.short) {
             (false, false) => "app",
             (true, false) => "app narrow",
@@ -85,7 +90,7 @@ impl WindowFit {
 
 /// How much of the sidebar the queue takes, beside the now-playing panel.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) enum QueueMode {
+pub(crate) enum QueueMode {
     /// Below the full panel.
     #[default]
     Collapsed,
@@ -112,12 +117,12 @@ impl QueueMode {
         Self::ALL.into_iter().find(|mode| mode.name() == value)
     }
 
-    pub(super) fn expanded(self) -> bool {
+    pub(crate) fn expanded(self) -> bool {
         self == QueueMode::Expanded
     }
 
     /// What the toggle in the queue's header changes it to: expanded, or collapsed if it was.
-    pub(super) fn toggled(self) -> Self {
+    pub(crate) fn toggled(self) -> Self {
         match self {
             QueueMode::Expanded => QueueMode::Collapsed,
             QueueMode::Collapsed | QueueMode::Hidden => QueueMode::Expanded,
@@ -127,7 +132,7 @@ impl QueueMode {
     /// What a swipe changes it to: up takes it a step from hidden, through collapsed, to expanded,
     /// and down a step back. Beyond either end, it stays. Tested on desktops too.
     #[cfg(any(not(desktop), test))]
-    pub(super) fn swiped(self, up: bool) -> Self {
+    pub(crate) fn swiped(self, up: bool) -> Self {
         match (self, up) {
             (QueueMode::Hidden, true) | (QueueMode::Expanded, false) => QueueMode::Collapsed,
             (QueueMode::Collapsed, true) => QueueMode::Expanded,
@@ -137,7 +142,7 @@ impl QueueMode {
     }
 
     /// The sidebar's classes, which the stylesheet lays the panel and the queue out by.
-    pub(super) fn sidebar_class(self) -> &'static str {
+    pub(crate) fn sidebar_class(self) -> &'static str {
         match self {
             QueueMode::Collapsed => "sidebar",
             QueueMode::Expanded => "sidebar queue-expanded",
@@ -146,7 +151,7 @@ impl QueueMode {
     }
 
     /// Makes this the mode chosen, saving it in the background, if it changes it.
-    pub(super) fn choose(self, mut chosen: Signal<QueueMode>, settings: &SharedSettings, notices: NoticeList) {
+    pub(crate) fn choose(self, mut chosen: Signal<QueueMode>, settings: &SharedSettings, notices: NoticeList) {
         if self != chosen() {
             chosen.set(self);
             settings.save_later(notices, SavedLayout::QUEUE_MODE, self.name().to_owned(), "how much the queue shows");
@@ -156,33 +161,33 @@ impl QueueMode {
 
 /// The sidebar's width, which is chosen by dragging its edge. Cheap to copy.
 #[derive(Clone, Copy, PartialEq)]
-pub(super) struct SidebarWidth {
+pub(crate) struct SidebarWidth {
     /// The width chosen, which the window can limit.
-    pub(super) chosen: Signal<f64>,
+    pub(crate) chosen: Signal<f64>,
     dragging: Signal<bool>,
 }
 
 impl SidebarWidth {
-    pub(super) fn use_new(saved: f64) -> Self {
+    pub(crate) fn use_new(saved: f64) -> Self {
         use_hook(|| SidebarWidth { chosen: Signal::new(saved), dragging: Signal::new(false) })
     }
 
-    pub(super) fn dragging(self) -> bool {
+    pub(crate) fn dragging(self) -> bool {
         (self.dragging)()
     }
 
-    pub(super) fn start(mut self) {
+    pub(crate) fn start(mut self) {
         self.dragging.set(true);
     }
 
     /// Follows the pointer. The sidebar is at the left of the window, so its width is where the
     /// pointer is.
-    pub(super) fn drag_to(mut self, x: f64) {
+    pub(crate) fn drag_to(mut self, x: f64) {
         self.chosen.set(x);
     }
 
     /// Keeps the width as the window limited it, and saves it in the background.
-    pub(super) fn finish(mut self, fit: WindowFit, settings: SharedSettings, notices: NoticeList) {
+    pub(crate) fn finish(mut self, fit: WindowFit, settings: SharedSettings, notices: NoticeList) {
         self.dragging.set(false);
         self.chosen.set(fit.sidebar);
         SavedLayout::save_sidebar_width(settings, notices, fit.sidebar);
@@ -191,9 +196,9 @@ impl SidebarWidth {
 
 /// The layout that was saved, which is shared between libraries, read before the window opens.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct SavedLayout {
-    pub(super) queue_mode: QueueMode,
-    pub(super) sidebar_width: f64,
+pub(crate) struct SavedLayout {
+    pub(crate) queue_mode: QueueMode,
+    pub(crate) sidebar_width: f64,
 }
 
 impl SavedLayout {
@@ -205,7 +210,7 @@ impl SavedLayout {
 
     /// Reads the layout that was saved, using the default for any part that wasn't or can't be
     /// read.
-    pub(super) fn load(settings: &mut Settings) -> Self {
+    pub(crate) fn load(settings: &mut Settings) -> Self {
         let mut read = |name| settings.get(name).ok().flatten();
         let queue_mode = match read(Self::QUEUE_MODE) {
             Some(mode) => QueueMode::parse(&mode),

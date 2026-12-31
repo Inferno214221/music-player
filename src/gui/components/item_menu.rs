@@ -216,9 +216,9 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let library = use_context::<SharedLibrary>();
     let notices = use_context::<NoticeList>();
     #[cfg(not(desktop))]
-    let panes = use_context::<crate::gui::panes::Panes>();
+    let panes = use_context::<crate::gui::window::panes::Panes>();
     #[cfg(not(desktop))]
-    crate::gui::back::BackStack::use_handler(move |()| onclose.call(()));
+    crate::gui::window::back::BackStack::use_handler(move |()| onclose.call(()));
     // Where the item was first dragged over the menu.
     let mut dragged_from = use_hook(|| CopyValue::new(None::<ClientPoint>));
     let OpenMenu { x, y, target, remove } = open;

@@ -462,7 +462,7 @@ The layout drops regions as the window gets smaller:
 
 | Purpose | Candidate | Status |
 | --- | --- | --- |
-| GUI | Dioxus desktop 0.7 (webview) | Confirmed, with images outside the bundle. On desktop, its `DataTransfer` setters do nothing, but WebKitGTK only drops drags that carry data, so `gui/drag.js` gives each drag some |
+| GUI | Dioxus desktop 0.7 (webview) | Confirmed, with images outside the bundle. On desktop, its `DataTransfer` setters do nothing, but WebKitGTK only drops drags that carry data, so `gui/window/drag.js` gives each drag some |
 | Audio | rodio 0.23, decoding with Symphonia | Confirmed. Gapless, with exact seeking. FLAC output is sample-exact |
 | Database | Diesel 2.4 (SQLite) | Confirmed. 2.4 is required for the authorizer |
 | Tags | `lofty` 0.25 | Confirmed. Reads every file. FLAC values match `metaflac`, but MP3 values were only looked over |

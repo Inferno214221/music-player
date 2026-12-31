@@ -7,18 +7,13 @@ use std::rc::Rc;
 
 use dioxus::{core::spawn_forever, prelude::*};
 
-use super::{
-    back::BackStack,
-    components::notices::NoticeList,
-    layout::QueueMode,
-    library::SharedSettings,
-    navigation::Navigator,
-};
+use super::{back::BackStack, layout::QueueMode};
+use crate::gui::{components::notices::NoticeList, library::SharedSettings, navigation::Navigator};
 use crate::app_data::Settings;
 
 /// The pane that fills the screen.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) enum Pane {
+pub(crate) enum Pane {
     /// The now-playing panel and the queue.
     Sidebar,
     /// The content area, with its tabs and pages.
@@ -31,7 +26,7 @@ impl Pane {
     const SETTING: &str = "pane";
 
     /// The pane that was shown last, or the default if none was saved or it can't be read.
-    pub(super) fn load(settings: &mut Settings) -> Self {
+    pub(crate) fn load(settings: &mut Settings) -> Self {
         let saved = settings.get(Self::SETTING).ok().flatten();
         Self::ALL.into_iter()
             .find(|pane| saved.as_deref() == Some(pane.name()))
@@ -63,7 +58,7 @@ impl Pane {
 
 /// Which pane is shown, which is saved whenever it changes. Cheap to copy.
 #[derive(Clone, Copy)]
-pub(super) struct Panes {
+pub(crate) struct Panes {
     shown: CopyValue<Pane>,
     /// The content area, once it's mounted.
     content: CopyValue<Option<Rc<MountedData>>>,
@@ -73,7 +68,7 @@ pub(super) struct Panes {
 
 impl Panes {
     /// Starts at the pane that was saved, which is in the context.
-    pub(super) fn use_new() -> Self {
+    pub(crate) fn use_new() -> Self {
         let saved = use_context::<Pane>();
         let settings = use_context::<SharedSettings>();
         let notices = use_context::<NoticeList>();
@@ -85,12 +80,12 @@ impl Panes {
         })
     }
 
-    pub(super) fn shown(self) -> Pane {
+    pub(crate) fn shown(self) -> Pane {
         self.shown.cloned()
     }
 
     /// Follows the end of a scroll of the container of both panes, once it has snapped.
-    pub(super) fn scrolled(mut self, event: &ScrollEvent) {
+    pub(crate) fn scrolled(mut self, event: &ScrollEvent) {
         let pane = Pane::at(&event.data());
         if pane != self.shown.cloned() {
             self.shown.set(pane);
@@ -100,7 +95,7 @@ impl Panes {
 
     /// Scrolls to the content area as it's mounted, if it's the pane shown, as the container of
     /// both starts at the sidebar. It's mounted again after a rescan.
-    pub(super) fn content_mounted(mut self, event: MountedEvent) {
+    pub(crate) fn content_mounted(mut self, event: MountedEvent) {
         self.content.set(Some(event.data()));
         if self.shown.cloned() == Pane::Content {
             self.scroll_to_content(ScrollBehavior::Instant);
@@ -109,7 +104,7 @@ impl Panes {
 
     /// Scrolls to the content area, such as when something on the sidebar opens a page. It's saved
     /// as the pane shown once the scroll ends, as after a swipe.
-    pub(super) fn show_content(self) {
+    pub(crate) fn show_content(self) {
         self.scroll_to_content(ScrollBehavior::Smooth);
     }
 
@@ -126,7 +121,7 @@ impl Panes {
 /// Handles Back for the library that is open, after any popup: the content area goes back a page,
 /// and the sidebar's pane collapses the queue, whether it was expanded or hidden. Either does
 /// nothing if it can't.
-pub(super) fn use_library_back(queue_mode: Signal<QueueMode>) {
+pub(crate) fn use_library_back(queue_mode: Signal<QueueMode>) {
     let panes = use_context::<Panes>();
     let navigator = use_context::<Navigator>();
     let settings = use_context::<SharedSettings>();
@@ -143,7 +138,7 @@ const SWIPE_DISTANCE: f64 = 40.0;
 /// Swiping its children up or down steps the queue's mode, once the finger lifts. Its element takes
 /// no space of its own.
 #[component]
-pub(super) fn QueueSwipe(mode: Signal<QueueMode>, children: Element) -> Element {
+pub(crate) fn QueueSwipe(mode: Signal<QueueMode>, children: Element) -> Element {
     let mut start = use_signal(|| None::<(f64, f64)>);
     let settings = use_context::<SharedSettings>();
     let notices = use_context::<NoticeList>();

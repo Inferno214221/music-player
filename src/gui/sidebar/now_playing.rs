@@ -121,7 +121,7 @@ fn Buttons(full: bool, settings_shown: Signal<bool>) -> Element {
 fn LyricsButton() -> Element {
     let navigator = use_context::<Navigator>();
     #[cfg(not(desktop))]
-    let panes = use_context::<crate::gui::panes::Panes>();
+    let panes = use_context::<crate::gui::window::panes::Panes>();
 
     rsx! {
         button {

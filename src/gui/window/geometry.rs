@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use diesel::QueryResult;
 use dioxus::prelude::*;
 
-use super::webview::{
+use crate::gui::webview::{
     LogicalSize,
     WindowBuilder,
     tao::{
@@ -21,11 +21,11 @@ use super::webview::{
 
 use crate::app_data::Settings;
 
-use super::{components::notices::NoticeList, library::SharedSettings};
+use crate::gui::{components::notices::NoticeList, library::SharedSettings};
 
 /// Where the window is and how big it is when it isn't maximised, and whether it is.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct WindowGeometry {
+pub(crate) struct WindowGeometry {
     /// The outer position, in physical pixels. Without one, the window manager places the window.
     position: Option<PhysicalPosition<i32>>,
     /// The inner size, in logical pixels.
@@ -48,7 +48,7 @@ impl WindowGeometry {
 
     /// Reads the geometry that was saved, using the default for any part that wasn't or can't be
     /// read. The position and size are each only used whole.
-    pub(super) fn load(settings: &mut Settings) -> Self {
+    pub(crate) fn load(settings: &mut Settings) -> Self {
         let mut read = |name| settings.get(name).ok().flatten();
         let default = WindowGeometry::default();
         let position = read(Self::X).and_then(|x| x.parse().ok())
@@ -76,7 +76,7 @@ impl WindowGeometry {
     }
 
     /// The window as it starts. Its position is only checked once it exists.
-    pub(super) fn build(self, window: WindowBuilder) -> WindowBuilder {
+    pub(crate) fn build(self, window: WindowBuilder) -> WindowBuilder {
         let window = window.with_inner_size(self.size).with_maximized(self.maximised);
         match self.position {
             Some(position) => window.with_position(position),
@@ -165,11 +165,11 @@ impl Seen {
 
 /// Follows the window's geometry, so that it can be saved even as the app exits. Cheap to clone.
 #[derive(Clone)]
-pub(super) struct WindowTracker(Arc<Mutex<Seen>>);
+pub(crate) struct WindowTracker(Arc<Mutex<Seen>>);
 
 impl WindowTracker {
     /// Starts with the geometry that the window was built with.
-    pub(super) fn new(saved: WindowGeometry) -> Self {
+    pub(crate) fn new(saved: WindowGeometry) -> Self {
         WindowTracker(Arc::new(Mutex::new(Seen { current: saved, previous: saved })))
     }
 
@@ -184,7 +184,7 @@ impl WindowTracker {
 
     /// Follows the window as it is moved and resized, for as long as the component exists. A window
     /// that started off every screen is moved onto one first.
-    pub(super) fn use_following(&self) {
+    pub(crate) fn use_following(&self) {
         use_hook(|| self.current().keep_on_screen(&window().window));
         let tracker = self.clone();
         use_wry_event_handler(move |event, _| {
@@ -201,12 +201,12 @@ impl WindowTracker {
     }
 
     /// Shows the hidden window with the geometry it was last seen with.
-    pub(super) fn show(&self, window: &Window) {
+    pub(crate) fn show(&self, window: &Window) {
         self.current().show(window);
     }
 
     /// Saves the geometry in the background.
-    pub(super) fn save(&self, settings: SharedSettings, mut notices: NoticeList) {
+    pub(crate) fn save(&self, settings: SharedSettings, mut notices: NoticeList) {
         let geometry = self.current();
         spawn(async move {
             if let Err(error) = settings.with(move |settings| geometry.save(settings)).await {
@@ -216,7 +216,7 @@ impl WindowTracker {
     }
 
     /// Saves the geometry on this thread, as the app exits.
-    pub(super) fn save_now(&self, settings: &SharedSettings) {
+    pub(crate) fn save_now(&self, settings: &SharedSettings) {
         let geometry = self.current();
         if let Err(error) = settings.with_now(|settings| geometry.save(settings)) {
             eprintln!("can't save the window's size and position: {error}");

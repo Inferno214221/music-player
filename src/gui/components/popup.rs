@@ -24,7 +24,7 @@ pub(crate) fn Popup(
     let mut pressed_outside = use_signal(|| false);
     // On Android, Back cancels it, before anything else.
     #[cfg(not(desktop))]
-    crate::gui::back::BackStack::use_handler(move |()| oncancel.call(()));
+    crate::gui::window::back::BackStack::use_handler(move |()| oncancel.call(()));
 
     rsx! {
         div {

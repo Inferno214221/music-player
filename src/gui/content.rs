@@ -27,7 +27,7 @@ pub(super) fn Content() -> Element {
     let onmounted = |_: MountedEvent| {};
     #[cfg(not(desktop))]
     let onmounted = {
-        let panes = use_context::<super::panes::Panes>();
+        let panes = use_context::<super::window::panes::Panes>();
         move |event| panes.content_mounted(event)
     };
 

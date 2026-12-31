@@ -11,20 +11,23 @@ use tokio::sync::mpsc;
 #[cfg(desktop)]
 use tokio::sync::watch;
 
-use super::{Session, components::notices::NoticeList};
+use crate::gui::{Session, components::notices::NoticeList};
 #[cfg(not(desktop))]
-use super::{
-    Remote,
-    webview::{tao::event::Event, use_wry_event_handler},
-};
+use crate::gui::{Remote, webview::{tao::event::Event, use_wry_event_handler}};
 #[cfg(not(desktop))]
 use crate::player::Command;
 #[cfg(desktop)]
-use super::{
+use super::geometry::WindowTracker;
+#[cfg(desktop)]
+use crate::gui::{
     library::SharedSettings,
     quit,
-    webview::{WindowCloseBehaviour, tao::event::{Event, WindowEvent}, use_wry_event_handler, window},
-    window_geometry::WindowTracker,
+    webview::{
+        WindowCloseBehaviour,
+        tao::event::{Event, WindowEvent},
+        use_wry_event_handler,
+        window,
+    },
 };
 use crate::{
     artwork::CoverCache,
@@ -100,7 +103,7 @@ fn spawn_media_controls(
 /// ignored, as there's no window to raise, and Android ends the app itself. The position is saved
 /// whenever the app is suspended, as Android may end it at any time afterwards.
 #[cfg(not(desktop))]
-pub(super) fn use_system_controls(notices: NoticeList) {
+pub(crate) fn use_system_controls(notices: NoticeList) {
     let session = use_context::<Session>();
     let remote = use_context::<Remote>();
     use_hook(move || {
@@ -119,7 +122,7 @@ pub(super) fn use_system_controls(notices: NoticeList) {
 /// always be brought back. The window's geometry is saved whenever it is hidden, and restored
 /// whenever it is shown again.
 #[cfg(desktop)]
-pub(super) fn use_system_controls(mut notices: NoticeList) {
+pub(crate) fn use_system_controls(mut notices: NoticeList) {
     let shown = use_hook(|| Rc::new(watch::Sender::new(true)));
     let tracker = use_context::<WindowTracker>();
     let settings = use_context::<SharedSettings>();

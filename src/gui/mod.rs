@@ -1,20 +1,13 @@
 //! The desktop interface, which sends commands to the player core and shows its state.
 
-#[cfg(not(desktop))]
-mod back;
 mod components;
 mod content;
-mod desktop;
-mod layout;
 mod library;
 mod navigation;
 mod pages;
-#[cfg(not(desktop))]
-mod panes;
 mod playlists;
 mod sidebar;
-#[cfg(desktop)]
-mod window_geometry;
+mod window;
 
 use std::{fmt, sync::{Arc, Mutex}, time::Duration};
 
@@ -48,7 +41,6 @@ use self::{
         notices::{Level, NoticeList},
     },
     content::Content,
-    layout::{QueueMode, SavedLayout, SidebarWidth, WindowFit},
     library::{LibraryDrag, LibrarySelection, LibrarySession, LibrarySwitch, SharedSettings},
     navigation::Navigator,
     pages::sorting::Sorts,
@@ -59,9 +51,12 @@ use self::{
         playlist::SidebarPlaylist,
         queue_list::QueueList,
     },
+    window::{desktop, layout::{QueueMode, SavedLayout, SidebarWidth, WindowFit}},
 };
 #[cfg(desktop)]
-use self::window_geometry::{WindowGeometry, WindowTracker};
+use self::window::geometry::{WindowGeometry, WindowTracker};
+#[cfg(not(desktop))]
+use self::window::{back, panes};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -69,8 +64,8 @@ const STYLE: &str = include_str!("style.css");
 /// the app's menu replaces it.
 const HEAD: &str = concat!(
     "<script>",
-    include_str!("hidden_frames.js"),
-    include_str!("drag.js"),
+    include_str!("window/hidden_frames.js"),
+    include_str!("window/drag.js"),
     "document.addEventListener('contextmenu', event => event.preventDefault());",
     "</script>",
 );
