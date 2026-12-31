@@ -2,7 +2,7 @@
 
 The milestones of the design in [`PLAN.md`](PLAN.md), implemented one at a time.
 
-Milestones 1 to 8 and 10 to 21 have been approved so far, and all are done. Milestone 9 was discarded. Later ones haven't been approved.
+Milestones 1 to 8 and 10 to 22 have been approved so far, and all but 22 are done. Milestone 9 was discarded. Later ones haven't been approved.
 
 1. **Spikes** (done 2026-12-01, on the `spikes` branch): gapless FLAC, local artwork in Dioxus, media keys, tags, Diesel read-only and attached databases. *Done when each crate is confirmed or replaced.* All were confirmed.
 2. **Library** (done 2026-12-01): scanner, schema, tracklists, ordering. *Done when every album and tracklist loads, with outliers reported.* All load, with no problems found in the collection. `history.sqlite` was left for milestone 3.
@@ -260,7 +260,7 @@ Milestones 1 to 8 and 10 to 21 have been approved so far, and all are done. Mile
        - The right-click menu on Android, so that any song's lyrics can be opened there: holding an item opens it, across the bottom of the screen, with the same entries as on desktops, except a query's Open in Editor, in the reverse order. Android's WebView starts dragging what is held at the same time, so the menu closes once the finger moves 16 px, leaving the drag, such as to reorder the queue. Opening it only once the finger lifts was tried, then undone. (done 2026-12-30)
        - On Android, only the queue's entries and a List's tracks can be dragged, to reorder them. Everything else could only be dropped on the queue, which is on the other pane. (done 2026-12-30)
     4. (discarded 2026-12-29) Lyricsfile, read into the same `Lyrics` type, with a YAML parser chosen then. Tests.
-22. **Interface tweaks**: changes to how existing parts of the interface work. Not approved yet. Covers:
+22. **Interface tweaks**: changes to how existing parts of the interface work. Approved 2026-12-31, including the items marked (proposed). Covers:
     - Queries that can read Lists and Sets, by name, through a bridging table.
     - Converting a query to a List or a Set, as those two convert to each other. Lists and Sets can't be converted to queries.
     - Refreshing the library's images when it's rescanned.
