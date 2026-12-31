@@ -449,17 +449,6 @@ input[type="range"] {
     background-color: var(--inf-grey4);
 }
 
-/* As wide as one of the buttons, as there is one more after play than before it, so that play stays
-   in the centre. It gives up its space first, where the row doesn't fit. */
-.buttons::before {
-    content: "";
-    flex: 0 1 calc(1.4em + 20px);
-}
-
-.queue-expanded .buttons::before {
-    display: none;
-}
-
 .seek,
 .settings {
     display: flex;
@@ -529,18 +518,12 @@ input[type="range"] {
     font-size: 1.1em;
 }
 
-/* A setting that is on or off, such as showing the embedded cover, or an action beside them, such
-   as Close Library. */
-.setting-toggle,
+/* An action beside the settings, such as Close Library. */
 .setting-action {
     display: flex;
     padding: 4px;
     color: var(--inf-white3);
     font-size: 1.1em;
-}
-
-.setting-toggle.open {
-    background-color: var(--inf-grey4);
 }
 
 /* Such as Rescan, while one is running. */
@@ -2083,7 +2066,7 @@ input[type="range"] {
     font-size: 1.15em;
 }
 
-/* Stop and the settings toggle stay as they are when collapsed, centred beside the others. */
+/* Lyrics and the settings toggle stay as they are when collapsed, centred beside the others. */
 .app.phone .queue-hidden .buttons {
     align-items: center;
 }

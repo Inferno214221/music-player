@@ -4,7 +4,6 @@ mod artwork;
 #[cfg(not(desktop))]
 mod back;
 mod content;
-mod cover_choice;
 mod desktop;
 mod enqueue;
 mod grids;
@@ -55,7 +54,7 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, cover_choice::CoverChoice, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{QueueMode, SavedLayout, SidebarWidth, WindowFit}, library::{LibraryDrag, LibrarySelection, LibrarySession, LibrarySwitch, SharedSettings}, navigation::Navigator, playlists::{PlaylistChanges, PlaylistsTab}, sidebar_playlist::SidebarPlaylist, notices::{Level, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::Sorts};
+use self::{artwork::{Artwork, Source}, content::Content, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{QueueMode, SavedLayout, SidebarWidth, WindowFit}, library::{LibraryDrag, LibrarySelection, LibrarySession, LibrarySwitch, SharedSettings}, navigation::Navigator, playlists::{PlaylistChanges, PlaylistsTab}, sidebar_playlist::SidebarPlaylist, notices::{Level, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::Sorts};
 #[cfg(desktop)]
 use self::window_geometry::{WindowGeometry, WindowTracker};
 
@@ -166,7 +165,6 @@ pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), 
     let geometry = WindowGeometry::load(&mut settings);
     #[cfg(not(desktop))]
     let pane = panes::Pane::load(&mut settings);
-    let cover_choice = CoverChoice::load(&mut settings);
     let covers = CoverCache::new(app_dir);
     let settings = SharedSettings::new(settings);
     let player = Arc::new(player);
@@ -201,7 +199,6 @@ pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), 
         .with_cfg(config)
         .with_context(Session { player, covers, libraries, library, problems, error })
         .with_context(settings)
-        .with_context(cover_choice)
         .with_context(layout);
     #[cfg(desktop)]
     let builder = builder.with_context(tracker);

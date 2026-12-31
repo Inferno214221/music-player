@@ -7,7 +7,7 @@ use tokio::sync::{mpsc, watch};
 
 use super::bridge::{self, MediaAction, NowPlaying};
 use crate::{
-    artwork::{CoverCache, CoverCandidates, CoverSource},
+    artwork::{CoverCache, CurrentCover},
     model::ArcStr,
     platform::{AppRequest, MediaControls},
     player::{Command, Commands, Player, PlayerState},
@@ -18,7 +18,6 @@ pub struct MediaSession {
     commands: Commands,
     state: watch::Receiver<PlayerState>,
     position: watch::Receiver<Duration>,
-    cover_source: watch::Receiver<CoverSource>,
     actions: mpsc::UnboundedReceiver<MediaAction>,
 }
 
@@ -82,12 +81,10 @@ impl MediaSession {
         let _ = self.commands.send(command);
     }
 
-    /// The bytes of the first of `candidates` that can be read, on a blocking thread.
-    async fn cover(candidates: Option<CoverCandidates>) -> Option<Vec<u8>> {
-        let candidates = candidates?;
-        tokio::task::spawn_blocking(move || {
-            candidates.files.iter().find_map(|candidate| candidate.read(&candidates.root))
-        }).await.ok().flatten()
+    /// The bytes of `cover`, if it can be read, on a blocking thread.
+    async fn read(cover: Option<CurrentCover>) -> Option<Vec<u8>> {
+        let cover = cover?;
+        tokio::task::spawn_blocking(move || cover.read()).await.ok().flatten()
     }
 }
 
@@ -98,7 +95,6 @@ impl MediaControls for MediaSession {
     /// asks nothing else of the app.
     async fn connect(
         player: &Player,
-        cover_source: watch::Receiver<CoverSource>,
         _: CoverCache,
         _: mpsc::UnboundedSender<AppRequest>,
     ) -> Result<Self, String> {
@@ -106,22 +102,21 @@ impl MediaControls for MediaSession {
             commands: player.commands().clone(),
             state: player.state(),
             position: player.position(),
-            cover_source,
             actions: bridge::media_actions(),
         })
     }
 
     async fn run(mut self) -> Result<(), String> {
         let mut shown = None;
-        let mut candidates = None;
+        let mut cover = None;
         let mut first = true;
         loop {
             let current = self.state.borrow_and_update().clone();
-            let now = self.cover_source.borrow_and_update().candidates_for(&current);
+            let now = CurrentCover::of(&current);
             // Only read again when it could have changed.
-            if first || now != candidates {
-                candidates = now.clone();
-                bridge::show_cover(Self::cover(now).await.as_deref())?;
+            if first || now != cover {
+                cover = now.clone();
+                bridge::show_cover(Self::read(now).await.as_deref())?;
             }
             let now = Shown::of(&current);
             if shown.as_ref() != Some(&now) {
@@ -132,7 +127,6 @@ impl MediaControls for MediaSession {
 
             tokio::select! {
                 changed = self.state.changed() => if changed.is_err() { break },
-                changed = self.cover_source.changed() => if changed.is_err() { break },
                 Some(action) = self.actions.recv() => self.command(action),
             }
         }

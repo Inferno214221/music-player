@@ -55,7 +55,6 @@ icons! {
     Play => "media-playback-start-symbolic", "▶";
     Pause => "media-playback-pause-symbolic", "⏸";
     SkipForward => "media-skip-forward-symbolic", "⏭";
-    Stop => "media-playback-stop-symbolic", "⏹";
     VolumeMuted => "audio-volume-muted-symbolic", "🔇";
     VolumeLow => "audio-volume-low-symbolic", "🔈";
     VolumeMedium => "audio-volume-medium-symbolic", "🔉";
@@ -88,8 +87,6 @@ icons! {
     Clear => "edit-clear-all-symbolic", "⌫";
     /// Showing or hiding the settings.
     Settings => "open-menu-symbolic", "☰";
-    /// Switching between the album directory's cover and the embedded one.
-    Cover => "image-x-generic-symbolic", "▣";
     /// Closing the library, to return to the library selection screen.
     CloseLibrary => "folder-symbolic", "🗀";
     /// Showing or hiding the search, on phones.

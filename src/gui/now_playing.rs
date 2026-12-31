@@ -6,17 +6,15 @@ use super::{
     Live,
     Remote,
     artwork::{ArtworkImage, Source},
-    cover_choice::CoverChoice,
     format_time,
     icons::{Icon, ThemeIcon},
-    library::{LibrarySwitch, SharedSettings},
+    library::LibrarySwitch,
     navigation::{LyricsSong, Navigator, View},
-    notices::NoticeList,
 };
-use crate::{artwork::CoverSource, audio::Volume, player::{Command, PlayerState}};
+use crate::{audio::Volume, player::{Command, PlayerState}};
 
 /// The current track and its controls, at the top of the sidebar. While the queue is expanded, it
-/// is a single row, without the stop and settings buttons, seek bar or settings.
+/// is a single row, without the lyrics and settings buttons, seek bar or settings.
 #[component]
 pub(super) fn NowPlaying(queue_expanded: bool) -> Element {
     let settings_shown = use_signal(|| false);
@@ -36,30 +34,26 @@ pub(super) fn NowPlaying(queue_expanded: bool) -> Element {
     }
 }
 
-/// The current track's cover: the chosen one of its album directory's and its embedded one, or else
-/// the other, or else a placeholder.
+/// The current track's cover: its album directory's, or else its embedded one, or else a
+/// placeholder.
 #[component]
 fn Cover() -> Element {
     let Live { state, .. } = use_context();
-    let source = use_context::<CoverChoice>().use_current();
     let state = state.read();
     let track = state.current_track();
     let directory = track.and_then(|track| track.album().cover()).map(|cover| cover.to_path_buf());
     let embedded = track.map(|track| track.path().as_path().to_path_buf());
-    let directory_image = |fallback| rsx! {
-        ArtworkImage { path: directory.clone(), class: "cover", fallback }
-    };
-    let embedded_image = |fallback| rsx! {
-        ArtworkImage { path: embedded.clone(), class: "cover", source: Source::Embedded, fallback }
-    };
 
     // As a direct flex item, WebKit makes the cover as tall as the whole panel is wide, ignoring
     // its padding. Within a block, it is square.
     rsx! {
         div { class: "cover-frame",
-            match source() {
-                CoverSource::Directory => directory_image(Some(embedded_image(None))),
-                CoverSource::Embedded => embedded_image(Some(directory_image(None))),
+            ArtworkImage {
+                path: directory,
+                class: "cover",
+                fallback: rsx! {
+                    ArtworkImage { path: embedded, class: "cover", source: Source::Embedded }
+                },
             }
         }
     }
@@ -87,8 +81,8 @@ fn TrackInfo() -> Element {
     }
 }
 
-/// Previous, play or pause, and next. If `full`, stop is before them, and the lyrics button and
-/// settings toggle after, as `side` buttons. The stylesheet balances the row.
+/// Previous, play or pause, and next. If `full`, the lyrics button is before them and the settings
+/// toggle after, as `side` buttons, which leaves play in the centre.
 #[component]
 fn Buttons(full: bool, settings_shown: Signal<bool>) -> Element {
     let remote = use_context::<Remote>();
@@ -98,12 +92,7 @@ fn Buttons(full: bool, settings_shown: Signal<bool>) -> Element {
     rsx! {
         div { class: "buttons",
             if full {
-                button {
-                    class: "side",
-                    title: "Stop",
-                    onclick: move |_| remote.send(Command::Stop),
-                    ThemeIcon { icon: Icon::Stop }
-                }
+                LyricsButton {}
             }
             button {
                 title: "Previous",
@@ -121,7 +110,6 @@ fn Buttons(full: bool, settings_shown: Signal<bool>) -> Element {
                 ThemeIcon { icon: Icon::SkipForward }
             }
             if full {
-                LyricsButton {}
                 SettingsToggle { shown: settings_shown }
             }
         }
@@ -231,20 +219,14 @@ fn SeekBar() -> Element {
     }
 }
 
-/// Close Library, Rescan, the cover toggle, and the volume slider, labelled by an icon that reflects
-/// the volume.
+/// Close Library, Rescan, and the volume slider, labelled by an icon that reflects the volume.
 #[component]
 fn Settings() -> Element {
     let remote = use_context::<Remote>();
     let Live { state, .. } = use_context();
-    let cover_choice = use_context::<CoverChoice>();
-    let source = cover_choice.use_current();
-    let settings = use_context::<SharedSettings>();
-    let notices = use_context::<NoticeList>();
     let switch = use_context::<LibrarySwitch>();
     let volume = state.read().volume;
     let percent = (volume.position() * 100.0).round();
-    let embedded = source() == CoverSource::Embedded;
 
     rsx! {
         div { class: "settings",
@@ -261,13 +243,6 @@ fn Settings() -> Element {
                 disabled: switch.rescanning(),
                 onclick: move |_| switch.rescan(),
                 ThemeIcon { icon: Icon::Reload }
-            }
-            // Highlighted while the embedded cover is chosen.
-            button {
-                class: if embedded { "setting-toggle open" } else { "setting-toggle" },
-                title: if embedded { "Show Album Cover" } else { "Show Embedded Cover" },
-                onclick: move |_| cover_choice.toggle(settings.clone(), notices),
-                ThemeIcon { icon: Icon::Cover }
             }
             span { class: "setting-label", title: "Volume", ThemeIcon { icon: volume_icon(volume) } }
             input {

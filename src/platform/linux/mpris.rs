@@ -6,7 +6,7 @@ use mpris_server::{LoopStatus, Metadata, PlaybackRate, PlaybackStatus, PlayerInt
 use tokio::sync::{mpsc, watch};
 
 use crate::{
-    artwork::{CoverCache, CoverCandidates, CoverSource},
+    artwork::{CoverCache, CurrentCover},
     audio::Volume,
     platform::{AppRequest, MediaControls},
     player::{Command, Commands, Player, PlayerState},
@@ -17,7 +17,6 @@ pub struct Mpris {
     server: Server<Remote>,
     state: watch::Receiver<PlayerState>,
     position: watch::Receiver<Duration>,
-    cover_source: watch::Receiver<CoverSource>,
     covers: CoverCache,
     /// The URL of the current track's cover, which is worked out here, as an embedded one must be
     /// written to a file first.
@@ -57,10 +56,10 @@ impl DoubleStop {
 impl Mpris {
     const BUS_NAME_SUFFIX: &str = "music_player";
 
-    /// Works out the URL of the first of `candidates` that there is, on a blocking thread.
-    async fn find_art_url(&self, candidates: Option<CoverCandidates>) -> Option<String> {
-        let (candidates, covers) = (candidates?, self.covers.clone());
-        tokio::task::spawn_blocking(move || covers.url(&candidates)).await.ok().flatten()
+    /// Works out the URL of `cover`, if there is one, on a blocking thread.
+    async fn find_art_url(&self, cover: Option<CurrentCover>) -> Option<String> {
+        let (cover, covers) = (cover?, self.covers.clone());
+        tokio::task::spawn_blocking(move || covers.url(&cover)).await.ok().flatten()
     }
 }
 
@@ -70,7 +69,6 @@ impl MediaControls for Mpris {
     /// Connects to D-Bus.
     async fn connect(
         player: &Player,
-        cover_source: watch::Receiver<CoverSource>,
         covers: CoverCache,
         requests: mpsc::UnboundedSender<AppRequest>,
     ) -> Result<Self> {
@@ -84,28 +82,24 @@ impl MediaControls for Mpris {
             requests,
             double_stop: DoubleStop::default(),
         }).await?;
-        Ok(Mpris { server, state, position, cover_source, covers, art_url })
+        Ok(Mpris { server, state, position, covers, art_url })
     }
 
     async fn run(mut self) -> Result<()> {
         let published = self.state.borrow_and_update().clone();
-        let mut candidates = self.cover_source.borrow_and_update().candidates_for(&published);
-        self.art_url.send_replace(self.find_art_url(candidates.clone()).await);
+        let mut cover = CurrentCover::of(&published);
+        self.art_url.send_replace(self.find_art_url(cover.clone()).await);
         let mut status = published.playback_status();
         let mut metadata = published.metadata(self.art_url.borrow().as_deref());
         let mut volume = published.volume;
         let mut seeks = published.seeks;
 
-        loop {
-            tokio::select! {
-                changed = self.state.changed() => if changed.is_err() { break },
-                changed = self.cover_source.changed() => if changed.is_err() { break },
-            }
+        while self.state.changed().await.is_ok() {
             let current = self.state.borrow_and_update().clone();
             // Only worked out again when it could have changed, as an embedded one is written.
-            let now = self.cover_source.borrow_and_update().candidates_for(&current);
-            if now != candidates {
-                candidates = now.clone();
+            let now = CurrentCover::of(&current);
+            if now != cover {
+                cover = now.clone();
                 self.art_url.send_replace(self.find_art_url(now).await);
             }
             let mut properties = Vec::new();

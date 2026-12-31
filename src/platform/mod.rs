@@ -10,7 +10,7 @@ use std::{fmt::Display, io, path::{Path, PathBuf}};
 
 use tokio::sync::{mpsc, watch};
 
-use crate::{artwork::{CoverCache, CoverSource}, player::Player};
+use crate::{artwork::CoverCache, player::Player};
 
 #[cfg(target_os = "linux")]
 pub type SystemMediaControls = linux::Mpris;
@@ -53,16 +53,15 @@ pub enum AppRequest {
 pub trait MediaControls: Sized {
     type Error: Display;
 
-    /// Connects them, for `player`, with the cover that `cover_source` chooses, given through
-    /// `covers`. What the controls ask of the app, other than playback, is sent to `requests`.
+    /// Connects them, for `player`, with the current track's cover given through `covers`. What the
+    /// controls ask of the app, other than playback, is sent to `requests`.
     fn connect(
         player: &Player,
-        cover_source: watch::Receiver<CoverSource>,
         covers: CoverCache,
         requests: mpsc::UnboundedSender<AppRequest>,
     ) -> impl Future<Output = Result<Self, Self::Error>>;
 
-    /// Publishes changes until the player stops, or whatever sends the choice of cover does.
+    /// Publishes changes until the player stops.
     fn run(self) -> impl Future<Output = Result<(), Self::Error>>;
 }
 
@@ -70,17 +69,15 @@ pub trait MediaControls: Sized {
 pub trait Tray: Sized {
     type Error: Display;
 
-    /// Shows it, controlling `player`, with the cover that `cover_source` chooses, and sends what
-    /// else it's asked to do to `requests`.
+    /// Shows it, controlling `player`, with the current track's cover, and sends what else it's asked
+    /// to do to `requests`.
     fn spawn(
         player: &Player,
-        cover_source: watch::Receiver<CoverSource>,
         window_shown: watch::Receiver<bool>,
         requests: mpsc::UnboundedSender<AppRequest>,
     ) -> impl Future<Output = Result<Self, Self::Error>>;
 
-    /// Publishes changes until the player stops, or whatever sends the choice of cover or whether
-    /// the window is shown does.
+    /// Publishes changes until the player stops, or whatever sends whether the window is shown does.
     fn run(self) -> impl Future<Output = ()>;
 }
 

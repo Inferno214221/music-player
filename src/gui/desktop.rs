@@ -7,9 +7,11 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 #[cfg(not(desktop))]
 use tokio::sync::oneshot;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::mpsc;
+#[cfg(desktop)]
+use tokio::sync::watch;
 
-use super::{Session, cover_choice::CoverChoice, notices::NoticeList};
+use super::{Session, notices::NoticeList};
 #[cfg(not(desktop))]
 use super::{
     Remote,
@@ -25,7 +27,7 @@ use super::{
     window_geometry::WindowTracker,
 };
 use crate::{
-    artwork::{CoverCache, CoverSource},
+    artwork::CoverCache,
     platform::{AppRequest, MediaControls, SystemMediaControls},
     player::Player,
 };
@@ -36,11 +38,10 @@ use crate::platform::{SystemTray, Tray};
 /// until the player stops. Returns why they failed, if they did.
 async fn run_media_controls(
     player: &Player,
-    cover_source: watch::Receiver<CoverSource>,
     covers: CoverCache,
     requests: mpsc::UnboundedSender<AppRequest>,
 ) -> Result<(), String> {
-    let controls = SystemMediaControls::connect(player, cover_source, covers, requests)
+    let controls = SystemMediaControls::connect(player, covers, requests)
         .await
         .map_err(|error| format!("can't connect media controls: {error}"))?;
     controls.run().await.map_err(|error| format!("media controls: {error}"))
@@ -51,14 +52,13 @@ async fn run_media_controls(
 #[cfg(desktop)]
 fn spawn_media_controls(
     session: &Session,
-    cover_choice: &CoverChoice,
     mut notices: NoticeList,
     requests: mpsc::UnboundedSender<AppRequest>,
 ) {
-    let (session, cover_source) = (session.clone(), cover_choice.subscribe());
+    let session = session.clone();
     spawn(async move {
         let covers = session.covers.clone();
-        if let Err(error) = run_media_controls(&session.player, cover_source, covers, requests).await {
+        if let Err(error) = run_media_controls(&session.player, covers, requests).await {
             notices.error(error);
         }
     });
@@ -70,16 +70,14 @@ fn spawn_media_controls(
 #[cfg(not(desktop))]
 fn spawn_media_controls(
     session: &Session,
-    cover_choice: &CoverChoice,
     mut notices: NoticeList,
     requests: mpsc::UnboundedSender<AppRequest>,
 ) {
-    let (player, covers, cover_source) =
-        (session.player.clone(), session.covers.clone(), cover_choice.subscribe());
+    let (player, covers) = (session.player.clone(), session.covers.clone());
     let (failed, failure) = oneshot::channel();
     let spawned = std::thread::Builder::new().name("media-controls".to_owned()).spawn(move || {
         let result = match tokio::runtime::Builder::new_current_thread().build() {
-            Ok(runtime) => runtime.block_on(run_media_controls(&player, cover_source, covers, requests)),
+            Ok(runtime) => runtime.block_on(run_media_controls(&player, covers, requests)),
             Err(error) => Err(format!("can't start the media controls: {error}")),
         };
         if let Err(error) = result {
@@ -104,11 +102,10 @@ fn spawn_media_controls(
 #[cfg(not(desktop))]
 pub(super) fn use_system_controls(notices: NoticeList) {
     let session = use_context::<Session>();
-    let cover_choice = use_context::<CoverChoice>();
     let remote = use_context::<Remote>();
     use_hook(move || {
         let (requests, _) = mpsc::unbounded_channel();
-        spawn_media_controls(&session, &cover_choice, notices, requests);
+        spawn_media_controls(&session, notices, requests);
     });
     use_wry_event_handler(move |event, _| {
         if let Event::Suspended = event {
@@ -127,7 +124,6 @@ pub(super) fn use_system_controls(mut notices: NoticeList) {
     let tracker = use_context::<WindowTracker>();
     let settings = use_context::<SharedSettings>();
     let session = use_context::<Session>();
-    let cover_choice = use_context::<CoverChoice>();
     use_hook({
         let (mut shown, tracker) = (shown.subscribe(), tracker.clone());
         move || {
@@ -150,11 +146,11 @@ pub(super) fn use_system_controls(mut notices: NoticeList) {
     });
     use_hook(move || {
         let (requests, mut received) = mpsc::unbounded_channel();
-        spawn_media_controls(&session, &cover_choice, notices, requests.clone());
+        spawn_media_controls(&session, notices, requests.clone());
         spawn({
-            let (shown, cover_source) = (shown.subscribe(), cover_choice.subscribe());
+            let shown = shown.subscribe();
             async move {
-                match SystemTray::spawn(&session.player, cover_source, shown, requests).await {
+                match SystemTray::spawn(&session.player, shown, requests).await {
                     Ok(icon) => {
                         window().set_close_behavior(WindowCloseBehaviour::WindowHides);
                         icon.run().await;

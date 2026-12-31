@@ -1,5 +1,5 @@
-//! The current track's cover, which is either the one in its album's directory or the one embedded
-//! in the track. They may differ.
+//! The current track's cover, which is the one in its album's directory, or else the one embedded in
+//! the track.
 
 use std::{
     fs,
@@ -13,92 +13,56 @@ use lofty::{file::TaggedFileExt, picture::{Picture, PictureType}};
 
 use crate::{app_data::AppDir, model::{self, TrackPath}, player::PlayerState, util};
 
-/// Which cover is shown for the current track. Without it, the other is shown.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum CoverSource {
-    /// The album directory's cover.
-    #[default]
-    Directory,
-    /// The cover embedded in the track.
-    Embedded,
-}
-
-impl CoverSource {
-    /// Its name, as it is saved.
-    pub fn name(self) -> &'static str {
-        match self {
-            CoverSource::Directory => "directory",
-            CoverSource::Embedded => "embedded",
-        }
-    }
-
-    pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "directory" => Some(CoverSource::Directory),
-            "embedded" => Some(CoverSource::Embedded),
-            _ => None,
-        }
-    }
-
-    pub fn toggled(self) -> Self {
-        match self {
-            CoverSource::Directory => CoverSource::Embedded,
-            CoverSource::Embedded => CoverSource::Directory,
-        }
-    }
-
-    /// The covers to try for the current track, in order, or `None` without a library open.
-    pub fn candidates_for(self, state: &PlayerState) -> Option<CoverCandidates> {
-        let root = Arc::clone(state.root.as_ref()?);
-        let track = state.current_track();
-        let files =
-            self.candidates(track.and_then(|track| track.album().cover()), track.map(|track| track.path()));
-        Some(CoverCandidates { root, files })
-    }
-
-    /// The covers to try for a track at `track`, whose album's directory has the cover at
-    /// `directory`, in order. While the directory's is chosen and there is one, it's the only one,
-    /// so that they don't change with each track of the album.
-    fn candidates(self, directory: Option<&model::PathBuf>, track: Option<&TrackPath>) -> Vec<CoverFile> {
-        let directory = directory.cloned().map(CoverFile::Directory);
-        let embedded = track.cloned().map(CoverFile::Embedded);
-        match self {
-            CoverSource::Directory => directory.or(embedded).into_iter().collect(),
-            CoverSource::Embedded => embedded.into_iter().chain(directory).collect(),
-        }
-    }
-}
-
-/// The covers to try for the current track, in order, from the library that they're in. Two
-/// libraries can have files at the same paths, so the root is compared too.
+/// Where the current track's cover is, in the library that it's in. Two libraries can have files at
+/// the same paths, so the root is compared too.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CoverCandidates {
+pub struct CurrentCover {
     /// Absolute, as a file's URL needs one.
-    pub root: Arc<Path>,
-    pub files: Vec<CoverFile>,
+    root: Arc<Path>,
+    file: CoverFile,
 }
 
 /// A cover that may be shown for the current track.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CoverFile {
+enum CoverFile {
     /// The cover in the album's directory, relative to the library's root.
     Directory(model::PathBuf),
-    /// The cover embedded in the track.
+    /// The cover embedded in the track, if it has one.
     Embedded(TrackPath),
 }
 
 impl CoverFile {
-    /// The image, from the library at `root`. `None` if there isn't one or it can't be read.
-    pub fn read(&self, root: &Path) -> Option<Vec<u8>> {
-        match self {
-            CoverFile::Directory(path) => fs::read(root.join(&**path)).ok(),
-            CoverFile::Embedded(track) => EmbeddedCover::read(&root.join(track.as_path())).map(|cover| cover.data),
+    /// The cover of the track at `track`, whose album's directory has the cover at `directory`. If
+    /// there is one, the track doesn't matter, so that it doesn't change with each track of the
+    /// album.
+    fn new(directory: Option<&model::PathBuf>, track: &TrackPath) -> Self {
+        match directory {
+            Some(path) => CoverFile::Directory(path.clone()),
+            None => CoverFile::Embedded(track.clone()),
+        }
+    }
+}
+
+impl CurrentCover {
+    /// The current track's cover, or `None` without a track or a library open.
+    pub fn of(state: &PlayerState) -> Option<Self> {
+        let (root, track) = (state.root.as_ref()?, state.current_track()?);
+        Some(CurrentCover { root: Arc::clone(root), file: CoverFile::new(track.album().cover(), track.path()) })
+    }
+
+    /// The image. `None` if there isn't one or it can't be read.
+    pub fn read(&self) -> Option<Vec<u8>> {
+        match &self.file {
+            CoverFile::Directory(path) => fs::read(self.root.join(&**path)).ok(),
+            CoverFile::Embedded(track) => {
+                EmbeddedCover::read(&self.root.join(track.as_path())).map(|cover| cover.data)
+            },
         }
     }
 
     /// What it's called in messages.
     pub fn describe(&self) -> String {
-        match self {
+        match &self.file {
             CoverFile::Directory(path) => path.display().to_string(),
             CoverFile::Embedded(track) => format!("the cover embedded in {}", track.as_path().display()),
         }
@@ -121,22 +85,22 @@ impl CoverCache {
         CoverCache { dir: path::absolute(&dir).unwrap_or(dir).into() }
     }
 
-    /// The URL of the first of `candidates` that there is. An embedded cover that can't be written is
-    /// skipped, and printed.
-    pub fn url(&self, candidates: &CoverCandidates) -> Option<String> {
-        candidates.files.iter().find_map(|candidate| match candidate {
+    /// The URL of `cover`, if there is one. An embedded cover that can't be written has none, which is
+    /// printed.
+    pub fn url(&self, cover: &CurrentCover) -> Option<String> {
+        match &cover.file {
             CoverFile::Directory(path) => {
-                let path = candidates.root.join(&**path);
+                let path = cover.root.join(&**path);
                 path.exists().then(|| util::file_url(&path))
             },
             CoverFile::Embedded(track) => {
-                let track = candidates.root.join(track.as_path());
-                let cover = EmbeddedCover::read(&track)?;
-                self.write(&track, &cover.data)
-                    .inspect_err(|error| eprintln!("can't keep {}: {error}", candidate.describe()))
+                let track = cover.root.join(track.as_path());
+                let embedded = EmbeddedCover::read(&track)?;
+                self.write(&track, &embedded.data)
+                    .inspect_err(|error| eprintln!("can't keep {}: {error}", cover.describe()))
                     .ok()
             },
-        })
+        }
     }
 
     /// Writes the embedded cover of the track at `track`, removing any written before, and gives its
@@ -189,12 +153,12 @@ impl EmbeddedCover {
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, path::{Path, PathBuf}, slice, sync::Arc};
+    use std::{fs, path::{Path, PathBuf}, sync::Arc};
 
     use lofty::picture::{MimeType, Picture, PictureType};
 
-    use super::{CoverCache, CoverCandidates, CoverFile, CoverSource, EmbeddedCover};
-    use crate::{app_data::AppDir, fixture::Fixture, model::TrackPath, player::PlayerState, util};
+    use super::{CoverCache, CoverFile, CurrentCover, EmbeddedCover};
+    use crate::{app_data::AppDir, fixture::Fixture, model::TrackPath, player::PlayerState, queue::{Enqueue, Entry, Queue}, util};
 
     #[test]
     fn only_the_latest_embedded_cover_is_kept() {
@@ -216,43 +180,48 @@ mod tests {
         fs::create_dir_all(library.path().join("A/X")).unwrap();
         fs::write(library.path().join("A/X/cover.jpg"), "").unwrap();
         let cache = CoverCache::new(&AppDir::new(data.path()).unwrap());
-        let cover = CoverFile::Directory(PathBuf::from("A/X/cover.jpg").into());
-        let missing = CoverFile::Directory(PathBuf::from("B/Y/cover.jpg").into());
-        let candidates = CoverCandidates { root: library.path().into(), files: vec![missing, cover] };
-        assert_eq!(
-            cache.url(&candidates),
-            Some(util::file_url(&library.path().join("A/X/cover.jpg"))),
-        );
+        let url = |path: &str| {
+            let file = CoverFile::Directory(PathBuf::from(path).into());
+            cache.url(&CurrentCover { root: library.path().into(), file })
+        };
+        assert_eq!(url("A/X/cover.jpg"), Some(util::file_url(&library.path().join("A/X/cover.jpg"))));
+        assert_eq!(url("B/Y/cover.jpg"), None);
         assert!(!data.path().join("covers").exists());
     }
 
     #[test]
-    fn the_chosen_cover_is_tried_first() {
+    fn the_embedded_cover_is_only_used_without_one_in_the_directory() {
         let directory = PathBuf::from("A/X/cover.jpg").into();
         let track = TrackPath::from("A/X/1.flac");
-        let (from_directory, embedded) = (CoverFile::Directory(directory), CoverFile::Embedded(track.clone()));
-        let CoverFile::Directory(path) = &from_directory else { unreachable!() };
-
-        // While the directory's is chosen, the track doesn't matter unless it has none.
-        assert_eq!(CoverSource::Directory.candidates(Some(path), Some(&track)), slice::from_ref(&from_directory));
-        assert_eq!(CoverSource::Directory.candidates(None, Some(&track)), slice::from_ref(&embedded));
-        assert_eq!(
-            CoverSource::Embedded.candidates(Some(path), Some(&track)),
-            [embedded.clone(), from_directory.clone()],
-        );
-        assert_eq!(CoverSource::Embedded.candidates(None, Some(&track)), [embedded]);
-        assert_eq!(CoverSource::Embedded.candidates(None, None), []);
+        assert_eq!(CoverFile::new(Some(&directory), &track), CoverFile::Directory(directory));
+        assert_eq!(CoverFile::new(None, &track), CoverFile::Embedded(track));
     }
 
     #[test]
-    fn candidates_come_from_the_library_that_is_open() {
-        assert_eq!(CoverSource::Directory.candidates_for(&PlayerState::default()), None);
-        let root: Arc<Path> = Path::new("/music").into();
-        let state = PlayerState { root: Some(Arc::clone(&root)), ..PlayerState::default() };
-        assert_eq!(
-            CoverSource::Directory.candidates_for(&state),
-            Some(CoverCandidates { root, files: Vec::new() }),
-        );
+    fn the_current_cover_is_in_the_library_that_is_open() {
+        let fixture = Fixture::new();
+        fixture.track("A/X/1.flac", &[]).write("A/X/cover.png", Fixture::png()).track("B/Y/1.flac", &[]);
+        let (mut library, _) = fixture.scan();
+        let root: Arc<Path> = fixture.music.path().into();
+        let mut cover = |path: &str| {
+            let (entry, _) = Entry::resolve(Enqueue::Track(path.into()), &mut library).unwrap();
+            let mut queue = Queue::default();
+            queue.push(entry.unwrap());
+            CurrentCover::of(&PlayerState { queue: Arc::new(queue), root: Some(Arc::clone(&root)), ..PlayerState::default() })
+        };
+
+        let in_directory = cover("A/X/1.flac").unwrap();
+        assert_eq!(in_directory.file, CoverFile::Directory(PathBuf::from("A/X/cover.png").into()));
+        assert_eq!(in_directory.root, root);
+        assert_eq!(in_directory.read(), Some(Fixture::png()));
+        // Its album has none, and nor does the track.
+        let embedded = cover("B/Y/1.flac").unwrap();
+        assert_eq!(embedded.file, CoverFile::Embedded("B/Y/1.flac".into()));
+        assert_eq!(embedded.read(), None);
+
+        // Nothing is current.
+        assert_eq!(CurrentCover::of(&PlayerState { root: Some(root), ..PlayerState::default() }), None);
+        assert_eq!(CurrentCover::of(&PlayerState::default()), None);
     }
 
     #[test]
@@ -268,15 +237,5 @@ mod tests {
         });
         let cover = EmbeddedCover::read(&fixture.music.path().join("A/X/1.wav")).unwrap();
         assert_eq!((cover.data, cover.mime.as_deref()), (png, Some("image/png")));
-    }
-
-    #[test]
-    fn sources_round_trip_by_name() {
-        for source in [CoverSource::Directory, CoverSource::Embedded] {
-            assert_eq!(CoverSource::from_name(source.name()), Some(source));
-            assert_ne!(source.toggled(), source);
-            assert_eq!(source.toggled().toggled(), source);
-        }
-        assert_eq!(CoverSource::from_name("album"), None);
     }
 }

@@ -13,7 +13,7 @@ use std::{
 
 use image::{DynamicImage, ImageDecoder, ImageReader, ImageResult};
 
-pub use cover::{CoverCache, CoverCandidates, CoverSource, EmbeddedCover};
+pub use cover::{CoverCache, CurrentCover, EmbeddedCover};
 pub use grid::CoverGrid;
 pub use thumbnail::{ThumbnailError, ThumbnailSize, Thumbnails};
 

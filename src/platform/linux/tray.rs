@@ -5,18 +5,17 @@ use ksni::{Handle, Icon, MenuItem, ToolTip, TrayMethods, menu::StandardItem};
 use tokio::sync::{mpsc, watch};
 
 use crate::{
-    artwork::{CoverCandidates, CoverSource},
+    artwork::CurrentCover,
     model::ArcStr,
     platform::{AppRequest, Tray},
     player::{Command, Commands, Player, PlayerState},
     util,
 };
 
-/// The tray icon, which follows the player, the choice of cover and whether the window is shown.
+/// The tray icon, which follows the player and whether the window is shown.
 pub struct StatusNotifierTray {
     handle: Handle<Item>,
     state: watch::Receiver<PlayerState>,
-    cover_source: watch::Receiver<CoverSource>,
     window_shown: watch::Receiver<bool>,
 }
 
@@ -54,17 +53,13 @@ impl CoverIcon {
     /// The length of each side, in pixels. The panel scales it to fit.
     const SIZE: u32 = 64;
 
-    /// The first of `candidates` that can be read, on a blocking thread. A cover that can't be
-    /// decoded is skipped, and printed.
-    async fn load(candidates: Option<CoverCandidates>) -> Option<Self> {
-        let candidates = candidates?;
+    /// Reads `cover` on a blocking thread. One that can't be decoded isn't shown, and is printed.
+    async fn load(cover: Option<CurrentCover>) -> Option<Self> {
+        let cover = cover?;
         let loaded = tokio::task::spawn_blocking(move || {
-            candidates.files.iter().find_map(|candidate| {
-                let bytes = candidate.read(&candidates.root)?;
-                Self::decode(&bytes)
-                    .inspect_err(|error| eprintln!("can't show {} as the tray icon: {error}", candidate.describe()))
-                    .ok()
-            })
+            Self::decode(&cover.read()?)
+                .inspect_err(|error| eprintln!("can't show {} as the tray icon: {error}", cover.describe()))
+                .ok()
         });
         loaded.await.ok().flatten()
     }
@@ -91,60 +86,56 @@ struct Item {
     window_shown: bool,
 }
 
-impl StatusNotifierTray {
-    /// The covers to try for the current track, in order.
-    fn candidates(&self) -> Option<CoverCandidates> {
-        self.cover_source.borrow().candidates_for(&self.state.borrow())
-    }
-}
-
 impl Tray for StatusNotifierTray {
     type Error = ksni::Error;
 
     async fn spawn(
         player: &Player,
-        cover_source: watch::Receiver<CoverSource>,
         window_shown: watch::Receiver<bool>,
         requests: mpsc::UnboundedSender<AppRequest>,
     ) -> Result<Self, ksni::Error> {
         let state = player.state();
-        let (playing, candidates) = {
+        let (playing, cover) = {
             let state = state.borrow();
-            (Playing::of(&state), cover_source.borrow().candidates_for(&state))
+            (Playing::of(&state), CurrentCover::of(&state))
         };
         let item = Item {
             commands: player.commands().clone(),
             requests,
             playing,
-            cover: CoverIcon::load(candidates).await,
+            cover: CoverIcon::load(cover).await,
             window_shown: *window_shown.borrow(),
         };
         let handle = item.spawn().await?;
-        Ok(StatusNotifierTray { handle, state, cover_source, window_shown })
+        Ok(StatusNotifierTray { handle, state, window_shown })
     }
 
     async fn run(mut self) {
-        let mut playing = Playing::of(&self.state.borrow_and_update());
-        self.cover_source.borrow_and_update();
-        let mut candidates = self.candidates();
+        let (mut playing, mut cover) = {
+            let state = self.state.borrow_and_update();
+            (Playing::of(&state), CurrentCover::of(&state))
+        };
         loop {
             tokio::select! {
                 changed = self.state.changed() => {
                     if changed.is_err() {
                         return;
                     }
-                    let now = Playing::of(&self.state.borrow_and_update());
+                    let (now, cover_now) = {
+                        let state = self.state.borrow_and_update();
+                        (Playing::of(&state), CurrentCover::of(&state))
+                    };
                     // The state changes far more often than what the icon shows of it.
                     if now != playing {
                         playing = now.clone();
                         self.handle.update(|item| item.playing = now).await;
                     }
-                },
-                changed = self.cover_source.changed() => {
-                    if changed.is_err() {
-                        return;
+                    // Read here rather than in a task of its own, so that covers are shown in order.
+                    if cover_now != cover {
+                        cover = cover_now.clone();
+                        let icon = CoverIcon::load(cover_now).await;
+                        self.handle.update(|item| item.cover = icon).await;
                     }
-                    self.cover_source.borrow_and_update();
                 },
                 changed = self.window_shown.changed() => {
                     if changed.is_err() {
@@ -152,15 +143,7 @@ impl Tray for StatusNotifierTray {
                     }
                     let shown = *self.window_shown.borrow_and_update();
                     self.handle.update(|item| item.window_shown = shown).await;
-                    continue;
                 },
-            }
-            // Read here rather than in a task of its own, so that covers are shown in order.
-            let now = self.candidates();
-            if now != candidates {
-                candidates = now.clone();
-                let icon = CoverIcon::load(now).await;
-                self.handle.update(|item| item.cover = icon).await;
             }
         }
     }
