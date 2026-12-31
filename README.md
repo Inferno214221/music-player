@@ -63,5 +63,11 @@ This music player, was designed with the intent to produce a powerful but intuit
 ![](./screenshots/query.png)
 **SQL Query**
 
+![](./screenshots/lyrics.png)
+**Lyrics**
+
+![](./screenshots/booklet.png)
+**Lyrics (Booklet Page)**
+
 ![](./screenshots/tray.png)
 **Tray Icon**
