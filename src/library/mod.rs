@@ -13,7 +13,7 @@ use std::{fs, io, path::{Path, PathBuf}};
 
 use derive_more::{Deref, DerefMut};
 
-use crate::{artwork::Thumbnails, history::History, playlist::{ImageRequest, ImageRequests}, query::{QueryConnection, Rows}, storage::Error};
+use crate::{artwork::Thumbnails, history::History, playlist::{ImageRequest, ImageRequests, PlaylistFile}, query::{QueryConnection, QueryFile, Rows}, storage::Error};
 
 pub use database::Database;
 pub(crate) use m3u::M3u;
@@ -96,14 +96,21 @@ impl Library {
         &self.thumbnails
     }
 
-    /// Rebuilds the database from the library's files, and removes stale thumbnails. If the root
-    /// can't be read, the database is left as it was.
+    /// Rebuilds the database from the library's files, removes stale thumbnails, and asks for the
+    /// generated images of playlists and queries, which are only made again if their covers have
+    /// changed. If the root can't be read, the database is left as it was.
     pub fn rescan(&mut self) -> Result<ScanReport, Error> {
         let scan = Scan::run(&self.root)?;
         self.database.replace(&scan)?;
-        // Nothing depends on them, so the scan goes on without them.
+        // Nothing depends on images, so the scan goes on without them.
         if let Err(error) = self.thumbnails.remove_stale() {
             eprintln!("can't remove stale thumbnails: {error}");
+        }
+        if let Err(error) = PlaylistFile::refresh_images(self) {
+            eprintln!("can't list the playlists for their images: {error}");
+        }
+        if let Err(error) = QueryFile::refresh_images(self) {
+            eprintln!("can't list the queries for their images: {error}");
         }
         Ok(scan.into_report())
     }

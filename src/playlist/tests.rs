@@ -456,6 +456,30 @@ fn removing_a_chosen_image_asks_for_a_generated_one() {
 }
 
 #[test]
+fn scans_ask_for_images_again_which_change_with_their_covers() {
+    let (fixture, mut library) = library_with_covers();
+    Playlist::<List>::new(name("List"), paths(&["A/X/1.flac"])).write(&mut library).unwrap();
+    let chosen = Playlist::<List>::new(name("Chosen"), paths(&["A/X/1.flac"])).write(&mut library).unwrap();
+    let source = fixture.data.path().join("picked.png");
+    fs::write(&source, Fixture::png()).unwrap();
+    chosen.set_image(library.data_dir(), &source).unwrap();
+
+    let rescan = |library: &mut Library| {
+        library.rescan().unwrap();
+        library.take_image_requests()
+    };
+    let requests = rescan(&mut library);
+    // Not for the one with a chosen image.
+    assert_eq!(requests.images(), [("List.m3u".to_owned(), vec!["A/X/cover.png"])]);
+    assert!(requests.make(library.root()));
+    assert!(!rescan(&mut library).make(library.root()));
+
+    image::RgbImage::new(20, 20).save(library.root().join("A/X/cover.png")).unwrap();
+    assert!(rescan(&mut library).make(library.root()));
+    assert!(!rescan(&mut library).make(library.root()));
+}
+
+#[test]
 fn images_are_not_made_for_playlists_renamed_or_deleted_since() {
     let (_fixture, mut library) = library_with_covers();
     let list = Playlist::<List>::create(name("Old"), &mut library).unwrap();

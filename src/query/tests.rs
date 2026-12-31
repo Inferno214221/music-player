@@ -258,6 +258,14 @@ fn runs_ask_for_an_image_of_the_first_rows_with_one() {
     assert_eq!(requests.images(), [("Q.sql".to_owned(), vec!["C/mug.png", "A/mug.png"])]);
     assert!(requests.make(library.root()));
     assert_eq!(files_in(&library), ["Q.generated.jpg", "Q.sql"]);
+
+    // So does a scan, which goes on even if one fails.
+    let broken = QueryFile::create(&name("Broken"), library.data_dir()).unwrap();
+    broken.write(library.data_dir(), "SELECT nonsense").unwrap();
+    fs::remove_file(library.root().join("C/mug.png")).unwrap();
+    library.rescan().unwrap();
+    let requests = library.take_image_requests();
+    assert_eq!(requests.images(), [("Q.sql".to_owned(), vec!["A/mug.png"])]);
 }
 
 #[test]

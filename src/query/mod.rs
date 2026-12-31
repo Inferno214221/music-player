@@ -166,10 +166,27 @@ impl QueryFile {
     /// place. If it can't be run, that is reported, and there is none.
     pub fn remove_image(&self, library: &mut Library) -> io::Result<()> {
         self.image_beside(library.data_dir()).remove()?;
+        self.refresh_image(library);
+        Ok(())
+    }
+
+    /// Asks for the generated image of every query without a chosen one, in case their results or
+    /// covers have changed, such as after a scan. That runs each of them.
+    pub(crate) fn refresh_images(library: &mut Library) -> io::Result<()> {
+        for file in Self::all(library.data_dir())? {
+            if file.image(library.data_dir()).is_none() {
+                file.refresh_image(library);
+            }
+        }
+        Ok(())
+    }
+
+    /// Runs the query to ask for its generated image. If it can't be run, that is reported, and
+    /// none is.
+    fn refresh_image(&self, library: &mut Library) {
         if let Err(error) = self.run(library) {
             eprintln!("can't run {self} for its image: {error}");
         }
-        Ok(())
     }
 
     /// The image generated from the query's covers or mugs, if it has one.

@@ -482,11 +482,28 @@ impl PlaylistFile {
     /// Removes the playlist's image, asking for one generated from its covers in its place.
     pub fn remove_image(&self, library: &mut Library) -> Result<(), PlaylistError> {
         self.image_beside(library.data_dir()).remove()?;
+        self.refresh_image(library);
+        Ok(())
+    }
+
+    /// Asks for the generated image of every playlist without a chosen one, in case their covers
+    /// have changed, such as after a scan.
+    pub(crate) fn refresh_images(library: &mut Library) -> io::Result<()> {
+        for file in Self::files(library.data_dir())? {
+            if file.image(library.data_dir()).is_none() {
+                file.refresh_image(library);
+            }
+        }
+        Ok(())
+    }
+
+    /// Reads the playlist to ask for its generated image. If it can't be read, it is reported, and
+    /// none is.
+    fn refresh_image(&self, library: &mut Library) {
         match self.read(library) {
             Ok((playlist, _)) => self.request_image(playlist.kind(), playlist.entries(), library),
             Err(error) => eprintln!("can't read {self} for its image: {error}"),
         }
-        Ok(())
     }
 
     /// Asks for the image generated from the covers of four albums of `entries`, which are the
