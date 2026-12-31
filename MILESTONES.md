@@ -290,7 +290,7 @@ Milestones 1 to 8 and 10 to 22 have been approved so far, and all but 22 are don
     Booklet pages:
     - A song's booklet page is beside it, with the same name, as a JPG or PNG, such as `02 - Demons.jpg`. With both, the JPG is used, as for other images (proposed). They can be any size and shape. The 16 images that the collection has with such names (2026-12-31) aren't booklet pages, and aren't what will be used.
     - A "Show Booklet Page" toggle, beside the sync toggle, highlighted while it's on. It's disabled for a song without one (proposed).
-    - While it's on, the image takes the place of the lyrics, below the song's details, whole, as large as fits without cropping it or changing its shape, but no larger than its actual size (proposed). Selecting it switches to its actual size, which scrolls both ways, and back, so that small print can be read (proposed). It also works for songs without lyrics.
+    - While it's on, the image takes the place of the lyrics, below the song's details, whole, as large as fits without cropping it or changing its shape, but no larger than its actual size (proposed). Selecting it switches to its actual size, which scrolls both ways, and back, so that small print can be read (discarded 2026-12-31). Instead, scrolling with Control held zooms it smoothly, as does pinching on phones, and it then scrolls both ways. It also works for songs without lyrics.
     - It stays on as a synced page moves to the next song. A song without a booklet page shows its lyrics (proposed). It's off whenever the page is opened (proposed).
     - The image is found when the page needs it, as lyrics are, not by the scanner (proposed).
 
