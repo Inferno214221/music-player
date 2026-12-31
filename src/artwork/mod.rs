@@ -1,6 +1,7 @@
-//! The library's images: the current track's cover, smaller copies of images for the interface, and
-//! images made for playlists and queries from their covers.
+//! The library's images: the current track's cover, songs' booklet pages, smaller copies of images
+//! for the interface, and images made for playlists and queries from their covers.
 
+mod booklet;
 mod cover;
 mod grid;
 mod thumbnail;
@@ -13,6 +14,7 @@ use std::{
 
 use image::{DynamicImage, ImageDecoder, ImageReader, ImageResult};
 
+pub use booklet::BookletPage;
 pub use cover::{CoverCache, CurrentCover, EmbeddedCover};
 pub use grid::CoverGrid;
 pub use thumbnail::{ThumbnailError, ThumbnailSize, Thumbnails};
