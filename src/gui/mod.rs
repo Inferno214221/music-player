@@ -13,9 +13,7 @@ mod now_playing;
 mod pages;
 #[cfg(not(desktop))]
 mod panes;
-mod playlist_page;
 mod playlists;
-mod queries;
 mod queue_list;
 mod sidebar_playlist;
 #[cfg(desktop)]

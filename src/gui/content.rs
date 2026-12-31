@@ -11,9 +11,7 @@ use super::{
         lyrics::LyricsPage,
         sorting::{AlbumSortControls, ArtistAlbumSortControls, ArtistSortControls},
     },
-    playlist_page::PlaylistPage,
-    playlists::{PlaylistFilterControls, PlaylistGrid},
-    queries::QueryPage,
+    playlists::{PlaylistFilterControls, PlaylistGrid, page::PlaylistPage, queries::QueryPage},
 };
 
 /// The right side of the window: the tabs, and the page that is open.

@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use dioxus::prelude::*;
 
-use super::{
+use super::{ConvertToSetPopup, DeletePopup, EntryChange, Image, ImagePicker, KindChoice, NewKind, PlaylistChanges, PlaylistEditor, RenamePopup, SavedFile, kind_label};
+use crate::gui::{
     TrackSummary,
     components::{
         artwork::ArtworkImage,
@@ -17,7 +18,6 @@ use super::{
     library::{LibraryDrag, SharedLibrary, loaded, use_query},
     navigation::{Navigator, Page, View},
     pages::artist_album::{BackButton, EnqueueButtons, several_discs, track_number},
-    playlists::{ConvertToSetPopup, DeletePopup, EntryChange, Image, ImagePicker, KindChoice, NewKind, PlaylistChanges, PlaylistEditor, RenamePopup, SavedFile, kind_label},
     sidebar_playlist::SidebarPlaylist,
 };
 use crate::{
@@ -56,7 +56,7 @@ enum PagePopup {
 /// A List's tracks in order, or a Set's grouped by album. Its name, kind and image can be changed,
 /// and it can be deleted.
 #[component]
-pub(super) fn PlaylistPage(file: PlaylistFile) -> Element {
+pub(crate) fn PlaylistPage(file: PlaylistFile) -> Element {
     let rows = Rows {
         navigator: use_context(),
         enqueuer: use_context(),

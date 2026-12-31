@@ -9,8 +9,20 @@ use crate::gui::{
     enqueue::Enqueuer,
     library::{SharedLibrary, loaded, use_query},
     navigation::{LyricsSong, Navigator, View},
-    playlists::{DeletePopup, EntryChange, Image, NamePopup, NewKind, PlaylistChanges, PlaylistEditor, PlaylistImage, SavedFile, count, kind_label},
-    queries::open_in_editor,
+    playlists::{
+        DeletePopup,
+        EntryChange,
+        Image,
+        NamePopup,
+        NewKind,
+        PlaylistChanges,
+        PlaylistEditor,
+        PlaylistImage,
+        SavedFile,
+        count,
+        kind_label,
+        queries::open_in_editor,
+    },
     sidebar_playlist::SidebarPlaylist,
 };
 use crate::{

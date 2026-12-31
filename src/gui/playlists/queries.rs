@@ -5,7 +5,8 @@ use std::sync::Arc;
 use diesel::OptionalExtension;
 use dioxus::{core::spawn_forever, prelude::*};
 
-use super::{
+use super::{ConvertQueryPopup, DeletePopup, Image, ImagePicker, KindChoice, NewKind, PlaylistChanges, RenamePopup, SavedFile};
+use crate::gui::{
     TrackSummary,
     WindowFocus,
     components::{
@@ -19,7 +20,6 @@ use super::{
     library::{LibraryDrag, SharedLibrary, loaded, use_query},
     navigation::{Navigator, Page, View},
     pages::{artist_album::{BackButton, EnqueueButtons}, grids::{AlbumTile, ArtistTile}},
-    playlists::{ConvertQueryPopup, DeletePopup, Image, ImagePicker, KindChoice, NewKind, PlaylistChanges, RenamePopup, SavedFile},
 };
 use crate::{
     library::Library,
@@ -126,7 +126,7 @@ impl QueryDetails {
 /// the window regains focus, in case it was edited elsewhere. Its name and image can be changed,
 /// and it can be deleted, or converted to a List or Set, whose page replaces it.
 #[component]
-pub(super) fn QueryPage(file: QueryFile) -> Element {
+pub(crate) fn QueryPage(file: QueryFile) -> Element {
     let item_menu = use_context::<ItemMenu>();
     let changes = use_context::<PlaylistChanges>();
     let focus = use_context::<WindowFocus>();
@@ -333,7 +333,7 @@ fn QueryEditor(file: QueryFile, saved: String, onreload: EventHandler) -> Elemen
 
 /// Opens a query's file in the system's default application for it, or says why it couldn't. This
 /// continues even if what asked, such as the menu, closes.
-pub(super) fn open_in_editor(library: SharedLibrary, mut notices: NoticeList, file: QueryFile) {
+pub(crate) fn open_in_editor(library: SharedLibrary, mut notices: NoticeList, file: QueryFile) {
     spawn_forever(async move {
         let opened = library.query(move |library| SystemFiles::open(&file.path(library.data_dir()))).await;
         if let Err(error) = opened {

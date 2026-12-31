@@ -1,6 +1,9 @@
 //! The Playlists tab, with Lists, Sets and queries together, and what playlists' and queries'
 //! pages share, such as renaming, deleting and changing images.
 
+pub(super) mod page;
+pub(super) mod queries;
+
 use std::{fs, io, path::{Path, PathBuf}, time::UNIX_EPOCH};
 
 use dioxus::{core::spawn_forever, prelude::*};
