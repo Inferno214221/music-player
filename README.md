@@ -10,12 +10,12 @@ This music player, was designed with the intent to produce a powerful but intuit
 - The queue is not deleted unless explicitly cleared.
 - The default action for tracks is to append them to the end of the queue.
 - All metadata and images are sourced from your local collection, completely offline.
-- Optionally uses embedded track-specific images instead of album-specific.
 - Supports multiple tracklists per album for representing hidden tracks, extras or similar.
 - As well as regular ordered lists, playlists can be defined as automatically sorted, deduplicated sets of tracks.
 - Create and execute SQL queries directly within the application. 
 - Open playlists as a replacement for the queue, allowing quick edits and simultaneous playback.
 - Suspend to tray with album art, media key controls, including double-stop for quit.
+- Time-synced lyrics from `lrc` files or scanned booklet images.
 
 ## Other Features
 
@@ -33,41 +33,41 @@ This music player, was designed with the intent to produce a powerful but intuit
 
 ## Screenshots
 
+### All Artists
 ![](./screenshots/artists.png)
-**All Artists**
 
+### All Albums
 ![](./screenshots/albums.png)
-**All Albums**
 
+### Artist
 ![](./screenshots/artist.png)
-**Artist**
 
+### All Tracks by Artist
 ![](./screenshots/artist-all-tracks.png)
-**All Tracks by Artist**
 
+### Album
 ![](./screenshots/album.png)
-**Album**
 
+### Tracklists (HTOA)
 ![](./screenshots/htoa.png)
-**Tracklists (HTOA)**
 
+### Tracklists (Hidden Track)
 ![](./screenshots/hidden-track.png)
-**Tracklists (Hidden Track)**
 
+### Ordered List
 ![](./screenshots/list.png)
-**Ordered List**
 
+### Sorted Set
 ![](./screenshots/set.png)
-**Sorted Set**
 
+### SQL Query
 ![](./screenshots/query.png)
-**SQL Query**
 
+### Lyrics
 ![](./screenshots/lyrics.png)
-**Lyrics**
 
+### Lyrics (Booklet Page)
 ![](./screenshots/booklet.png)
-**Lyrics (Booklet Page)**
 
+### Tray Icon
 ![](./screenshots/tray.png)
-**Tray Icon**
