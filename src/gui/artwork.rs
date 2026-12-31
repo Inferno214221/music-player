@@ -11,7 +11,7 @@ use dioxus::prelude::*;
 use super::webview::{RequestAsyncResponder, use_asset_handler, window, wry::http::{Response, StatusCode, Uri}};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 
-use super::icons::{Icon, ThemeIcon};
+use super::{icons::{Icon, ThemeIcon}, library::LibrarySwitch};
 use crate::artwork::{EmbeddedCover, ThumbnailError, ThumbnailSize, Thumbnails};
 
 /// A directory that images are served from, each by its own asset handler.
@@ -123,6 +123,16 @@ impl Artwork {
         url
     }
 
+    /// The URL of an image as it was after the library's latest scan, the `scans`th, and at its own
+    /// `version`, if it has one, from the image's URL. Neither is used to find the file, but the
+    /// webview would otherwise show the image that it has cached.
+    fn versioned_url(url: &str, scans: u64, version: Option<u64>) -> String {
+        match version {
+            Some(version) => format!("{url}?scan={scans}&v={version}"),
+            None => format!("{url}?scan={scans}"),
+        }
+    }
+
     /// The URL of an image's thumbnail at `size`, from the image's URL.
     fn sized_url(url: &str, size: ThumbnailSize) -> String {
         let separator = if url.contains('?') { '&' } else { '?' };
@@ -230,8 +240,9 @@ impl Fit {
 /// after the window is resized, is loaded out of sight and replaces it once loaded. `full_size`
 /// turns thumbnails off, for images that are shown so large that a thumbnail wouldn't be smaller.
 ///
-/// An image that can be replaced should have a `version` that changes with it, such as when it was
-/// modified, as the webview would otherwise show the old image from its cache.
+/// Every image is read again after the library is rescanned. One that the app itself can replace
+/// should also have a `version` that changes with it, such as when it was modified, as the webview
+/// would otherwise show the old image from its cache until then.
 #[component]
 pub(super) fn ArtworkImage(
     path: Option<PathBuf>,
@@ -242,6 +253,7 @@ pub(super) fn ArtworkImage(
     #[props(default)] full_size: bool,
     #[props(default)] sized_by_image: bool,
 ) -> Element {
+    let scans = use_context::<LibrarySwitch>().scans();
     // The URL that failed, so that another one is tried.
     let mut failed = use_signal(|| None::<String>);
     // What the image is served at, once it has been measured.
@@ -250,14 +262,7 @@ pub(super) fn ArtworkImage(
     let mut loaded = use_signal(|| None::<(String, String)>);
     let has_thumbnails = source.has_thumbnails() && !full_size
         && path.as_deref().is_some_and(Thumbnails::resizes);
-    let url = path.map(|path| {
-        let url = Artwork::url(source, &path);
-        match version {
-            // Only the path is used to find the file.
-            Some(version) => format!("{url}?v={version}"),
-            None => url,
-        }
-    });
+    let url = path.map(|path| Artwork::versioned_url(&Artwork::url(source, &path), scans, version));
     match (url.filter(|url| failed.read().as_ref() != Some(url)), fallback) {
         (Some(url), _) => {
             // Nothing is asked for until the image has been measured, unless it can't be before
@@ -344,6 +349,16 @@ mod tests {
         assert_eq!(Artwork::sized_url("/artwork/A/mug.jpg", ThumbnailSize::Small), "/artwork/A/mug.jpg?size=192");
         let url = Artwork::sized_url("/artwork/A/mug.jpg?v=5", ThumbnailSize::Tiny);
         assert_eq!(url, "/artwork/A/mug.jpg?v=5&size=64");
+        assert_eq!(Artwork::size(url.split_once('?').map(|(_, query)| query)), Some(ThumbnailSize::Tiny));
+    }
+
+    #[test]
+    fn urls_change_with_each_scan_and_version() {
+        let versioned = |scans, version| Artwork::versioned_url("/artwork/A/mug.jpg", scans, version);
+        assert_eq!(versioned(2, None), "/artwork/A/mug.jpg?scan=2");
+        assert_eq!(versioned(2, Some(5)), "/artwork/A/mug.jpg?scan=2&v=5");
+        let url = Artwork::sized_url(&versioned(2, Some(5)), ThumbnailSize::Tiny);
+        assert_eq!(url, "/artwork/A/mug.jpg?scan=2&v=5&size=64");
         assert_eq!(Artwork::size(url.split_once('?').map(|(_, query)| query)), Some(ThumbnailSize::Tiny));
     }
 

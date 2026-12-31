@@ -85,9 +85,10 @@ pub(crate) struct LibrarySwitch {
     revision: Signal<u64>,
     /// Whether the library that is open is being rescanned.
     rescanning: Signal<bool>,
-    /// Increases whenever the library that is open has been rescanned, so that what shows it reads
-    /// it again.
-    rescans: Signal<u64>,
+    /// Increases whenever a library has been scanned, which is when it's opened or rescanned, so
+    /// that what shows it reads it again, and its images aren't mistaken for older ones or another
+    /// library's.
+    scans: Signal<u64>,
     remote: Remote,
     notices: NoticeList,
 }
@@ -106,7 +107,7 @@ impl LibrarySwitch {
             libraries: CopyValue::new(libraries),
             revision: Signal::new(0),
             rescanning: Signal::new(false),
-            rescans: Signal::new(0),
+            scans: Signal::new(0),
             remote,
             notices,
         }
@@ -117,9 +118,10 @@ impl LibrarySwitch {
         (self.rescanning)()
     }
 
-    /// How many times the library that is open has been rescanned, which changes whenever it has.
-    pub(crate) fn rescans(self) -> u64 {
-        (self.rescans)()
+    /// How many times libraries have been scanned since the app started, which changes whenever one
+    /// is opened or rescanned.
+    pub(crate) fn scans(self) -> u64 {
+        (self.scans)()
     }
 
     /// Rebuilds the database of the library that is open from its files, in the background, as
@@ -141,7 +143,7 @@ impl LibrarySwitch {
                     print!("{report}");
                     notices.info("library rescanned".to_owned());
                     notices.scan_problems(&ProblemGroup::group(&report.problems));
-                    self.rescans += 1;
+                    self.scans += 1;
                 },
                 Err(error) => notices.error(format!("can't rescan the library: {error}")),
             }
@@ -257,6 +259,7 @@ impl LibrarySwitch {
                     print!("{report}");
                     notices.scan_problems(&ProblemGroup::group(&report.problems));
                     self.remote.send(Command::OpenLibrary(Box::new(player)));
+                    self.scans += 1;
                     self.open.set(Some(session));
                     // It may have been added.
                     self.revision += 1;

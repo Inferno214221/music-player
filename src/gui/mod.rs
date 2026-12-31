@@ -409,7 +409,7 @@ fn LibraryView(
     // which can change which of its tracks are in the library.
     use_effect(move || {
         changes.track();
-        switch.rescans();
+        switch.scans();
         sidebar_playlist.refresh();
     });
     use_context_provider(|| library.settings.clone());
@@ -441,8 +441,8 @@ fn LibraryView(
         // Made again after a rescan, so that every page reads the library again. The pages that led
         // to the current one are kept, by the navigator. It's a list of one, as only a list's keys
         // replace what they key.
-        for rescans in [switch.rescans()] {
-            Content { key: "{rescans}" }
+        for scans in [switch.scans()] {
+            Content { key: "{scans}" }
         }
         ItemMenus {}
     }
