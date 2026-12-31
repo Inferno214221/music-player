@@ -12,9 +12,9 @@ use crate::gui::{
         icons::{Icon, IconAction},
         notices::{NoticeList, sentence_case},
     },
-    enqueue::Enqueuer,
     library::{loaded, use_query},
     navigation::{LyricsSong, Navigator, Page, View},
+    sidebar::enqueue::Enqueuer,
 };
 use crate::{
     artwork::BookletPage,

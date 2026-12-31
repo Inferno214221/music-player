@@ -2,7 +2,8 @@
 
 use dioxus::prelude::*;
 
-use super::{
+use super::{enqueue::Enqueuer, playlist::{Opened, SidebarPlaylist}};
+use crate::gui::{
     Live,
     Remote,
     components::{
@@ -10,12 +11,10 @@ use super::{
         item_menu::{ItemMenu, Remove, Target},
         notices::NoticeList,
     },
-    enqueue::Enqueuer,
     format_time,
     layout::QueueMode,
     library::{DropTarget, LibraryDrag, SharedSettings},
     playlists::{EntryChange, PlaylistEditor, kind_label},
-    sidebar_playlist::{Opened, SidebarPlaylist},
 };
 use crate::{
     player::Command,
@@ -85,7 +84,7 @@ impl Drag {
 /// `mode` is how much of the sidebar the user chose for the queue. A short window overrides it, and
 /// hides the toggle.
 #[component]
-pub(super) fn QueueList(mode: Signal<QueueMode>) -> Element {
+pub(crate) fn QueueList(mode: Signal<QueueMode>) -> Element {
     let remote = use_context::<Remote>();
     let item_menu = use_context::<ItemMenu>();
     let sidebar_playlist = use_context::<SidebarPlaylist>();
@@ -186,9 +185,9 @@ pub(super) fn QueueList(mode: Signal<QueueMode>) -> Element {
     // steps the queue's mode, as its toggle is hidden.
     #[cfg(not(desktop))]
     let (header, end) = (
-        rsx! { super::panes::QueueSwipe { mode, {header} } },
+        rsx! { crate::gui::panes::QueueSwipe { mode, {header} } },
         rsx! {
-            super::panes::QueueSwipe { mode,
+            crate::gui::panes::QueueSwipe { mode,
                 div { class: "queue-end", {status} }
             }
         },

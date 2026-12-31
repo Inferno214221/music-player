@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use dioxus::prelude::*;
 
-use super::{
+use crate::gui::{
     Live,
     Remote,
     components::{artwork::{ArtworkImage, Source}, icons::{Icon, ThemeIcon}},
@@ -15,7 +15,7 @@ use crate::{audio::Volume, player::{Command, PlayerState}};
 /// The current track and its controls, at the top of the sidebar. While the queue is expanded, it
 /// is a single row, without the lyrics and settings buttons, seek bar or settings.
 #[component]
-pub(super) fn NowPlaying(queue_expanded: bool) -> Element {
+pub(crate) fn NowPlaying(queue_expanded: bool) -> Element {
     let settings_shown = use_signal(|| false);
 
     rsx! {
@@ -121,7 +121,7 @@ fn Buttons(full: bool, settings_shown: Signal<bool>) -> Element {
 fn LyricsButton() -> Element {
     let navigator = use_context::<Navigator>();
     #[cfg(not(desktop))]
-    let panes = use_context::<super::panes::Panes>();
+    let panes = use_context::<crate::gui::panes::Panes>();
 
     rsx! {
         button {

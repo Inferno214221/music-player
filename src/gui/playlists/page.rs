@@ -13,12 +13,11 @@ use crate::gui::{
         item_menu::{ItemMenu, Remove},
         notices::NoticeList,
     },
-    enqueue::Enqueuer,
     format_time,
     library::{LibraryDrag, SharedLibrary, loaded, use_query},
     navigation::{Navigator, Page, View},
     pages::artist_album::{BackButton, EnqueueButtons, several_discs, track_number},
-    sidebar_playlist::SidebarPlaylist,
+    sidebar::{enqueue::Enqueuer, playlist::SidebarPlaylist},
 };
 use crate::{
     library::Library,

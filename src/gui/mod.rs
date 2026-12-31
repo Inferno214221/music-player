@@ -5,17 +5,14 @@ mod back;
 mod components;
 mod content;
 mod desktop;
-mod enqueue;
 mod layout;
 mod library;
 mod navigation;
-mod now_playing;
 mod pages;
 #[cfg(not(desktop))]
 mod panes;
 mod playlists;
-mod queue_list;
-mod sidebar_playlist;
+mod sidebar;
 #[cfg(desktop)]
 mod window_geometry;
 
@@ -51,15 +48,17 @@ use self::{
         notices::{Level, NoticeList},
     },
     content::Content,
-    enqueue::Enqueuer,
     layout::{QueueMode, SavedLayout, SidebarWidth, WindowFit},
     library::{LibraryDrag, LibrarySelection, LibrarySession, LibrarySwitch, SharedSettings},
     navigation::Navigator,
-    now_playing::NowPlaying,
     pages::sorting::Sorts,
     playlists::{PlaylistChanges, PlaylistsTab},
-    queue_list::QueueList,
-    sidebar_playlist::SidebarPlaylist,
+    sidebar::{
+        enqueue::Enqueuer,
+        now_playing::NowPlaying,
+        playlist::SidebarPlaylist,
+        queue_list::QueueList,
+    },
 };
 #[cfg(desktop)]
 use self::window_geometry::{WindowGeometry, WindowTracker};

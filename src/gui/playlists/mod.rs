@@ -20,7 +20,7 @@ use super::{
     },
     library::{LibraryDrag, LibrarySettings, SharedLibrary, loaded, use_query},
     navigation::{Navigator, Page, View},
-    sidebar_playlist::SidebarPlaylist,
+    sidebar::playlist::SidebarPlaylist,
 };
 use crate::{
     app_data::Settings,

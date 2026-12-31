@@ -6,7 +6,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use dioxus::{core::spawn_forever, prelude::*};
 
-use super::{Remote, components::notices::NoticeList, library::SharedLibrary};
+use crate::gui::{Remote, components::notices::NoticeList, library::SharedLibrary};
 use crate::{
     library::Library,
     player::Command,
@@ -17,23 +17,23 @@ use crate::{
 
 /// The open playlist, and what the queue's entries stand for in it.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct Opened {
-    pub(super) file: PlaylistFile,
-    pub(super) name: PlaylistName,
-    pub(super) kind: PlaylistKind,
+pub(crate) struct Opened {
+    pub(crate) file: PlaylistFile,
+    pub(crate) name: PlaylistName,
+    pub(crate) kind: PlaylistKind,
     /// The playlist's entry for each track of each of the queue's entries.
     entries: HashMap<EntryId, Vec<EntryRef>>,
 }
 
 impl Opened {
     /// The playlist's entry for a track of one of the queue's entries.
-    pub(super) fn entry(&self, id: EntryId, track: usize) -> Option<&EntryRef> {
+    pub(crate) fn entry(&self, id: EntryId, track: usize) -> Option<&EntryRef> {
         self.entries.get(&id)?.get(track)
     }
 
     /// What removing one of the queue's entries removes from the playlist: a List's track, or a
     /// Set's album.
-    pub(super) fn removal(&self, entry: &Entry) -> Option<Removal> {
+    pub(crate) fn removal(&self, entry: &Entry) -> Option<Removal> {
         match self.kind {
             PlaylistKind::List => self.entry(entry.id(), 0).cloned().map(Removal::Entry),
             PlaylistKind::Set => Some(Removal::Album(entry.tracks()[0].album_dir().clone())),
@@ -43,7 +43,7 @@ impl Opened {
 
 /// Opens, rebuilds and closes the sidebar's playlist. Cheap to copy.
 #[derive(Clone, Copy)]
-pub(super) struct SidebarPlaylist {
+pub(crate) struct SidebarPlaylist {
     opened: Signal<Option<Opened>>,
     library: CopyValue<SharedLibrary>,
     remote: Remote,
@@ -51,7 +51,7 @@ pub(super) struct SidebarPlaylist {
 }
 
 impl SidebarPlaylist {
-    pub(super) fn new(library: SharedLibrary, remote: Remote, notices: NoticeList) -> Self {
+    pub(crate) fn new(library: SharedLibrary, remote: Remote, notices: NoticeList) -> Self {
         SidebarPlaylist {
             opened: Signal::new(None),
             library: CopyValue::new(library),
@@ -60,43 +60,43 @@ impl SidebarPlaylist {
         }
     }
 
-    pub(super) fn opened(self) -> Option<Opened> {
+    pub(crate) fn opened(self) -> Option<Opened> {
         self.opened.read().clone()
     }
 
     /// The open playlist's file, without following it.
-    pub(super) fn file(self) -> Option<PlaylistFile> {
+    pub(crate) fn file(self) -> Option<PlaylistFile> {
         self.opened.peek().as_ref().map(|opened| opened.file.clone())
     }
 
     /// The open playlist's entry that the start of one of the queue's entries stands for, without
     /// following it.
-    pub(super) fn entry(self, id: EntryId) -> Option<EntryRef> {
+    pub(crate) fn entry(self, id: EntryId) -> Option<EntryRef> {
         self.opened.peek().as_ref()?.entry(id, 0).cloned()
     }
 
     /// Opens a playlist, putting the queue aside, or else closing the playlist that was open.
-    pub(super) fn open(self, file: PlaylistFile) {
+    pub(crate) fn open(self, file: PlaylistFile) {
         self.rebuild(file, Command::SetAside);
     }
 
     /// Reads the open playlist again, after a change to it or another, keeping the current track
     /// playing if it is still there. If it can't be read, such as once it is deleted, it is
     /// closed.
-    pub(super) fn refresh(self) {
+    pub(crate) fn refresh(self) {
         let Some(file) = self.file() else { return };
         self.rebuild(file, Command::Replace);
     }
 
     /// Follows the open playlist to its new file, once it is renamed.
-    pub(super) fn renamed(mut self, from: &PlaylistFile, to: PlaylistFile) {
+    pub(crate) fn renamed(mut self, from: &PlaylistFile, to: PlaylistFile) {
         if let Some(opened) = self.opened.write().as_mut().filter(|opened| opened.file == *from) {
             opened.file = to;
         }
     }
 
     /// Brings the queue back.
-    pub(super) fn close(mut self) {
+    pub(crate) fn close(mut self) {
         if self.opened.peek().is_some() {
             self.remote.send(Command::BringBack);
             self.opened.set(None);

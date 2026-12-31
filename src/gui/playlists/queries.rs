@@ -15,11 +15,11 @@ use crate::gui::{
         item_menu::ItemMenu,
         notices::{NoticeList, sentence_case},
     },
-    enqueue::Enqueuer,
     format_time,
     library::{LibraryDrag, SharedLibrary, loaded, use_query},
     navigation::{Navigator, Page, View},
     pages::{artist_album::{BackButton, EnqueueButtons}, grids::{AlbumTile, ArtistTile}},
+    sidebar::enqueue::Enqueuer,
 };
 use crate::{
     library::Library,

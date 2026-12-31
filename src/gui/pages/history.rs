@@ -5,9 +5,9 @@ use dioxus::prelude::*;
 use crate::gui::{
     Live,
     components::{artwork::ArtworkImage, item_menu::ItemMenu, notices::NoticeList},
-    enqueue::Enqueuer,
     library::{LibraryDrag, SharedLibrary},
     navigation::{Navigator, Page, View},
+    sidebar::enqueue::Enqueuer,
 };
 use crate::{
     history::{HistoryPage, PlayId, Played},

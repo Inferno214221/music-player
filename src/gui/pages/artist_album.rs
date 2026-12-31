@@ -11,10 +11,10 @@ use crate::gui::{
         icons::{Icon, IconAction, ThemeIcon},
         item_menu::{ItemMenu, Target},
     },
-    enqueue::Enqueuer,
     format_time,
     library::{LibraryDrag, loaded, use_query},
     navigation::{Navigator, Page, View},
+    sidebar::enqueue::Enqueuer,
 };
 use crate::{
     library::Library,

@@ -1,11 +1,11 @@
 use dioxus::{core::spawn_forever, prelude::*};
 
-use super::{
+use super::playlist::SidebarPlaylist;
+use crate::gui::{
     Remote,
     components::{item_menu::{Target, added_text}, notices::NoticeList},
     library::SharedLibrary,
     playlists::PlaylistChanges,
-    sidebar_playlist::SidebarPlaylist,
 };
 use crate::{
     player::Command,
@@ -15,7 +15,7 @@ use crate::{
 
 /// Adds items from the library to the queue, or to the playlist open in its place. Cheap to copy.
 #[derive(Clone, Copy)]
-pub(super) struct Enqueuer {
+pub(crate) struct Enqueuer {
     library: CopyValue<SharedLibrary>,
     remote: Remote,
     notices: NoticeList,
@@ -24,7 +24,7 @@ pub(super) struct Enqueuer {
 }
 
 impl Enqueuer {
-    pub(super) fn new(
+    pub(crate) fn new(
         library: SharedLibrary,
         remote: Remote,
         notices: NoticeList,
@@ -36,7 +36,7 @@ impl Enqueuer {
 
     /// What Enqueue is called: "Add to …" while a playlist is open. The caller follows the open
     /// playlist.
-    pub(super) fn enqueue_label(self) -> String {
+    pub(crate) fn enqueue_label(self) -> String {
         match self.sidebar_playlist.opened() {
             Some(opened) => format!("Add to \"{}\"", opened.name),
             None => "Enqueue".to_owned(),
@@ -44,7 +44,7 @@ impl Enqueuer {
     }
 
     /// The title of a row that adds its item when clicked. The caller follows the open playlist.
-    pub(super) fn add_title(self) -> String {
+    pub(crate) fn add_title(self) -> String {
         match self.sidebar_playlist.opened() {
             Some(opened) => format!("Add to \"{}\"", opened.name),
             None => "Add to Queue".to_owned(),
@@ -53,7 +53,7 @@ impl Enqueuer {
 
     /// What Shuffle is called: "Shuffle into …" while a List is open. `None` while a Set is open,
     /// as its order is its own. The caller follows the open playlist.
-    pub(super) fn shuffle_label(self) -> Option<String> {
+    pub(crate) fn shuffle_label(self) -> Option<String> {
         match self.sidebar_playlist.opened() {
             Some(opened) if opened.kind == PlaylistKind::Set => None,
             Some(opened) => Some(format!("Shuffle into \"{}\"", opened.name)),
@@ -63,14 +63,14 @@ impl Enqueuer {
 
     /// Adds an item to the end of the queue, or of the open playlist. Its tracks are read in the
     /// background, which continues even if the page that asked is closed.
-    pub(super) fn push(self, item: Enqueue) {
+    pub(crate) fn push(self, item: Enqueue) {
         self.insert(item, None);
     }
 
     /// Adds an item before one of the queue's entries, or to the end, as dropping it on the queue
     /// does. While a playlist is open, it goes before the playlist's entry that the queue's entry
     /// stands for.
-    pub(super) fn insert(self, item: Enqueue, next: Option<EntryId>) {
+    pub(crate) fn insert(self, item: Enqueue, next: Option<EntryId>) {
         match self.sidebar_playlist.file() {
             Some(file) => {
                 let next = next.and_then(|id| self.sidebar_playlist.entry(id));

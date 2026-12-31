@@ -6,7 +6,6 @@ use dioxus::{html::geometry::ClientPoint, prelude::*};
 use super::{notices::NoticeList, popup::{Popup, PopupError}};
 use crate::gui::{
     Remote,
-    enqueue::Enqueuer,
     library::{SharedLibrary, loaded, use_query},
     navigation::{LyricsSong, Navigator, View},
     playlists::{
@@ -23,7 +22,7 @@ use crate::gui::{
         kind_label,
         queries::open_in_editor,
     },
-    sidebar_playlist::SidebarPlaylist,
+    sidebar::{enqueue::Enqueuer, playlist::SidebarPlaylist},
 };
 use crate::{
     library::Library,
