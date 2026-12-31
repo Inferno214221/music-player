@@ -264,7 +264,8 @@ Milestones 1 to 8 and 10 to 21 have been approved so far, and all are done. Mile
     - Queries that can read Lists and Sets, by name, through a bridging table.
     - Converting a query to a List or a Set, as those two convert to each other. Lists and Sets can't be converted to queries.
     - Refreshing the library's images when it's rescanned.
-    - The secondary controls in the now-playing panel, those besides previous, play or pause, and next. The details are still to be decided.
+    - The secondary controls in the now-playing panel, those besides previous, play or pause, and next: removing Stop and the embedded cover toggle, and balancing the row of buttons.
+    - Booklet pages: a toggle on the lyrics page that shows an image of the song's page in the booklet, in place of its lyrics.
 
     Lists and Sets in queries:
     - A `playlist_track` table, like `tracklist_track`, with a row for each entry: `playlist`, the List's or Set's name, `position`, from 1, and `track_path` (proposed). A playlist's tracks need no joins: `SELECT track_path FROM playlist_track WHERE playlist = 'Road Trip' ORDER BY position`.
@@ -281,11 +282,24 @@ Milestones 1 to 8 and 10 to 21 have been approved so far, and all are done. Mile
     - A rescan already remakes thumbnails whose images have changed, but the webview keeps showing the images that it has cached, as their URLs stay the same. The URLs will change with each rescan, so that every image shown is read again, including the now-playing cover (proposed).
     - Playlists' and queries' generated images are also remade, if the covers that they're made from have changed (proposed).
 
+    Now-playing panel:
+    - The row of buttons becomes Lyrics, Previous, Play or Pause, Next and the settings toggle, which is balanced without the empty space before it.
+    - The Stop button is removed. Media keys and other media controls can still stop, as MPRIS has it, and stopping twice there still quits (proposed).
+    - The embedded cover toggle is removed, with its setting. The album's cover file is always used for the current track, else the embedded cover, then the placeholder, as by default now, including for the tray icon and media controls (proposed). The settings row is left with Close Library, Rescan and the volume.
+
+    Booklet pages:
+    - A song's booklet page is beside it, with the same name, as a JPG or PNG, such as `02 - Demons.jpg`. With both, the JPG is used, as for other images (proposed). The collection has 16 (2026-12-31), in two albums, all square images of 300 or 544 px, for songs that also have lyrics.
+    - A "Show Booklet Page" toggle, beside the sync toggle, highlighted while it's on. It's disabled for a song without one (proposed).
+    - While it's on, the image takes the place of the lyrics, below the song's details, as large as fits, but no larger than its actual size (proposed). It also works for songs without lyrics.
+    - It stays on as a synced page moves to the next song. A song without a booklet page shows its lyrics (proposed). It's off whenever the page is opened (proposed).
+    - The image is found when the page needs it, as lyrics are, not by the scanner (proposed).
+
     Steps, checking in after each:
     1. Refreshing images on a rescan.
     2. The `playlist_track` table, filled by scans and kept up to date by changes to playlists. Tests.
     3. Converting queries to Lists and Sets. Tests.
-    4. The now-playing panel's secondary controls, once decided.
+    4. The now-playing panel: removing Stop and the embedded cover toggle, and moving Lyrics.
+    5. Booklet pages. Tests.
 23. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
