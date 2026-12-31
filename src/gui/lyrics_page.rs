@@ -28,6 +28,10 @@ use crate::{
 /// each line is on every scroll would lag.
 const CAROUSEL: &str = include_str!("carousel.js");
 
+/// Zooms the booklet page with Control and scrolling, or by pinching. It also runs in the webview, to
+/// keep up with either.
+const BOOKLET_ZOOM: &str = include_str!("booklet.js");
+
 /// What the lyrics page shows for a song.
 struct SongLyrics {
     track: TrackPath,
@@ -288,9 +292,9 @@ fn SongHeader(
     }
 }
 
-/// A song's booklet page, whole, and no larger than its actual size. Selecting it switches to its
-/// actual size, which scrolls both ways, and back. It isn't a [`Page`], so the lyrics are still
-/// scrolled as they were once they're shown again, unless `restart`, as they're then another song's.
+/// A song's booklet page, whole, and no larger than its actual size until it's zoomed, which makes it
+/// scroll both ways. It isn't a [`Page`], so the lyrics are still scrolled as they were once they're
+/// shown again, unless `restart`, as they're then another song's.
 #[component]
 fn BookletImage(page: BookletPage, restart: bool) -> Element {
     let navigator = use_context::<Navigator>();
@@ -299,22 +303,21 @@ fn BookletImage(page: BookletPage, restart: bool) -> Element {
             navigator.scrolled(0.0);
         }
     });
-    let mut actual_size = use_signal(|| false);
     let BookletPage { path, version } = page;
 
     rsx! {
-        div { class: if actual_size() { "booklet actual-size" } else { "booklet" },
-            button {
-                title: if actual_size() { "Fit to the page" } else { "Show at its actual size" },
-                onclick: move |_| actual_size.toggle(),
-                ArtworkImage {
-                    path,
-                    version,
-                    class: "booklet-image",
-                    // A thumbnail's small print couldn't be read.
-                    full_size: true,
-                    fallback: rsx! { span { class: "detail", "Can't show this song's booklet page." } },
-                }
+        div {
+            class: "booklet",
+            onmounted: |_| {
+                document::eval(BOOKLET_ZOOM);
+            },
+            ArtworkImage {
+                path,
+                version,
+                class: "booklet-image",
+                // A thumbnail's small print couldn't be read.
+                full_size: true,
+                fallback: rsx! { span { class: "detail", "Can't show this song's booklet page." } },
             }
         }
     }

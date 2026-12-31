@@ -1590,37 +1590,30 @@ input[type="range"] {
     overflow: hidden;
     /* So that the image can be fitted within it, without its padding. */
     container: booklet / size;
+    /* Pinching is left to booklet.js, rather than zooming the whole interface. */
+    touch-action: pan-x pan-y;
 }
 
-/* Centred by its margins, which leave all of it in reach when it's larger than the page. */
-.booklet > button {
+/* The image, or the message without it. Centred by its margins, which leave all of it in reach when
+   it's larger than the page. */
+.booklet > * {
     flex-shrink: 0;
     margin: auto;
-    padding: 0;
-    cursor: zoom-in;
-}
-
-.booklet > button:hover {
-    background: none;
 }
 
 .booklet-image {
-    display: block;
     max-width: 100cqw;
     max-height: 100cqh;
 }
 
-.booklet.actual-size {
+/* Set by booklet.js, which also sets the image's width. */
+.booklet[data-zoomed] {
     overflow: auto;
     /* Reaching its edge doesn't scroll between a phone's panes. */
     overscroll-behavior: contain;
 }
 
-.booklet.actual-size > button {
-    cursor: zoom-out;
-}
-
-.booklet.actual-size .booklet-image {
+.booklet[data-zoomed] .booklet-image {
     max-width: none;
     max-height: none;
 }
