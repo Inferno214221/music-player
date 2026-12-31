@@ -421,6 +421,11 @@ input[type="range"] {
     font-size: 1em;
 }
 
+.track-info .link {
+    font-size: inherit;
+    cursor: pointer;
+}
+
 /* An icon from the system's theme, drawn in the text colour at the size of the text. */
 .icon {
     display: inline-block;
@@ -1888,6 +1893,11 @@ input[type="range"] {
 
 .app.narrow .sidebar-edge {
     display: none;
+}
+
+/* The pages that they open are hidden. */
+.app.narrow .track-info .link {
+    pointer-events: none;
 }
 
 /* Short: the queue is expanded, so its toggle would have no effect. */

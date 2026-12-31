@@ -12,6 +12,30 @@ use crate::gui::{
 };
 use crate::{audio::Volume, player::{Command, PlayerState}};
 
+/// Opens views from the panel. On phones, that also shows the content area's pane. Cheap to copy.
+#[derive(Clone, Copy)]
+struct ViewOpener {
+    navigator: Navigator,
+    #[cfg(not(desktop))]
+    panes: crate::gui::window::panes::Panes,
+}
+
+impl ViewOpener {
+    fn use_new() -> Self {
+        ViewOpener {
+            navigator: use_context(),
+            #[cfg(not(desktop))]
+            panes: use_context(),
+        }
+    }
+
+    fn open(self, view: View) {
+        self.navigator.open(view);
+        #[cfg(not(desktop))]
+        self.panes.show_content();
+    }
+}
+
 /// The current track and its controls, at the top of the sidebar. While the queue is expanded, it
 /// is a single row, without the lyrics and settings buttons, seek bar or settings.
 #[component]
@@ -58,17 +82,33 @@ fn Cover() -> Element {
     }
 }
 
+/// The current track's title, artist and album, with links to its album artist and album.
 #[component]
 fn TrackInfo() -> Element {
     let Live { state, .. } = use_context();
+    let opener = ViewOpener::use_new();
     let state = state.read();
+    let open = |view: View| move |_: MouseEvent| opener.open(view.clone());
 
     rsx! {
         div { class: "track-info",
             match state.current_track() {
                 Some(track) => rsx! {
                     div { class: "title", "{track.title()}" }
-                    div { class: "detail", "{track.artist_text()} - {track.album().title()}" }
+                    // Spans rather than buttons, which would be cut off whole where they don't fit.
+                    div { class: "detail",
+                        span {
+                            class: "link",
+                            onclick: open(View::Artist(track.artist().dir().clone())),
+                            "{track.artist_text()}"
+                        }
+                        " - "
+                        span {
+                            class: "link",
+                            onclick: open(View::Album(track.album().dir().clone())),
+                            "{track.album().title()}"
+                        }
+                    }
                 },
                 // The empty line keeps the spacing the same as while a track is current.
                 None => rsx! {
@@ -115,23 +155,16 @@ fn Buttons(full: bool, settings_shown: Signal<bool>) -> Element {
     }
 }
 
-/// Opens the lyrics page, synchronised with what is playing. On phones, that also shows the content
-/// area's pane.
+/// Opens the lyrics page, synchronised with what is playing.
 #[component]
 fn LyricsButton() -> Element {
-    let navigator = use_context::<Navigator>();
-    #[cfg(not(desktop))]
-    let panes = use_context::<crate::gui::window::panes::Panes>();
+    let opener = ViewOpener::use_new();
 
     rsx! {
         button {
             class: "side",
             title: "Lyrics",
-            onclick: move |_| {
-                navigator.open(View::Lyrics(LyricsSong::Current));
-                #[cfg(not(desktop))]
-                panes.show_content();
-            },
+            onclick: move |_| opener.open(View::Lyrics(LyricsSong::Current)),
             ThemeIcon { icon: Icon::Lyrics }
         }
     }
