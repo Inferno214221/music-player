@@ -5,7 +5,24 @@ use std::{path::{self, Path, PathBuf}, sync::{Arc, Mutex}};
 use dioxus::{core::spawn_forever, prelude::*};
 
 use super::{LibrarySettings, SharedLibrary, lock};
-use crate::{app_data::{KnownLibrary, Libraries, Settings}, artwork::Thumbnails, gui::{Remote, navigation::Tab, notices::NoticeList, playlists::PlaylistFilter, sorting::SavedSorts}, history::History, library::{Library, ProblemGroup}, player::Command, playlist::PlaylistFile, query::QueryFile, scanned_library::ScannedLibrary, storage};
+use crate::{
+    app_data::{KnownLibrary, Libraries, Settings},
+    artwork::Thumbnails,
+    gui::{
+        Remote,
+        components::notices::NoticeList,
+        navigation::Tab,
+        playlists::PlaylistFilter,
+        sorting::SavedSorts,
+    },
+    history::History,
+    library::{Library, ProblemGroup},
+    player::Command,
+    playlist::PlaylistFile,
+    query::QueryFile,
+    scanned_library::ScannedLibrary,
+    storage,
+};
 
 /// The library that is open, as the interface has it. Cheap to clone.
 #[derive(Clone)]

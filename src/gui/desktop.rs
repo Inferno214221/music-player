@@ -11,7 +11,7 @@ use tokio::sync::mpsc;
 #[cfg(desktop)]
 use tokio::sync::watch;
 
-use super::{Session, notices::NoticeList};
+use super::{Session, components::notices::NoticeList};
 #[cfg(not(desktop))]
 use super::{
     Remote,

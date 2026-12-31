@@ -13,7 +13,7 @@ use super::notices::sentence_case;
 /// It takes focus when it opens, so that Escape reaches it, unless `focused_field` says that one of
 /// its fields takes focus instead.
 #[component]
-pub(super) fn Popup(
+pub(crate) fn Popup(
     title: String,
     oncancel: EventHandler,
     #[props(default)] focused_field: bool,
@@ -24,7 +24,7 @@ pub(super) fn Popup(
     let mut pressed_outside = use_signal(|| false);
     // On Android, Back cancels it, before anything else.
     #[cfg(not(desktop))]
-    super::back::BackStack::use_handler(move |()| oncancel.call(()));
+    crate::gui::back::BackStack::use_handler(move |()| oncancel.call(()));
 
     rsx! {
         div {
@@ -62,7 +62,7 @@ pub(super) fn Popup(
 
 /// Why the last attempt failed, below the popup's fields, if it did.
 #[component]
-pub(super) fn PopupError(error: Option<String>) -> Element {
+pub(crate) fn PopupError(error: Option<String>) -> Element {
     rsx! {
         if let Some(error) = error {
             div { class: "popup-error", {sentence_case(&error)} }
@@ -72,7 +72,7 @@ pub(super) fn PopupError(error: Option<String>) -> Element {
 
 /// Cancel and confirm buttons, at the bottom right of a popup. Confirming submits the popup's form.
 #[component]
-pub(super) fn PopupButtons(confirm: &'static str, oncancel: EventHandler) -> Element {
+pub(crate) fn PopupButtons(confirm: &'static str, oncancel: EventHandler) -> Element {
     rsx! {
         div { class: "popup-buttons",
             button { r#type: "button", class: "action", onclick: move |_| oncancel.call(()), "Cancel" }

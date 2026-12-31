@@ -3,7 +3,7 @@ use tokio::sync::mpsc;
 
 use crate::{library::{ProblemGroup, Subject}, platform::{Notifier, SystemNotifier}, player};
 
-pub(super) use crate::platform::Level;
+pub(crate) use crate::platform::Level;
 
 impl From<&player::Notice> for Level {
     fn from(notice: &player::Notice) -> Self {
@@ -37,11 +37,11 @@ impl Notice {
 
 /// Sends notices to be shown, in the order they were made. Cheap to copy.
 #[derive(Clone, Copy)]
-pub(super) struct NoticeList(CopyValue<mpsc::UnboundedSender<Notice>>);
+pub(crate) struct NoticeList(CopyValue<mpsc::UnboundedSender<Notice>>);
 
 /// Text with its first letter in upper case. Messages are often built from errors, whose text starts
 /// in lower case, as is usual in Rust, but they are shown in sentence case.
-pub(super) fn sentence_case(text: &str) -> String {
+pub(crate) fn sentence_case(text: &str) -> String {
     let mut chars = text.chars();
     match chars.next() {
         Some(first) => first.to_uppercase().chain(chars).collect(),
@@ -51,7 +51,7 @@ pub(super) fn sentence_case(text: &str) -> String {
 
 impl NoticeList {
     /// Starts showing notices, for as long as the component exists.
-    pub(super) fn use_new() -> Self {
+    pub(crate) fn use_new() -> Self {
         use_hook(|| {
             let (sender, mut receiver) = mpsc::unbounded_channel::<Notice>();
             spawn(async move {
@@ -64,7 +64,7 @@ impl NoticeList {
     }
 
     /// Adds a notice, in sentence case.
-    pub(super) fn push(&mut self, level: Level, text: String) {
+    pub(crate) fn push(&mut self, level: Level, text: String) {
         self.send(Notice { level, text: sentence_case(&text), body: None });
     }
 
@@ -75,20 +75,20 @@ impl NoticeList {
         }
     }
 
-    pub(super) fn info(&mut self, text: String) {
+    pub(crate) fn info(&mut self, text: String) {
         self.push(Level::Info, text);
     }
 
-    pub(super) fn warn(&mut self, text: String) {
+    pub(crate) fn warn(&mut self, text: String) {
         self.push(Level::Warning, text);
     }
 
-    pub(super) fn error(&mut self, text: String) {
+    pub(crate) fn error(&mut self, text: String) {
         self.push(Level::Error, text);
     }
 
     /// A warning for each album, artist or the rest that a scan found problems with, listing them.
-    pub(super) fn scan_problems(&mut self, groups: &[ProblemGroup]) {
+    pub(crate) fn scan_problems(&mut self, groups: &[ProblemGroup]) {
         for ProblemGroup { subject, details } in groups {
             let count = match details.len() {
                 1 => "1 problem".to_owned(),

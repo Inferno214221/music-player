@@ -8,15 +8,21 @@ use std::{
 
 use dioxus::prelude::*;
 
-use super::webview::{RequestAsyncResponder, use_asset_handler, window, wry::http::{Response, StatusCode, Uri}};
+use crate::gui::webview::{
+    RequestAsyncResponder,
+    use_asset_handler,
+    window,
+    wry::http::{Response, StatusCode, Uri},
+};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 
-use super::{icons::{Icon, ThemeIcon}, library::LibrarySwitch};
+use super::icons::{Icon, ThemeIcon};
+use crate::gui::library::LibrarySwitch;
 use crate::artwork::{EmbeddedCover, ThumbnailError, ThumbnailSize, Thumbnails};
 
 /// A directory that images are served from, each by its own asset handler.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) enum Source {
+pub(crate) enum Source {
     /// The library's root.
     #[default]
     Library,
@@ -67,7 +73,7 @@ impl Source {
 
 /// Answers requests for images within a source's directory.
 #[derive(Clone)]
-pub(super) struct Artwork {
+pub(crate) struct Artwork {
     source: Source,
     root: Arc<Path>,
     /// Thumbnails of the source's images, if it has them.
@@ -104,7 +110,7 @@ impl Artwork {
     /// Serves images from within `root`, for as long as the calling component exists. With the
     /// library's `thumbnails`, and `root` within the library, a URL that asks for a size, such as
     /// `?size=192`, gets the image's thumbnail.
-    pub(super) fn use_handler(source: Source, root: Arc<Path>, thumbnails: Option<Thumbnails>) {
+    pub(crate) fn use_handler(source: Source, root: Arc<Path>, thumbnails: Option<Thumbnails>) {
         let thumbnails = thumbnails.and_then(|thumbnails| SourceThumbnails::new(thumbnails, &root));
         let artwork = Artwork { source, root, thumbnails };
         use_asset_handler(source.handler(), move |request, responder| {
@@ -113,7 +119,7 @@ impl Artwork {
     }
 
     /// The URL of an image, from its path relative to its source's directory.
-    pub(super) fn url(source: Source, path: &Path) -> String {
+    pub(crate) fn url(source: Source, path: &Path) -> String {
         let mut url = format!("/{}", source.handler());
         for part in path {
             url.push('/');
@@ -244,7 +250,7 @@ impl Fit {
 /// should also have a `version` that changes with it, such as when it was modified, as the webview
 /// would otherwise show the old image from its cache until then.
 #[component]
-pub(super) fn ArtworkImage(
+pub(crate) fn ArtworkImage(
     path: Option<PathBuf>,
     class: &'static str,
     fallback: Option<Element>,

@@ -5,13 +5,15 @@ use dioxus::prelude::*;
 use super::{
     Live,
     Remote,
+    components::{
+        icons::{Icon, IconAction, ThemeIcon},
+        item_menu::{ItemMenu, Remove, Target},
+        notices::NoticeList,
+    },
     enqueue::Enqueuer,
     format_time,
-    icons::{Icon, IconAction, ThemeIcon},
-    item_menu::{ItemMenu, Remove, Target},
     layout::QueueMode,
     library::{DropTarget, LibraryDrag, SharedSettings},
-    notices::NoticeList,
     playlists::{EntryChange, PlaylistEditor, kind_label},
     sidebar_playlist::{Opened, SidebarPlaylist},
 };

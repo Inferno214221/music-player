@@ -5,9 +5,8 @@ use dioxus::prelude::*;
 use super::{
     Live,
     Remote,
-    artwork::{ArtworkImage, Source},
+    components::{artwork::{ArtworkImage, Source}, icons::{Icon, ThemeIcon}},
     format_time,
-    icons::{Icon, ThemeIcon},
     library::LibrarySwitch,
     navigation::{LyricsSong, Navigator, View},
 };

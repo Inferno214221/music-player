@@ -5,7 +5,7 @@ use dioxus::prelude::*;
 
 use super::webview::{LogicalSize, tao::event::{Event, WindowEvent}, use_wry_event_handler, window};
 
-use super::{library::SharedSettings, notices::NoticeList};
+use super::{components::notices::NoticeList, library::SharedSettings};
 use crate::app_data::Settings;
 
 /// How the window is laid out at its size: which breakpoints it is below, and how wide the sidebar

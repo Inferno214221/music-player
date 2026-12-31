@@ -7,7 +7,7 @@ use std::{fs, path::PathBuf};
 
 use dioxus::prelude::*;
 
-use super::webview::{RequestAsyncResponder, use_asset_handler, wry::http::{Response, StatusCode}};
+use crate::gui::webview::{RequestAsyncResponder, use_asset_handler, wry::http::{Response, StatusCode}};
 #[cfg(desktop)]
 use crate::platform::{Icons, SystemIcons};
 
@@ -16,7 +16,7 @@ macro_rules! icons {
     ($($(#[$doc:meta])* $icon:ident => $name:literal, $fallback:literal;)*) => {
         /// An icon that the interface shows.
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-        pub(super) enum Icon {
+        pub(crate) enum Icon {
             $($(#[$doc])* $icon,)*
         }
 
@@ -104,7 +104,7 @@ impl Icon {
     const HANDLER: &str = "icon";
 
     /// Whether it can be shown, which is cheap. Bundled icons always can.
-    pub(super) fn is_available(self) -> bool {
+    pub(crate) fn is_available(self) -> bool {
         #[cfg(desktop)]
         return self.file().is_some();
         #[cfg(not(desktop))]
@@ -126,7 +126,7 @@ impl Icon {
     }
 
     /// Serves icons, for as long as the calling component exists.
-    pub(super) fn use_handler() {
+    pub(crate) fn use_handler() {
         use_asset_handler(Self::HANDLER, |request, responder| {
             let icon = request.uri().path()
                 .strip_prefix(&format!("/{}/", Self::HANDLER))
@@ -162,7 +162,7 @@ impl Icon {
 
 /// An icon, drawn in the text colour at the size of the text, or its fallback without one.
 #[component]
-pub(super) fn ThemeIcon(icon: Icon) -> Element {
+pub(crate) fn ThemeIcon(icon: Icon) -> Element {
     // Looked up here as well as when it's served, so that a missing icon shows its fallback rather
     // than nothing.
     if icon.is_available() {
@@ -175,7 +175,7 @@ pub(super) fn ThemeIcon(icon: Icon) -> Element {
 /// An action shown as its icon, with its name and any description as its tooltip, such as "Save:
 /// save the SQL, then run it". Without the icon, its name is shown instead.
 #[component]
-pub(super) fn IconAction(
+pub(crate) fn IconAction(
     icon: Icon,
     #[props(into)] name: String,
     /// Starts in lower case, as it follows the name.

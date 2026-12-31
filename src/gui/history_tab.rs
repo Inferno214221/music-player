@@ -4,12 +4,10 @@ use dioxus::prelude::*;
 
 use super::{
     Live,
-    artwork::ArtworkImage,
+    components::{artwork::ArtworkImage, item_menu::ItemMenu, notices::NoticeList},
     enqueue::Enqueuer,
-    item_menu::ItemMenu,
     library::{LibraryDrag, SharedLibrary},
     navigation::{Navigator, Page, View},
-    notices::NoticeList,
 };
 use crate::{
     history::{HistoryPage, PlayId, Played},

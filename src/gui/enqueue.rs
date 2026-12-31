@@ -2,9 +2,8 @@ use dioxus::{core::spawn_forever, prelude::*};
 
 use super::{
     Remote,
-    item_menu::{Target, added_text},
+    components::{item_menu::{Target, added_text}, notices::NoticeList},
     library::SharedLibrary,
-    notices::NoticeList,
     playlists::PlaylistChanges,
     sidebar_playlist::SidebarPlaylist,
 };

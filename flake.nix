@@ -138,7 +138,7 @@
           CC_aarch64_linux_android = androidClang;
           AR_aarch64_linux_android = "${androidNdkBin}/llvm-ar";
           CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = androidClang;
-          # The icons that the app bundles, from `src/gui/icons.rs`.
+          # The icons that the app bundles, from `src/gui/components/icons.rs`.
           PAPIRUS_SYMBOLIC = papirusSymbolic;
         };
         # Commands for Android, which are the flake's apps, and are in the Android shell. Each sets up

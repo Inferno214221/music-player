@@ -3,14 +3,13 @@
 
 use dioxus::{html::geometry::ClientPoint, prelude::*};
 
-use super::{
+use super::{notices::NoticeList, popup::{Popup, PopupError}};
+use crate::gui::{
     Remote,
     enqueue::Enqueuer,
     library::{SharedLibrary, loaded, use_query},
     navigation::{LyricsSong, Navigator, View},
-    notices::NoticeList,
     playlists::{DeletePopup, EntryChange, Image, NamePopup, NewKind, PlaylistChanges, PlaylistEditor, PlaylistImage, SavedFile, count, kind_label},
-    popup::{Popup, PopupError},
     queries::open_in_editor,
     sidebar_playlist::SidebarPlaylist,
 };
@@ -25,7 +24,7 @@ use crate::{
 
 /// What a menu or the popup acts on.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Target {
+pub(crate) enum Target {
     /// An item that yields tracks, which are read from the library when they are added.
     Item(Enqueue),
     /// A queue entry, which is queued again as its item, but adds the tracks that it holds, in
@@ -37,7 +36,7 @@ pub(super) enum Target {
 
 impl Target {
     /// A queue entry, as it is now.
-    pub(super) fn entry(entry: &Entry) -> Self {
+    pub(crate) fn entry(entry: &Entry) -> Self {
         Target::Entry {
             item: entry.item().clone(),
             tracks: entry.tracks().iter().map(|track| track.path().clone()).collect(),
@@ -65,7 +64,7 @@ impl Target {
 
     /// The tracks to add, read from the library if they aren't held. Tracks that aren't in the
     /// library, such as a playlist's missing entries, are left out.
-    pub(super) fn into_tracks(self, library: &mut Library) -> Result<Vec<TrackPath>, storage::Error> {
+    pub(crate) fn into_tracks(self, library: &mut Library) -> Result<Vec<TrackPath>, storage::Error> {
         match self {
             Target::Item(item) => {
                 let tracks = item.resolve(library)?.tracks;
@@ -80,7 +79,7 @@ impl Target {
 /// removed from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[expect(clippy::enum_variant_names, reason = "each reads as where it's removed from")]
-pub(super) enum Remove {
+pub(crate) enum Remove {
     FromQueue(EntryId),
     /// One of an entry's tracks, by its index and path, leaving the rest as the same entry.
     FromEntry(EntryId, usize, TrackPath),
@@ -89,7 +88,7 @@ pub(super) enum Remove {
 
 impl Remove {
     /// What removing it is called, in title case.
-    pub(super) fn title(&self) -> &'static str {
+    pub(crate) fn title(&self) -> &'static str {
         match self {
             Remove::FromQueue(_) | Remove::FromEntry(..) => "Remove from Queue",
             Remove::FromPlaylist(..) => "Remove from Playlist",
@@ -97,7 +96,7 @@ impl Remove {
     }
 
     /// Removes it, from the queue or in the background from the playlist.
-    pub(super) fn apply(self, remote: Remote, editor: PlaylistEditor) {
+    pub(crate) fn apply(self, remote: Remote, editor: PlaylistEditor) {
         match self {
             Remove::FromQueue(id) => remote.send(Command::Remove(id)),
             Remove::FromEntry(id, index, path) => remote.send(Command::RemoveTrack(id, index, path)),
@@ -117,7 +116,7 @@ struct OpenMenu {
 
 /// Opens the menu, and the popups that it leads to. Cheap to copy.
 #[derive(Clone, Copy)]
-pub(super) struct ItemMenu {
+pub(crate) struct ItemMenu {
     menu: Signal<Option<OpenMenu>>,
     adding: Signal<Option<Target>>,
     /// A playlist or query to confirm deleting, with its name.
@@ -125,18 +124,18 @@ pub(super) struct ItemMenu {
 }
 
 impl ItemMenu {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         ItemMenu { menu: Signal::new(None), adding: Signal::new(None), deleting: Signal::new(None) }
     }
 
     /// Opens the menu for `target` where the pointer is, for an `oncontextmenu` event. The event
     /// goes no further, so that a row's menu isn't replaced by the menu of what contains it.
-    pub(super) fn open(self, event: MouseEvent, target: Target) {
+    pub(crate) fn open(self, event: MouseEvent, target: Target) {
         self.open_removable(event, target, None);
     }
 
     /// Opens the menu, with an entry that removes the item from what shows it.
-    pub(super) fn open_removable(mut self, event: MouseEvent, target: Target, remove: Option<Remove>) {
+    pub(crate) fn open_removable(mut self, event: MouseEvent, target: Target, remove: Option<Remove>) {
         event.prevent_default();
         event.stop_propagation();
         let point = event.client_coordinates();
@@ -144,18 +143,18 @@ impl ItemMenu {
     }
 
     /// An `oncontextmenu` handler that opens the menu for an item.
-    pub(super) fn opener(self, item: Enqueue) -> impl FnMut(MouseEvent) + 'static {
+    pub(crate) fn opener(self, item: Enqueue) -> impl FnMut(MouseEvent) + 'static {
         move |event| self.open(event, Target::Item(item.clone()))
     }
 
     /// An `oncontextmenu` handler that opens the menu for an item, which can be removed from what
     /// shows it.
-    pub(super) fn removable_opener(self, item: Enqueue, remove: Remove) -> impl FnMut(MouseEvent) + 'static {
+    pub(crate) fn removable_opener(self, item: Enqueue, remove: Remove) -> impl FnMut(MouseEvent) + 'static {
         move |event| self.open_removable(event, Target::Item(item.clone()), Some(remove.clone()))
     }
 
     /// Opens the popup for adding tracks to a playlist, such as to save the queue.
-    pub(super) fn add_to_playlist(mut self, target: Target) {
+    pub(crate) fn add_to_playlist(mut self, target: Target) {
         self.adding.set(Some(target));
     }
 
@@ -167,7 +166,7 @@ impl ItemMenu {
 
 /// Whichever of the menu and its popups is open.
 #[component]
-pub(super) fn ItemMenus() -> Element {
+pub(crate) fn ItemMenus() -> Element {
     let ItemMenu { mut menu, mut adding, mut deleting } = use_context();
 
     rsx! {
@@ -206,9 +205,9 @@ fn Menu(open: OpenMenu, onclose: EventHandler) -> Element {
     let library = use_context::<SharedLibrary>();
     let notices = use_context::<NoticeList>();
     #[cfg(not(desktop))]
-    let panes = use_context::<super::panes::Panes>();
+    let panes = use_context::<crate::gui::panes::Panes>();
     #[cfg(not(desktop))]
-    super::back::BackStack::use_handler(move |()| onclose.call(()));
+    crate::gui::back::BackStack::use_handler(move |()| onclose.call(()));
     // Where the item was first dragged over the menu.
     let mut dragged_from = use_hook(|| CopyValue::new(None::<ClientPoint>));
     let OpenMenu { x, y, target, remove } = open;
@@ -472,7 +471,7 @@ impl Destination {
 }
 
 /// Says what adding tracks did, given how many there were. `None` if there weren't any.
-pub(super) fn added_text(added: Option<(Added, usize)>) -> String {
+pub(crate) fn added_text(added: Option<(Added, usize)>) -> String {
     match added {
         None => "nothing was added, because there are no tracks".to_owned(),
         Some((Added { name, count: 0 }, _)) => format!("{name} already has every one of those tracks"),

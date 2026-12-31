@@ -15,7 +15,7 @@ use tokio::sync::watch;
 
 use self::images::ImageMaker;
 pub(super) use self::{drag::{DropTarget, LibraryDrag}, selection::LibrarySelection, switch::{LibrarySession, LibrarySwitch}};
-use super::notices::{NoticeList, sentence_case};
+use super::components::notices::{NoticeList, sentence_case};
 use crate::{app_data::Settings, history::History, library::Library, playlist::PlaylistError, storage};
 
 #[derive(Debug, Display, Error, From)]

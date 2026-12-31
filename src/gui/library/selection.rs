@@ -6,12 +6,12 @@ use dioxus::prelude::*;
 
 use super::LibrarySwitch;
 #[cfg(desktop)]
-use crate::gui::icons::ThemeIcon;
+use crate::gui::components::icons::ThemeIcon;
 #[cfg(not(desktop))]
 use crate::platform::{Pickers, SystemPickers};
 use crate::{
     app_data::KnownLibrary,
-    gui::{icons::{Icon, IconAction}, popup::{Popup, PopupButtons, PopupError}},
+    gui::components::{icons::{Icon, IconAction}, popup::{Popup, PopupButtons, PopupError}},
 };
 
 /// A popup over the screen, for one of its libraries.

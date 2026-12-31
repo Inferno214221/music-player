@@ -6,14 +6,16 @@ use dioxus::prelude::*;
 
 use super::{
     TrackSummary,
-    artwork::ArtworkImage,
+    components::{
+        artwork::ArtworkImage,
+        icons::{Icon, IconAction, ThemeIcon},
+        item_menu::{ItemMenu, Remove},
+        notices::NoticeList,
+    },
     enqueue::Enqueuer,
     format_time,
-    icons::{Icon, IconAction, ThemeIcon},
-    item_menu::{ItemMenu, Remove},
     library::{LibraryDrag, SharedLibrary, loaded, use_query},
     navigation::{Navigator, Page, View},
-    notices::NoticeList,
     pages::{BackButton, EnqueueButtons, several_discs, track_number},
     playlists::{ConvertToSetPopup, DeletePopup, EntryChange, Image, ImagePicker, KindChoice, NewKind, PlaylistChanges, PlaylistEditor, RenamePopup, SavedFile, kind_label},
     sidebar_playlist::SidebarPlaylist,

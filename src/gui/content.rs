@@ -1,12 +1,12 @@
 use dioxus::prelude::*;
 
 use super::{
+    components::notices::NoticeList,
     grids::{AlbumGrid, ArtistGrid},
     history_tab::HistoryTab,
     library::LibrarySettings,
     lyrics_page::LyricsPage,
     navigation::{Navigator, Tab, View},
-    notices::NoticeList,
     pages::{AlbumPage, ArtistPage, ArtistSongsPage},
     playlist_page::PlaylistPage,
     playlists::{PlaylistFilterControls, PlaylistGrid},

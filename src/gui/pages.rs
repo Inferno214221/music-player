@@ -4,13 +4,15 @@ use diesel::QueryResult;
 use dioxus::prelude::*;
 
 use super::{
-    artwork::ArtworkImage,
-    enqueue::Enqueuer,
     TrackSummary,
+    components::{
+        artwork::ArtworkImage,
+        icons::{Icon, IconAction, ThemeIcon},
+        item_menu::{ItemMenu, Target},
+    },
+    enqueue::Enqueuer,
     format_time,
     grids::AlbumTile,
-    icons::{Icon, IconAction, ThemeIcon},
-    item_menu::{ItemMenu, Target},
     library::{LibraryDrag, loaded, use_query},
     navigation::{Navigator, Page, View},
     sorting::Sorts,

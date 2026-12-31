@@ -8,15 +8,17 @@ use dioxus::{core::spawn_forever, prelude::*};
 use super::{
     TrackSummary,
     WindowFocus,
-    artwork::ArtworkImage,
+    components::{
+        artwork::ArtworkImage,
+        icons::{Icon, IconAction},
+        item_menu::ItemMenu,
+        notices::{NoticeList, sentence_case},
+    },
     enqueue::Enqueuer,
     format_time,
     grids::{AlbumTile, ArtistTile},
-    icons::{Icon, IconAction},
-    item_menu::ItemMenu,
     library::{LibraryDrag, SharedLibrary, loaded, use_query},
     navigation::{Navigator, Page, View},
-    notices::{NoticeList, sentence_case},
     pages::{BackButton, EnqueueButtons},
     playlists::{ConvertQueryPopup, DeletePopup, Image, ImagePicker, KindChoice, NewKind, PlaylistChanges, RenamePopup, SavedFile},
 };

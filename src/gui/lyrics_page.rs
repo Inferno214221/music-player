@@ -6,12 +6,14 @@ use dioxus::prelude::*;
 use super::{
     Live,
     WindowFocus,
-    artwork::ArtworkImage,
+    components::{
+        artwork::ArtworkImage,
+        icons::{Icon, IconAction},
+        notices::{NoticeList, sentence_case},
+    },
     enqueue::Enqueuer,
-    icons::{Icon, IconAction},
     library::{loaded, use_query},
     navigation::{LyricsSong, Navigator, Page, View},
-    notices::{NoticeList, sentence_case},
     pages::{BackButton, Backdrop},
 };
 use crate::{

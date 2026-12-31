@@ -7,7 +7,13 @@ use std::rc::Rc;
 
 use dioxus::{core::spawn_forever, prelude::*};
 
-use super::{back::BackStack, layout::QueueMode, library::SharedSettings, navigation::Navigator, notices::NoticeList};
+use super::{
+    back::BackStack,
+    components::notices::NoticeList,
+    layout::QueueMode,
+    library::SharedSettings,
+    navigation::Navigator,
+};
 use crate::app_data::Settings;
 
 /// The pane that fills the screen.

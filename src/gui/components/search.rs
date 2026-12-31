@@ -4,11 +4,11 @@ use dioxus::prelude::*;
 
 #[cfg(not(desktop))]
 use super::icons::{Icon, ThemeIcon};
-use super::navigation::Navigator;
+use crate::gui::navigation::Navigator;
 
 /// Text that a grid's titles are searched for, ignoring case. Empty, it matches every title.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct Search {
+pub(crate) struct Search {
     /// As it was typed, to show in the field.
     text: String,
     /// Lowercase, to compare with titles.
@@ -27,38 +27,38 @@ impl Search {
         search
     }
 
-    pub(super) fn set_text(&mut self, text: String) {
+    pub(crate) fn set_text(&mut self, text: String) {
         self.lowercase = text.trim().to_lowercase();
         self.text = text;
     }
 
-    pub(super) fn text(&self) -> &str {
+    pub(crate) fn text(&self) -> &str {
         &self.text
     }
 
     /// Whether anything is being searched for, ignoring spaces at either end.
-    pub(super) fn is_active(&self) -> bool {
+    pub(crate) fn is_active(&self) -> bool {
         !self.lowercase.is_empty()
     }
 
     /// Whether a title contains the text, ignoring case.
-    pub(super) fn matches(&self, title: &str) -> bool {
+    pub(crate) fn matches(&self, title: &str) -> bool {
         !self.is_active() || title.to_lowercase().contains(&self.lowercase)
     }
 
     /// Shown when a grid has nothing that matches, of `things`, such as "albums".
-    pub(super) fn empty(&self, things: &str) -> String {
+    pub(crate) fn empty(&self, things: &str) -> String {
         format!("No {things} match \u{201c}{}\u{201d}.", self.text.trim())
     }
 
     #[cfg(not(desktop))]
-    pub(super) fn is_open(&self) -> bool {
+    pub(crate) fn is_open(&self) -> bool {
         self.open
     }
 
     /// Shows the field, empty, or hides it, searching for nothing again.
     #[cfg(not(desktop))]
-    pub(super) fn toggled(&self) -> Self {
+    pub(crate) fn toggled(&self) -> Self {
         Search { open: !self.open, ..Search::default() }
     }
 }
@@ -66,7 +66,7 @@ impl Search {
 /// Searches the open tab's grid. On desktops, it's always shown. On phones, a button shows and
 /// hides it. Navigating clears it, and hides it again.
 #[component]
-pub(super) fn SearchControls() -> Element {
+pub(crate) fn SearchControls() -> Element {
     #[cfg(desktop)]
     return rsx! { SearchField {} };
 

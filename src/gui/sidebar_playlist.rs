@@ -6,7 +6,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use dioxus::{core::spawn_forever, prelude::*};
 
-use super::{Remote, library::SharedLibrary, notices::NoticeList};
+use super::{Remote, components::notices::NoticeList, library::SharedLibrary};
 use crate::{
     library::Library,
     player::Command,

@@ -2,7 +2,10 @@
 
 use dioxus::prelude::*;
 
-use super::{icons::{Icon, ThemeIcon}, library::LibrarySettings, notices::NoticeList, search::SearchControls};
+use super::{
+    components::{icons::{Icon, ThemeIcon}, notices::NoticeList, search::SearchControls},
+    library::LibrarySettings,
+};
 use crate::{
     app_data::Settings,
     library::{AlbumKey, ArtistKey, SortBy, SortKey, Sorting},

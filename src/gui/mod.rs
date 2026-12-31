@@ -1,31 +1,26 @@
 //! The desktop interface, which sends commands to the player core and shows its state.
 
-mod artwork;
 #[cfg(not(desktop))]
 mod back;
+mod components;
 mod content;
 mod desktop;
 mod enqueue;
 mod grids;
-mod icons;
 mod history_tab;
-mod item_menu;
 mod layout;
 mod library;
 mod lyrics_page;
 mod navigation;
-mod notices;
 mod now_playing;
 mod pages;
 #[cfg(not(desktop))]
 mod panes;
 mod playlist_page;
 mod playlists;
-mod popup;
 mod queries;
 mod queue_list;
 mod sidebar_playlist;
-mod search;
 mod sorting;
 #[cfg(desktop)]
 mod window_geometry;
@@ -54,7 +49,24 @@ use crate::{
     storage,
 };
 
-use self::{artwork::{Artwork, Source}, content::Content, enqueue::Enqueuer, item_menu::{ItemMenu, ItemMenus}, layout::{QueueMode, SavedLayout, SidebarWidth, WindowFit}, library::{LibraryDrag, LibrarySelection, LibrarySession, LibrarySwitch, SharedSettings}, navigation::Navigator, playlists::{PlaylistChanges, PlaylistsTab}, sidebar_playlist::SidebarPlaylist, notices::{Level, NoticeList}, now_playing::NowPlaying, queue_list::QueueList, sorting::Sorts};
+use self::{
+    components::{
+        artwork::{Artwork, Source},
+        icons::Icon,
+        item_menu::{ItemMenu, ItemMenus},
+        notices::{Level, NoticeList},
+    },
+    content::Content,
+    enqueue::Enqueuer,
+    layout::{QueueMode, SavedLayout, SidebarWidth, WindowFit},
+    library::{LibraryDrag, LibrarySelection, LibrarySession, LibrarySwitch, SharedSettings},
+    navigation::Navigator,
+    now_playing::NowPlaying,
+    playlists::{PlaylistChanges, PlaylistsTab},
+    queue_list::QueueList,
+    sidebar_playlist::SidebarPlaylist,
+    sorting::Sorts,
+};
 #[cfg(desktop)]
 use self::window_geometry::{WindowGeometry, WindowTracker};
 
@@ -276,7 +288,7 @@ fn use_watch<T: Clone + 'static>(receiver: impl FnOnce() -> watch::Receiver<T>) 
 #[component]
 fn App() -> Element {
     let session = use_context::<Session>();
-    icons::Icon::use_handler();
+    Icon::use_handler();
     #[cfg(desktop)]
     {
         use_devtools_shortcut();

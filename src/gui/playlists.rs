@@ -7,14 +7,16 @@ use dioxus::{core::spawn_forever, prelude::*};
 use tokio::sync::watch;
 
 use super::{
-    artwork::{ArtworkImage, Source},
-    icons::{Icon, ThemeIcon},
-    item_menu::ItemMenu,
+    components::{
+        artwork::{ArtworkImage, Source},
+        icons::{Icon, ThemeIcon},
+        item_menu::ItemMenu,
+        notices::NoticeList,
+        popup::{Popup, PopupButtons, PopupError},
+        search::SearchControls,
+    },
     library::{LibraryDrag, LibrarySettings, SharedLibrary, loaded, use_query},
     navigation::{Navigator, Page, View},
-    notices::NoticeList,
-    popup::{Popup, PopupButtons, PopupError},
-    search::SearchControls,
     sidebar_playlist::SidebarPlaylist,
 };
 use crate::{

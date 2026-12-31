@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use dioxus::{html::geometry::PixelsVector2D, prelude::*};
 
-use super::{library::LibrarySettings, notices::NoticeList, search::Search};
+use super::{components::{notices::NoticeList, search::Search}, library::LibrarySettings};
 use crate::{app_data::Settings, model::{AlbumDir, ArtistDir, TrackPath}, playlist::PlaylistFile, query::QueryFile};
 
 /// A top-level page, chosen from the tabs.

@@ -3,8 +3,7 @@
 use dioxus::prelude::*;
 
 use super::{
-    artwork::ArtworkImage,
-    item_menu::ItemMenu,
+    components::{artwork::ArtworkImage, item_menu::ItemMenu},
     library::{LibraryDrag, loaded, use_query},
     navigation::{Navigator, Page, View},
     sorting::Sorts,

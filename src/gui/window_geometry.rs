@@ -21,7 +21,7 @@ use super::webview::{
 
 use crate::app_data::Settings;
 
-use super::{library::SharedSettings, notices::NoticeList};
+use super::{components::notices::NoticeList, library::SharedSettings};
 
 /// Where the window is and how big it is when it isn't maximised, and whether it is.
 #[derive(Debug, Clone, Copy, PartialEq)]
