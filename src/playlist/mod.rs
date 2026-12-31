@@ -346,10 +346,16 @@ impl PlaylistFile {
             self.image_beside(data_dir).rename(renamed.as_str())?;
             fs::rename(self.path(data_dir), renamed.path(data_dir))?;
         }
-        match playlist {
+        let old_name = playlist.name().clone();
+        let is_same = old_name == name;
+        let file = match playlist {
             AnyPlaylist::List(mut list) => list.rename_and_write(name, library),
             AnyPlaylist::Set(mut set) => set.rename_and_write(name, library),
+        }?;
+        if !is_same {
+            Self::forget_tracks(&old_name, library);
         }
+        Ok(file)
     }
 
     /// Makes the playlist a List or a Set, keeping its name, file and image. As a Set, its entries
@@ -460,9 +466,13 @@ impl PlaylistFile {
     }
 
     /// Removes the playlist's file and images, permanently.
-    pub fn delete(&self, data_dir: &Path) -> io::Result<()> {
+    pub fn delete(&self, library: &mut Library) -> io::Result<()> {
+        let data_dir = library.data_dir();
+        let Listed { name, .. } = self.clone().list(data_dir);
         self.image_beside(data_dir).remove_all()?;
-        fs::remove_file(self.path(data_dir))
+        fs::remove_file(self.path(data_dir))?;
+        Self::forget_tracks(&name, library);
+        Ok(())
     }
 
     fn image_beside(&self, data_dir: &Path) -> ImageBeside<'_> {
@@ -482,27 +492,56 @@ impl PlaylistFile {
     /// Removes the playlist's image, asking for one generated from its covers in its place.
     pub fn remove_image(&self, library: &mut Library) -> Result<(), PlaylistError> {
         self.image_beside(library.data_dir()).remove()?;
-        self.refresh_image(library);
+        match self.read(library) {
+            Ok((playlist, _)) => self.request_image(playlist.kind(), playlist.entries(), library),
+            Err(error) => eprintln!("can't read {self} for its image: {error}"),
+        }
         Ok(())
     }
 
-    /// Asks for the generated image of every playlist without a chosen one, in case their covers
-    /// have changed, such as after a scan.
-    pub(crate) fn refresh_images(library: &mut Library) -> io::Result<()> {
-        for file in Self::files(library.data_dir())? {
+    /// Reads every playlist after a scan, which removed their rows from the library's database, to
+    /// write them again. Asks for the generated image of each without a chosen one too, in case its
+    /// covers have changed. Any that can't be read are reported and left out.
+    ///
+    /// Only files written by hand can share a name, of which only the first, by file name, has rows.
+    pub(crate) fn refresh_all(library: &mut Library) -> io::Result<()> {
+        let mut files = Self::files(library.data_dir())?;
+        files.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+        let mut names = HashSet::new();
+        for file in files {
+            let playlist = match file.read(library) {
+                Ok((playlist, _)) => playlist,
+                Err(error) => {
+                    eprintln!("can't read the playlist {file}: {error}");
+                    continue;
+                },
+            };
+            if names.insert(playlist.name().clone()) {
+                Self::record_tracks(playlist.name(), playlist.entries(), library);
+            } else {
+                eprintln!("queries can't read the playlist {file}, as another is also called {}", playlist.name());
+            }
             if file.image(library.data_dir()).is_none() {
-                file.refresh_image(library);
+                file.request_image(playlist.kind(), playlist.entries(), library);
             }
         }
         Ok(())
     }
 
-    /// Reads the playlist to ask for its generated image. If it can't be read, it is reported, and
-    /// none is.
-    fn refresh_image(&self, library: &mut Library) {
-        match self.read(library) {
-            Ok((playlist, _)) => self.request_image(playlist.kind(), playlist.entries(), library),
-            Err(error) => eprintln!("can't read {self} for its image: {error}"),
+    /// Writes a playlist's rows in the library's database, for queries to read, replacing any that
+    /// it had. The file is what is kept, so a failure is only reported, and lasts until the next
+    /// scan.
+    fn record_tracks(name: &PlaylistName, entries: &[TrackPath], library: &mut Database) {
+        if let Err(error) = library.set_playlist_tracks(name.as_str(), entries) {
+            eprintln!("can't record the tracks of the playlist {name}: {error}");
+        }
+    }
+
+    /// Removes a playlist's rows from the library's database, as [`Self::record_tracks`] writes
+    /// them.
+    fn forget_tracks(name: &PlaylistName, library: &mut Database) {
+        if let Err(error) = library.remove_playlist_tracks(name.as_str()) {
+            eprintln!("can't forget the tracks of the playlist {name}: {error}");
         }
     }
 
@@ -720,6 +759,7 @@ impl<K: Kind> Playlist<K> {
         let temporary = dir.join(format!(".{file}.m3u.new"));
         fs::write(&temporary, text)?;
         fs::rename(&temporary, file.path(library.data_dir()))?;
+        PlaylistFile::record_tracks(&self.name, &self.entries, library);
         Ok(())
     }
 

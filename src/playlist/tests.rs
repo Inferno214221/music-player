@@ -1,7 +1,7 @@
 use std::fs;
 
 use super::{Added, AnyPlaylist, EntryRef, List, Listed, NameError, NameOwner, Playlist, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Removal, Set, UnknownType};
-use crate::{artwork::CoverGrid, fixture::Fixture, library::Library, model::TrackPath, queue::{Enqueue, Entry, Warning}};
+use crate::{artwork::CoverGrid, fixture::Fixture, library::Library, model::TrackPath, query::Rows, queue::{Enqueue, Entry, Warning}};
 
 /// Artists Alpha (`A/X/1` and `A/X/2`) and Beta (`B/Y/1`), in that library order.
 fn library() -> (Fixture, Library) {
@@ -317,7 +317,7 @@ fn images_are_replaced_and_removed_with_their_playlists() {
     assert_eq!(files_in(&library), ["Mix.m3u"]);
     let data_dir = library.data_dir();
     file.set_image(data_dir, &source).unwrap();
-    file.delete(data_dir).unwrap();
+    file.delete(&mut library).unwrap();
     assert_eq!(files_in(&library), Vec::<String>::new());
 }
 
@@ -359,7 +359,7 @@ fn generated_images_give_way_to_chosen_ones_and_move_with_their_playlists() {
     assert_eq!(files_in(&library), ["Road Trip.m3u"]);
 
     file.generate_image(data_dir, &grid, root).unwrap();
-    file.delete(data_dir).unwrap();
+    file.delete(&mut library).unwrap();
     assert_eq!(files_in(&library), Vec::<String>::new());
 }
 
@@ -455,6 +455,82 @@ fn removing_a_chosen_image_asks_for_a_generated_one() {
     assert_eq!(files_in(&library), ["List.generated.jpg", "List.m3u"]);
 }
 
+/// A playlist's tracks, in order, as a query reads them.
+fn queried(name: &str, library: &mut Library) -> Vec<String> {
+    let sql = format!("SELECT track_path FROM playlist_track WHERE playlist = '{name}' ORDER BY position");
+    match library.run_query(&sql).unwrap() {
+        Rows::Empty => Vec::new(),
+        Rows::Tracks(paths) => paths.iter().map(TrackPath::to_string).collect(),
+        rows => panic!("{rows:?} aren't tracks"),
+    }
+}
+
+#[test]
+fn queries_read_playlists_as_they_change() {
+    let (_fixture, mut library) = library();
+    let list = Playlist::<List>::create(name("Road: Trip"), &mut library).unwrap();
+    let other = Playlist::<Set>::new(name("Other"), paths(&["B/Y/1.flac", "A/X/1.flac"])).write(&mut library).unwrap();
+    assert_eq!(queried("Road: Trip", &mut library), Vec::<String>::new());
+
+    // Missing entries are left out, without leaving gaps in the positions.
+    list.add(paths(&["B/Y/1.flac", "Z/missing.flac", "A/X/2.flac", "B/Y/1.flac"]), &mut library).unwrap();
+    assert_eq!(queried("Road: Trip", &mut library), ["B/Y/1.flac", "A/X/2.flac", "B/Y/1.flac"]);
+    let second = "SELECT track_path FROM playlist_track WHERE playlist = 'Road: Trip' AND position = 2";
+    assert_eq!(library.run_query(second).unwrap(), Rows::Tracks(paths(&["A/X/2.flac"])));
+
+    list.move_entry(
+        &EntryRef { index: 2, path: "A/X/2.flac".into() },
+        &EntryRef { index: 0, path: "B/Y/1.flac".into() },
+        &mut library,
+    ).unwrap();
+    assert_eq!(queried("Road: Trip", &mut library), ["A/X/2.flac", "B/Y/1.flac", "B/Y/1.flac"]);
+    list.convert(PlaylistKind::Set, &mut library).unwrap();
+    assert_eq!(queried("Road: Trip", &mut library), ["A/X/2.flac", "B/Y/1.flac"]);
+    list.remove(&Removal::Album("A/X".into()), &mut library).unwrap();
+    assert_eq!(queried("Road: Trip", &mut library), ["B/Y/1.flac"]);
+
+    // Only the name changes, not the file's.
+    let renamed = list.rename(name("Road? Trip"), &mut library).unwrap();
+    assert_eq!(renamed, list);
+    assert_eq!(queried("Road: Trip", &mut library), Vec::<String>::new());
+    assert_eq!(queried("Road? Trip", &mut library), ["B/Y/1.flac"]);
+    let renamed = renamed.rename(name("Road? Trip"), &mut library).unwrap();
+    assert_eq!(queried("Road? Trip", &mut library), ["B/Y/1.flac"]);
+
+    renamed.delete(&mut library).unwrap();
+    assert_eq!(queried("Road? Trip", &mut library), Vec::<String>::new());
+    // The other was never affected.
+    assert_eq!(queried("Other", &mut library), ["A/X/1.flac", "B/Y/1.flac"]);
+    other.delete(&mut library).unwrap();
+    assert_eq!(library.run_query("SELECT track_path FROM playlist_track").unwrap(), Rows::Empty);
+}
+
+#[test]
+fn scans_read_playlists_for_queries() {
+    let (fixture, mut library) = library();
+    write_by_hand(&library, "Set", "#PLAYLISTTYPE:Set\nB/Y/1.flac\nA/X/2.flac\nA/X/1.flac\n");
+    write_by_hand(&library, "By Hand", "#PLAYLIST:Mix\nB/Y/1.flac\nA/X/1.flac\n");
+    // One of the same name, whose file is later, is left out.
+    write_by_hand(&library, "Mix", "A/X/2.flac\n");
+    // One that isn't UTF-8 doesn't stop the rest.
+    fs::write(PlaylistFile::dir(library.data_dir()).join("Broken.m3u"), b"\xff\xfe").unwrap();
+    assert_eq!(queried("Set", &mut library), Vec::<String>::new());
+
+    library.rescan().unwrap();
+    assert_eq!(queried("Set", &mut library), ["A/X/1.flac", "A/X/2.flac", "B/Y/1.flac"]);
+    assert_eq!(queried("Mix", &mut library), ["B/Y/1.flac", "A/X/1.flac"]);
+
+    // A track that has gone leaves, and one that is back returns.
+    let track = fixture.music.path().join("A/X/1.flac");
+    let contents = fs::read(&track).unwrap();
+    fs::remove_file(&track).unwrap();
+    library.rescan().unwrap();
+    assert_eq!(queried("Mix", &mut library), ["B/Y/1.flac"]);
+    fs::write(&track, contents).unwrap();
+    library.rescan().unwrap();
+    assert_eq!(queried("Mix", &mut library), ["B/Y/1.flac", "A/X/1.flac"]);
+}
+
 #[test]
 fn scans_ask_for_images_again_which_change_with_their_covers() {
     let (fixture, mut library) = library_with_covers();
@@ -491,7 +567,7 @@ fn images_are_not_made_for_playlists_renamed_or_deleted_since() {
 
     renamed.add(paths(&["C/Z/1.flac"]), &mut library).unwrap();
     let requests = library.take_image_requests();
-    renamed.delete(library.data_dir()).unwrap();
+    renamed.delete(&mut library).unwrap();
     requests.make(library.root());
     assert_eq!(files_in(&library), Vec::<String>::new());
 }

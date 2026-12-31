@@ -96,18 +96,19 @@ impl Library {
         &self.thumbnails
     }
 
-    /// Rebuilds the database from the library's files, removes stale thumbnails, and asks for the
-    /// generated images of playlists and queries, which are only made again if their covers have
-    /// changed. If the root can't be read, the database is left as it was.
+    /// Rebuilds the database from the library's files and playlists, removes stale thumbnails, and
+    /// asks for the generated images of playlists and queries, which are only made again if their
+    /// covers have changed. If the root can't be read, the database is left as it was.
     pub fn rescan(&mut self) -> Result<ScanReport, Error> {
         let scan = Scan::run(&self.root)?;
         self.database.replace(&scan)?;
-        // Nothing depends on images, so the scan goes on without them.
+        // The library can be used without the rest, so the scan goes on if any of it fails.
         if let Err(error) = self.thumbnails.remove_stale() {
             eprintln!("can't remove stale thumbnails: {error}");
         }
-        if let Err(error) = PlaylistFile::refresh_images(self) {
-            eprintln!("can't list the playlists for their images: {error}");
+        // Before the queries, which can read the playlists.
+        if let Err(error) = PlaylistFile::refresh_all(self) {
+            eprintln!("can't list the playlists: {error}");
         }
         if let Err(error) = QueryFile::refresh_images(self) {
             eprintln!("can't list the queries for their images: {error}");

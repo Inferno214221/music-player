@@ -390,10 +390,10 @@ impl SavedFile {
     }
 
     /// Removes its file and image permanently.
-    fn delete(&self, data_dir: &Path) -> io::Result<()> {
+    fn delete(&self, library: &mut Library) -> io::Result<()> {
         match self {
-            SavedFile::Playlist(file) => file.delete(data_dir),
-            SavedFile::Query(file) => file.delete(data_dir),
+            SavedFile::Playlist(file) => file.delete(library),
+            SavedFile::Query(file) => file.delete(library.data_dir()),
         }
     }
 }
@@ -699,7 +699,7 @@ pub(super) fn DeletePopup(file: SavedFile, name: String, onclose: EventHandler) 
                             SavedFile::Playlist(file) => sidebar_playlist.opened().is_some_and(|opened| opened.file == *file),
                             SavedFile::Query(_) => false,
                         };
-                        match library.query(move |library| file.delete(library.data_dir())).await {
+                        match library.query(move |library| file.delete(library)).await {
                             Ok(()) => {
                                 // The queue comes back, rather than failing to read it again.
                                 if is_open {

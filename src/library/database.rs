@@ -1,4 +1,4 @@
-use std::{fs, io, path::{self as std_path, Path, PathBuf}};
+use std::{collections::HashSet, fs, io, path::{self as std_path, Path, PathBuf}};
 
 use diesel::{connection::SimpleConnection, dsl::sql, prelude::*, sql_types::{Bool, Integer, Nullable, Text}};
 
@@ -66,7 +66,7 @@ impl Database {
         Ok(())
     }
 
-    /// Replaces every row in one transaction.
+    /// Replaces every row in one transaction, leaving no playlists' rows, which aren't scanned.
     pub(super) fn replace(&mut self, scan: &Scan) -> QueryResult<()> {
         self.0.transaction(|conn| {
             Self::clear(conn)?;
@@ -109,8 +109,47 @@ impl Database {
         })
     }
 
+    /// Replaces the rows of the List or Set called `name` with its `entries`, in their order, leaving
+    /// out those that aren't tracks in the library.
+    pub(crate) fn set_playlist_tracks(&mut self, name: &str, entries: &[TrackPath]) -> QueryResult<()> {
+        use schema::{playlist_track, track};
+
+        self.0.transaction(|conn| {
+            let found: HashSet<TrackPath> = track::table
+                .filter(track::track_path.eq_any(entries))
+                .select(track::track_path)
+                .load(conn)?
+                .into_iter()
+                .collect();
+            Self::delete_playlist_tracks(conn, name)?;
+            for (position, path) in (1..).zip(entries.iter().filter(|path| found.contains(path))) {
+                diesel::insert_into(playlist_track::table)
+                    .values((
+                        playlist_track::playlist.eq(name),
+                        playlist_track::position.eq(position),
+                        playlist_track::track_path.eq(path),
+                    ))
+                    .execute(conn)?;
+            }
+            Ok(())
+        })
+    }
+
+    /// Removes the rows of the List or Set called `name`.
+    pub(crate) fn remove_playlist_tracks(&mut self, name: &str) -> QueryResult<()> {
+        Self::delete_playlist_tracks(&mut self.0, name)
+    }
+
+    fn delete_playlist_tracks(conn: &mut SqliteConnection, name: &str) -> QueryResult<()> {
+        use schema::playlist_track::dsl::*;
+
+        diesel::delete(playlist_track.filter(playlist.eq(name))).execute(conn)?;
+        Ok(())
+    }
+
     /// Deletes every row, with those that refer to others first.
     fn clear(conn: &mut SqliteConnection) -> QueryResult<()> {
+        diesel::delete(schema::playlist_track::table).execute(conn)?;
         diesel::delete(schema::tracklist_track::table).execute(conn)?;
         diesel::delete(schema::tracklist::table).execute(conn)?;
         diesel::delete(schema::track_performer::table).execute(conn)?;
