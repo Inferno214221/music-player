@@ -15,6 +15,7 @@ use super::{
     pages::{BackButton, Backdrop},
 };
 use crate::{
+    artwork::BookletPage,
     library::Library,
     lyrics::{Lyrics, LyricsFile},
     model::TrackPath,
@@ -38,6 +39,7 @@ struct SongLyrics {
     lyrics: Result<Option<Arc<Lyrics>>, String>,
     /// Differs once its lyrics are edited.
     version: u64,
+    booklet_page: Option<BookletPage>,
 }
 
 impl SongLyrics {
@@ -47,17 +49,18 @@ impl SongLyrics {
             Some(LyricsFile { path, lyrics }) => (Some(path), lyrics.map_err(|error| error.to_string())),
             None => (None, Ok(None)),
         };
+        let booklet_page = BookletPage::find(library.root(), &track);
         let mut hasher = DefaultHasher::new();
         lyrics.hash(&mut hasher);
         let lyrics = lyrics.map(|lyrics| lyrics.map(Arc::new));
-        Ok(SongLyrics { track, song, file, lyrics, version: hasher.finish() })
+        Ok(SongLyrics { track, song, file, lyrics, version: hasher.finish(), booklet_page })
     }
 }
 
 /// A song's details, above its lyrics, which scroll by themselves. While it's synchronised, it
 /// shows whichever song is current, and its lyrics follow the song. Otherwise, it stays on one song
 /// and doesn't react to what is playing. Its lyrics are read again whenever the window regains
-/// focus, in case they were edited elsewhere.
+/// focus, in case they were edited elsewhere. The song's booklet page can be shown in place of them.
 #[component]
 pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
     let Live { state, .. } = use_context();
@@ -71,6 +74,8 @@ pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
     });
     // Increases whenever the lyrics are reloaded.
     let mut reloads = use_signal(|| 0_u64);
+    // Whether booklet pages are shown, for the songs that have one. It stays on as the song changes.
+    let show_booklet = use_signal(|| false);
     let details = use_query(move || {
         focus.track();
         reloads.read();
@@ -98,7 +103,7 @@ pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
         div { class: "lyrics-page",
             BackButton {}
             {loaded(details, |details| match details {
-                Some(SongLyrics { track, song: Some(song), file, lyrics, version }) => rsx! {
+                Some(SongLyrics { track, song: Some(song), file, lyrics, version, booklet_page }) => rsx! {
                     // The album's own background, else the artist's, as on the album's page.
                     Backdrop {
                         path: song.album().background()
@@ -109,18 +114,25 @@ pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
                         song: Arc::clone(song),
                         synced,
                         file: file.clone(),
+                        show_booklet,
+                        has_booklet_page: booklet_page.is_some(),
                         onreload: move |_| reloads += 1,
                     }
-                    match lyrics {
-                        // A list of one, as only a list's keys replace what they key. Edited lyrics
-                        // are replaced too, but stay where they were scrolled.
-                        Ok(Some(lyrics)) => rsx! {
+                    // Each is a list of one, as only a list's keys replace what they key. Edited
+                    // lyrics are replaced too, but stay where they were scrolled.
+                    match (booklet_page.as_ref().filter(|_| show_booklet()), lyrics) {
+                        (Some(page), _) => rsx! {
+                            for track in [track] {
+                                BookletImage { key: "{track}", page: page.clone(), restart }
+                            }
+                        },
+                        (None, Ok(Some(lyrics))) => rsx! {
                             for track in [track] {
                                 Carousel { key: "{version} {track}", lyrics: Arc::clone(lyrics), synced, restart }
                             }
                         },
-                        Ok(None) => rsx! { div { class: "status", "This song has no lyrics." } },
-                        Err(error) => rsx! {
+                        (None, Ok(None)) => rsx! { div { class: "status", "This song has no lyrics." } },
+                        (None, Err(error)) => rsx! {
                             div { class: "status",
                                 {sentence_case(&format!("can't read this song's lyrics: {error}"))}
                             }
@@ -146,9 +158,9 @@ pub(super) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
 fn SyncToggle(synced: bool, track: TrackPath) -> Element {
     let navigator = use_context::<Navigator>();
     let (name, description, class) = if synced {
-        ("Stop Syncing", "stay on this song", "action sync-toggle open")
+        ("Stop Syncing", "stay on this song", "action page-toggle open")
     } else {
-        ("Sync", "follow what is playing", "action sync-toggle")
+        ("Sync", "follow what is playing", "action page-toggle")
     };
 
     rsx! {
@@ -161,6 +173,28 @@ fn SyncToggle(synced: bool, track: TrackPath) -> Element {
                 let song = if synced { LyricsSong::Song(track.clone()) } else { LyricsSong::Current };
                 navigator.change_current(View::Lyrics(song));
             },
+        }
+    }
+}
+
+/// Shows booklet pages in place of lyrics, or stops showing them. Disabled for a song without one,
+/// even while it's on, as it then applies to the songs that follow.
+#[component]
+fn BookletToggle(show_booklet: Signal<bool>, has_booklet_page: bool) -> Element {
+    let (name, description, class) = if show_booklet() {
+        ("Hide Booklet Page", "show the lyrics instead", "action page-toggle open")
+    } else {
+        ("Show Booklet Page", "in place of the lyrics", "action page-toggle")
+    };
+
+    rsx! {
+        IconAction {
+            icon: Icon::BookletPage,
+            name,
+            description,
+            class,
+            disabled: !has_booklet_page,
+            onclick: move |_| show_booklet.toggle(),
         }
     }
 }
@@ -185,11 +219,18 @@ fn OpenInEditor(file: Option<PathBuf>) -> Element {
     }
 }
 
-/// The song's cover, title and artist, with links to its album artist and album, and the sync
-/// toggle, Enqueue, Open in Editor and Reload beneath. Its lyrics are in `file`, and reloading calls
-/// `onreload`, to read them again.
+/// The song's cover, title and artist, with links to its album artist and album, and the sync and
+/// booklet page toggles, Enqueue, Open in Editor and Reload beneath. Its lyrics are in `file`, and
+/// reloading calls `onreload`, to read them again.
 #[component]
-fn SongHeader(song: Arc<Play>, synced: bool, file: Option<PathBuf>, onreload: EventHandler) -> Element {
+fn SongHeader(
+    song: Arc<Play>,
+    synced: bool,
+    file: Option<PathBuf>,
+    show_booklet: Signal<bool>,
+    has_booklet_page: bool,
+    onreload: EventHandler,
+) -> Element {
     let navigator = use_context::<Navigator>();
     let enqueuer = use_context::<Enqueuer>();
     let item = Enqueue::Track(song.path().clone());
@@ -224,6 +265,7 @@ fn SongHeader(song: Arc<Play>, synced: bool, file: Option<PathBuf>, onreload: Ev
                 }
                 div { class: "album-actions",
                     SyncToggle { synced, track: song.path().clone() }
+                    BookletToggle { show_booklet, has_booklet_page }
                     IconAction {
                         icon: Icon::Enqueue,
                         name: enqueuer.enqueue_label(),
@@ -236,10 +278,42 @@ fn SongHeader(song: Arc<Play>, synced: bool, file: Option<PathBuf>, onreload: Ev
                         IconAction {
                             icon: Icon::Reload,
                             name: "Reload",
-                            description: "read the lyrics again, in case they were changed elsewhere",
+                            description: "read the lyrics and booklet page again, in case they were changed elsewhere",
                             onclick: move |_| onreload.call(()),
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/// A song's booklet page, whole, and no larger than its actual size. Selecting it switches to its
+/// actual size, which scrolls both ways, and back. It isn't a [`Page`], so the lyrics are still
+/// scrolled as they were once they're shown again, unless `restart`, as they're then another song's.
+#[component]
+fn BookletImage(page: BookletPage, restart: bool) -> Element {
+    let navigator = use_context::<Navigator>();
+    use_hook(|| {
+        if restart {
+            navigator.scrolled(0.0);
+        }
+    });
+    let mut actual_size = use_signal(|| false);
+    let BookletPage { path, version } = page;
+
+    rsx! {
+        div { class: if actual_size() { "booklet actual-size" } else { "booklet" },
+            button {
+                title: if actual_size() { "Fit to the page" } else { "Show at its actual size" },
+                onclick: move |_| actual_size.toggle(),
+                ArtworkImage {
+                    path,
+                    version,
+                    class: "booklet-image",
+                    // A thumbnail's small print couldn't be read.
+                    full_size: true,
+                    fallback: rsx! { span { class: "detail", "Can't show this song's booklet page." } },
                 }
             }
         }

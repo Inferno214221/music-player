@@ -143,6 +143,12 @@ impl Navigator {
         self.history.read().last().cloned().unwrap_or(View::Tab(Tab::default()))
     }
 
+    /// How many views are in the history, which changes whenever a view is opened from another or
+    /// returned to, but not when one changes to another form of itself.
+    pub(super) fn depth(self) -> usize {
+        self.history.read().len()
+    }
+
     /// The tab that the current view was reached from.
     pub(super) fn tab(self) -> Tab {
         match self.history.read().first() {
