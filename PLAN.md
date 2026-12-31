@@ -241,6 +241,8 @@ The library's schema is `src/library/schema.sql`. Those of `history.sqlite` and 
 
 - A Rescan button in the settings row, just right of Close Library, rebuilds `library.sqlite` from the library's files, as opening it does. It's icon-only, using `view-refresh`, like a query's Reload, and is disabled while a rescan runs. An information notice says when it's done.
 - Playback carries on, as the queue holds what it read. Afterwards, the content area is made again, so every page reads the library again, staying on the same page, and a playlist open in the sidebar is read again.
+- Since 2026-12-31, images' URLs change with each scan, so that the webview reads every image shown again, including the now-playing cover, rather than showing the one that it has cached.
+- Each scan also asks for the generated image of every playlist and query without a chosen one, which runs those queries. An image is only made again, in the background, if its covers aren't the same as when it was made. Each cover's path, modification time and size are kept in the image's EXIF to tell.
 - Every scan's problems, whether from Rescan or opening a library, including at startup, are shown as a warning notice each, starting "Scan:", as well as printed.
 
 ### Layout
