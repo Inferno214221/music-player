@@ -89,7 +89,7 @@ $XDG_DATA_HOME/music-player/
 
 - `$XDG_DATA_HOME` falls back to `~/.local/share` **(proposed)**.
 - Until milestone 11, everything is in `./data/<library>/`, ignored by git, where `<library>` is the name of the library's directory.
-- Playlists, sets, queries, history, the queue, the playback position, the last tab and how the grids are sorted belong to a specific library. Everything else is shared between libraries: volume, window geometry, the sidebar's width, whether the queue is expanded and the cover source. The last tab and the sorts were shared at first, until 2026-12-07.
+- Playlists, sets, queries, history, the queue, the playback position, the last tab and how the grids are sorted belong to a specific library. Everything else is shared between libraries: volume, window geometry, the sidebar's width, and whether the queue is expanded. The cover source was too, until it was removed (2026-12-31). The last tab and the sorts were shared at first, until 2026-12-07.
 - A library is known by the path to its root, made absolute but not canonicalised. If it is moved, it is added again from its new location, and its files come with it.
 - Opening a library creates its `.music-player` directory if required, but never its root.
 - Playlist and set entries are relative to the library root.
@@ -235,7 +235,7 @@ The library's schema is `src/library/schema.sql`. Those of `history.sqlite` and 
 
 ### Closing a library
 
-- A Close Library button in the settings row, after the cover toggle, stops playback, saves the queue and returns to the library selection screen. It's icon-only, using `folder` (approved 2026-12-07).
+- A Close Library button, first in the settings row, stops playback, saves the queue and returns to the library selection screen. It's icon-only, using `folder` (approved 2026-12-07).
 - With no library open, the tray and MPRIS show that nothing is playing, as they do with an empty queue.
 - Quitting with no library open means the selection screen is shown at the next startup.
 
@@ -258,9 +258,11 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 
 ### Now-playing panel
 
-- **Queue collapsed:** a large cover of the current track's album, the track's details, then volume, previous, play or pause, next and stop buttons, and a seek bar that seeks when released. The volume button's icon reflects the volume, and it shows or hides a volume slider between the buttons and the seek bar.
+- **Queue collapsed:** a large cover of the current track's album, the track's details, then lyrics, previous, play or pause, next and settings buttons, and a seek bar that seeks when released. The settings button shows or hides a row between the buttons and the seek bar, with Close Library, Rescan and a volume slider, whose icon reflects the volume.
+- Since 2026-12-31, there's no Stop button, though media keys and other media controls can still stop, and stopping twice through MPRIS quits.
+- The current track's cover is its album's cover file, else the one embedded in the track, else the placeholder, including for the tray icon and media controls. Until 2026-12-31, a toggle in the settings row could prefer the embedded one.
 - When nothing is current, the track's details keep their album and artist line, empty, so that the spacing stays the same.
-- **Queue expanded:** the queue grows upward, and the panel becomes a single row with a small cover, the track's details and the previous, play or pause and next buttons. Stop, volume and the seek bar are hidden.
+- **Queue expanded:** the queue grows upward, and the panel becomes a single row with a small cover, the track's details and the previous, play or pause and next buttons. Lyrics, settings and the seek bar are hidden.
 - The user expands or collapses the queue with a manual toggle, on the right of the queue's header, after Clear. Changing page doesn't expand it, but resizing the window can (see [Window resizing](#window-resizing)).
 - The user's choice is saved in `state.sqlite`.
 
