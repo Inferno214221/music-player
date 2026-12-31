@@ -82,11 +82,21 @@ CREATE TABLE tracklist_track (
     PRIMARY KEY (tracklist_path, position)
 ) STRICT;
 
+-- The tracks of Lists and Sets, in their order, without entries that aren't in the library.
+CREATE TABLE playlist_track (
+    playlist        TEXT    NOT NULL,                   -- The List's or Set's name.
+    position        INTEGER NOT NULL CHECK (position >= 1),
+    track_path      TEXT    NOT NULL REFERENCES track (track_path),
+
+    PRIMARY KEY (playlist, position)
+) STRICT;
+
 CREATE INDEX album_artist_dir ON album (artist_dir);
 CREATE INDEX track_album_dir ON track (album_dir);
 CREATE INDEX track_artist_dir ON track (artist_dir);
 CREATE INDEX track_artist_name ON track_artist (name);
 CREATE INDEX track_performer_name ON track_performer (name);
 CREATE INDEX tracklist_track_track_path ON tracklist_track (track_path);
+CREATE INDEX playlist_track_track_path ON playlist_track (track_path);
 -- At most one default for each album.
 CREATE UNIQUE INDEX tracklist_default ON tracklist (album_dir) WHERE is_default;

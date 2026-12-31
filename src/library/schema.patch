@@ -1,6 +1,6 @@
 --- a/src/library/schema.rs
 +++ b/src/library/schema.rs
-@@ -40,7 +40,7 @@
+@@ -48,7 +48,7 @@
          artist_text -> Text,
          disc_number -> Nullable<Integer>,
          track_number -> Nullable<Integer>,
@@ -9,7 +9,7 @@
      }
  }
  
-@@ -63,8 +63,8 @@
+@@ -71,8 +71,8 @@
          tracklist_path -> Text,
          album_dir -> Text,
          name -> Text,

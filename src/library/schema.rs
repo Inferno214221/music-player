@@ -34,6 +34,14 @@ diesel::table! {
 }
 
 diesel::table! {
+    playlist_track (playlist, position) {
+        playlist -> Text,
+        position -> Integer,
+        track_path -> Text,
+    }
+}
+
+diesel::table! {
     track (track_path) {
         track_path -> Text,
         album_dir -> Text,
@@ -80,6 +88,7 @@ diesel::table! {
 
 diesel::joinable!(album -> artist (artist_dir));
 diesel::joinable!(album_type -> album (album_dir));
+diesel::joinable!(playlist_track -> track (track_path));
 diesel::joinable!(track -> album (album_dir));
 diesel::joinable!(track -> artist (artist_dir));
 diesel::joinable!(track_artist -> track (track_path));
@@ -92,6 +101,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     album,
     album_type,
     artist,
+    playlist_track,
     track,
     track_artist,
     track_performer,
