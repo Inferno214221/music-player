@@ -260,9 +260,32 @@ Milestones 1 to 8 and 10 to 21 have been approved so far, and all are done. Mile
        - The right-click menu on Android, so that any song's lyrics can be opened there: holding an item opens it, across the bottom of the screen, with the same entries as on desktops, except a query's Open in Editor, in the reverse order. Android's WebView starts dragging what is held at the same time, so the menu closes once the finger moves 16 px, leaving the drag, such as to reorder the queue. Opening it only once the finger lifts was tried, then undone. (done 2026-12-30)
        - On Android, only the queue's entries and a List's tracks can be dragged, to reorder them. Everything else could only be dropped on the queue, which is on the other pane. (done 2026-12-30)
     4. (discarded 2026-12-29) Lyricsfile, read into the same `Lyrics` type, with a YAML parser chosen then. Tests.
-22. **Interface tweaks**: changes to how existing parts of the interface work. The details of each are still to be decided. Covers:
-    - Interacting with Lists, Sets and queries.
-    - The secondary controls in the now-playing panel, those besides previous, play or pause, and next.
+22. **Interface tweaks**: changes to how existing parts of the interface work. Not approved yet. Covers:
+    - Queries that can read Lists and Sets, by name, through a bridging table.
+    - Converting a query to a List or a Set, as those two convert to each other. Lists and Sets can't be converted to queries.
+    - Refreshing the library's images when it's rescanned.
+    - The secondary controls in the now-playing panel, those besides previous, play or pause, and next. The details are still to be decided.
+
+    Lists and Sets in queries:
+    - A `playlist_track` table, like `tracklist_track`, with a row for each entry: `playlist`, the List's or Set's name, `position`, from 1, and `track_path` (proposed). A playlist's tracks need no joins: `SELECT track_path FROM playlist_track WHERE playlist = 'Road Trip' ORDER BY position`.
+    - It's in `library.sqlite`, filled by each scan, and updated whenever the app changes, renames, converts or deletes a playlist (proposed). The playlists' files are still what is kept, so a file edited outside the app is only seen after a rescan, as with the rest of the library.
+    - Entries that aren't in the library are left out, as they are never queued (proposed).
+
+    Converting queries:
+    - The type on a query's page becomes a drop-down menu, as on a playlist's, with Query, List and Set. A playlist's menu still only has List and Set.
+    - The query is run, and its tracks become the playlist's entries, with albums and artists replaced by the tracks that queueing them would yield. A List keeps their order and repeats, and a Set sorts and deduplicates them. Rows that aren't in the library are left out (proposed).
+    - The playlist replaces the query, keeping its name and image, and its page opens in place of the query's. The SQL is deleted, so both kinds ask for confirmation, saying that it can't be undone (proposed).
+    - A query that fails can't be converted, and an error notice says why (proposed). One without rows makes an empty playlist (proposed).
+
+    Refreshing images:
+    - A rescan already remakes thumbnails whose images have changed, but the webview keeps showing the images that it has cached, as their URLs stay the same. The URLs will change with each rescan, so that every image shown is read again, including the now-playing cover (proposed).
+    - Playlists' and queries' generated images are also remade, if the covers that they're made from have changed (proposed).
+
+    Steps, checking in after each:
+    1. Refreshing images on a rescan.
+    2. The `playlist_track` table, filled by scans and kept up to date by changes to playlists. Tests.
+    3. Converting queries to Lists and Sets. Tests.
+    4. The now-playing panel's secondary controls, once decided.
 23. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.
