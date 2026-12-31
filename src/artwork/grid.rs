@@ -1,6 +1,6 @@
 //! Images made from up to four covers or mugs, for playlists and queries without one of their own.
 
-use std::path::{Path, PathBuf};
+use std::{fs, path::{Path, PathBuf}, time::UNIX_EPOCH};
 
 use image::{
     DynamicImage, ImageDecoder, ImageEncoder, ImageError, ImageReader, ImageResult, Rgba, RgbaImage,
@@ -58,11 +58,13 @@ impl CoverGrid {
     }
 
     /// Makes the image as a JPEG at `path`, from the images within `root`, unless the one there was
-    /// already made from the same images. Returns whether it was made.
+    /// already made from the same images, and they haven't changed since. Returns whether it was
+    /// made.
     ///
     /// Images that can't be read are left out, and the rest take their places.
     pub fn write(&self, root: &Path, path: &Path) -> ImageResult<bool> {
-        let sources = self.sources();
+        // Read before the images, so that one that changes meanwhile is noticed next time.
+        let sources = self.sources(root);
         if Self::sources_of(path).as_ref() == Some(&sources) {
             return Ok(false);
         }
@@ -116,15 +118,41 @@ impl CoverGrid {
     /// Where the description's text starts, after the header and the only IFD.
     const TEXT_OFFSET: u32 = 8 + 2 + 12 + 4;
 
-    /// The images' paths, as a minimal EXIF block, which has only an `ImageDescription` of the
-    /// paths, one per line. A path that isn't UTF-8 is written lossily, which is only compared.
+    /// A line that describes the image at `path`, relative to `root`, which changes if it does: its
+    /// path, when it was modified, in nanoseconds since 1970, and its size, separated by tabs. An
+    /// image that can't be found has only its path. A path that isn't UTF-8 is written lossily, as
+    /// the line is only compared.
+    ///
+    /// Its time alone wouldn't do, as an image can be replaced by one with the same time, nor would
+    /// comparing it to when the grid was made, as an image can be replaced by an older one.
+    fn source(root: &Path, path: &Path) -> String {
+        let shown = path.to_string_lossy();
+        let found = fs::metadata(root.join(path))
+            .and_then(|metadata| Ok((metadata.modified()?, metadata.len())));
+        match found {
+            Ok((modified, size)) => {
+                // Times before 1970 aren't told apart, but nothing should have one.
+                let modified = modified.duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+                format!("{shown}\t{modified}\t{size}")
+            },
+            Err(_) => shown.into_owned(),
+        }
+    }
+
+    /// The images, within `root`, as a minimal EXIF block, which has only an `ImageDescription`
+    /// with a line for each.
     ///
     /// It always fits in a JPEG's segment, of up to 65,527 bytes after its length and `Exif\0\0`,
     /// as four paths are at most 4,096 bytes each. So the image is never made again needlessly,
     /// which would change it, and have whatever shows it, such as a query's page, run it again.
-    fn sources(&self) -> Vec<u8> {
-        let paths: Vec<_> = self.0.iter().map(|path| path.to_string_lossy()).collect();
-        let mut text = paths.join("\n").into_bytes();
+    fn sources(&self, root: &Path) -> Vec<u8> {
+        let lines: Vec<_> = self.0.iter().map(|path| Self::source(root, path)).collect();
+        Self::exif(&lines.join("\n"))
+    }
+
+    /// A minimal EXIF block, which has only an `ImageDescription`.
+    fn exif(description: &str) -> Vec<u8> {
+        let mut text = description.as_bytes().to_vec();
         text.push(0);
         let count = u32::try_from(text.len()).expect("four paths are far shorter than 4 GiB");
 
@@ -153,7 +181,7 @@ impl CoverGrid {
         exif
     }
 
-    /// The EXIF block of the JPEG at `path`, which is the images' paths if this made it. Only its
+    /// The EXIF block of the JPEG at `path`, which describes its images if this made it. Only its
     /// headers are decoded.
     fn sources_of(path: &Path) -> Option<Vec<u8>> {
         let mut decoder = ImageReader::open(path).ok()?.with_guessed_format().ok()?.into_decoder().ok()?;
@@ -163,7 +191,7 @@ impl CoverGrid {
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, path::Path, time::SystemTime};
+    use std::{fs::{self, File}, path::Path, time::{Duration, SystemTime}};
 
     use image::{DynamicImage, ImageDecoder, ImageReader, Rgb, RgbImage, Rgba, RgbaImage, metadata::Orientation};
     use tempfile::TempDir;
@@ -309,6 +337,28 @@ mod tests {
     }
 
     #[test]
+    fn it_is_made_again_when_an_image_is_replaced() {
+        let fixture = Fixture::new();
+        let images = ["A/cover.png", "B/cover.png"];
+        fixture.image("A/cover.png", 500, 500, RED);
+        assert!(fixture.write(&images));
+        assert_cells(&fixture.made(), [RED; 4]);
+
+        // One that was missing appears.
+        fixture.image("B/cover.png", 500, 500, BLUE);
+        assert!(fixture.write(&images));
+        assert_cells(&fixture.made(), [RED, BLUE, BACKGROUND, BACKGROUND]);
+
+        // Another takes its place, which is older than the image made.
+        fixture.image("A/cover.png", 400, 400, GREEN);
+        File::options().write(true).open(fixture.library.path().join("A/cover.png")).unwrap()
+            .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(60)).unwrap();
+        assert!(fixture.write(&images));
+        assert_cells(&fixture.made(), [GREEN, BLUE, BACKGROUND, BACKGROUND]);
+        assert!(!fixture.write(&images));
+    }
+
+    #[test]
     fn its_images_are_in_a_valid_exif_description() {
         let fixture = Fixture::new();
         fixture.image("A.jpg", 100, 100, RED).image("Sigur Rós/( )/cover.jpg", 100, 100, BLUE);
@@ -318,7 +368,14 @@ mod tests {
                 .with_guessed_format().unwrap().into_decoder().unwrap();
             assert_eq!(decoder.orientation().unwrap(), Orientation::NoTransforms);
             let exif = decoder.exif_metadata().unwrap().unwrap();
-            let text = images.join("\n");
+            let lines: Vec<String> = images.iter()
+                .map(|image| {
+                    let metadata = fs::metadata(fixture.library.path().join(image)).unwrap();
+                    let modified = metadata.modified().unwrap().duration_since(SystemTime::UNIX_EPOCH).unwrap();
+                    format!("{image}\t{}\t{}", modified.as_nanos(), metadata.len())
+                })
+                .collect();
+            let text = lines.join("\n");
             assert_eq!(&exif[..8], b"II*\0\x08\0\0\0");
             // One entry: ImageDescription, ASCII, its length with the NUL, then its offset.
             assert_eq!(&exif[8..14], [1, 0, 0x0e, 0x01, 2, 0]);
@@ -331,7 +388,7 @@ mod tests {
 
     #[test]
     fn short_descriptions_are_kept_in_place_of_their_offset() {
-        let exif = CoverGrid::new(["a/b"]).sources();
+        let exif = CoverGrid::exif("a/b");
         assert_eq!(exif.len(), 26);
         assert_eq!(&exif[14..], [4, 0, 0, 0, b'a', b'/', b'b', 0, 0, 0, 0, 0]);
     }
