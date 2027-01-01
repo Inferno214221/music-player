@@ -193,7 +193,7 @@ fn BookletToggle(show_booklet: Signal<bool>, has_booklet_page: bool) -> Element 
 
     rsx! {
         IconAction {
-            icon: Icon::BookletPage,
+            icon: Icon::Image,
             name,
             description,
             class,
