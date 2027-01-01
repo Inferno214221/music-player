@@ -266,6 +266,7 @@ Milestones 1 to 8 and 10 to 22 have been approved so far, and all but 22 are don
     - Refreshing the library's images when it's rescanned.
     - The secondary controls in the now-playing panel, those besides previous, play or pause, and next: removing Stop and the embedded cover toggle, and balancing the row of buttons.
     - Booklet pages: a toggle on the lyrics page that shows an image of the song's page in the booklet, in place of its lyrics.
+    - Video artwork: a toggle in the settings row that shows the current album's video cover in the now-playing panel (added 2027-01-01).
 
     Lists and Sets in queries:
     - A `playlist_track` table, like `tracklist_track`, with a row for each entry: `playlist`, the List's or Set's name, `position`, from 1, and `track_path` (proposed). A playlist's tracks need no joins: `SELECT track_path FROM playlist_track WHERE playlist = 'Road Trip' ORDER BY position`.
@@ -294,12 +295,20 @@ Milestones 1 to 8 and 10 to 22 have been approved so far, and all but 22 are don
     - It stays on as a synced page moves to the next song. A song without a booklet page shows its lyrics (proposed). It's off whenever the page is opened (proposed).
     - The image is found when the page needs it, as lyrics are, not by the scanner (proposed).
 
+    Video artwork (added 2027-01-01):
+    - An album's video cover is `cover.mp4`, in its directory. The collection's are square H.264 videos without sound, of up to 30 MB. Their first frames are at about 10 seconds, rather than 0, which repeating them has to allow for.
+    - A "Toggle Video Artwork" button, after Rescan, with the icon that the embedded cover toggle had, highlighted while it's on. It's off at first, and is saved in `app.sqlite`, shared between libraries.
+    - While it's on, the video is shown in place of the current track's cover in the now-playing panel, silently and repeatedly, whether or not the music is paused. It carries on between tracks of the same album, and stops while the window is hidden. An album without one keeps its still cover, as do the tray icon, media controls and the rest of the interface.
+    - The video is found when it's needed, not by the scanner.
+    - On Linux, WebKitGTK plays it through GStreamer, whose plugins the flake now has.
+
     Steps, checking in after each:
     1. Refreshing images on a rescan. Opening a library counts as one, so that another library's images at the same paths are never shown. Generated images keep each cover's modification time and size, as well as its path, to tell whether it has changed, and each scan runs the queries without a chosen image to find theirs. (done 2026-12-31)
     2. The `playlist_track` table, filled by scans and kept up to date by changes to playlists. Tests. If files written by hand share a name, only the first, by file name, is filled in. (done 2026-12-31)
     3. Converting queries to Lists and Sets. Tests. The SQL is only deleted once the playlist is written, so a failure leaves the query as it was. (done 2026-12-31)
     4. The now-playing panel: removing Stop and the embedded cover toggle, and moving Lyrics. (done 2026-12-31)
     5. Booklet pages. Tests. (done 2026-12-31)
+    6. Video artwork. Tests. The video is read whole into a `data:` URL, as WebKitGTK can't play one from the app's own URLs, and misreads one from a blob once it repeats. (done 2027-01-01)
 23. **Windows support**: the app running on Windows, through WebView2. Covers:
     - Relative paths always stored and compared with `/`, as Windows joins them with `\`, which would break the identity of tracks, albums and artists, and history, saved queues and playlist entries. Contained in the path types, but it touches everything that identifies a track.
     - Media controls through Windows' own system media controls, in place of MPRIS.

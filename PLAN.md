@@ -62,6 +62,7 @@ Missing dates and numbers come first, and any remaining ties are by path. Orderi
 
 - Album covers, plus artist mugs, backgrounds stylised names and icons, all from local files.
 - The files are `cover.jpg` for albums, and `mug.jpg`, `bg.jpg`, `text.png` and `icon.png` for artists. `logo.png` isn't used.
+- From milestone 22, an album may also have a video cover, `cover.mp4`, which the now-playing panel can show.
 - From milestone 19, an album may also have its own `bg.jpg`, which its page shows in place of the artist's.
 - From milestone 14, each `.jpg` may be a `.png` of the same name instead, such as `cover.png`. With both, the `.jpg` is used, without a report. `text.png` and `icon.png` are only PNGs.
 - Stylised name and icon fall back to each other, before the placeholder. Until milestone 19, mug also fell back to icon, but now it goes straight to the placeholder.
@@ -89,7 +90,7 @@ $XDG_DATA_HOME/music-player/
 
 - `$XDG_DATA_HOME` falls back to `~/.local/share` **(proposed)**.
 - Until milestone 11, everything is in `./data/<library>/`, ignored by git, where `<library>` is the name of the library's directory.
-- Playlists, sets, queries, history, the queue, the playback position, the last tab and how the grids are sorted belong to a specific library. Everything else is shared between libraries: volume, window geometry, the sidebar's width, and whether the queue is expanded. The cover source was too, until it was removed (2026-12-31). The last tab and the sorts were shared at first, until 2026-12-07.
+- Playlists, sets, queries, history, the queue, the playback position, the last tab and how the grids are sorted belong to a specific library. Everything else is shared between libraries: volume, window geometry, the sidebar's width, whether the queue is expanded, and whether video artwork is shown. The cover source was too, until it was removed (2026-12-31). The last tab and the sorts were shared at first, until 2026-12-07.
 - A library is known by the path to its root, made absolute but not canonicalised. If it is moved, it is added again from its new location, and its files come with it.
 - Opening a library creates its `.music-player` directory if required, but never its root.
 - Playlist and set entries are relative to the library root.
@@ -258,9 +259,10 @@ Taken from whiteboard sketches. These describe layout and behaviour, not exact d
 
 ### Now-playing panel
 
-- **Queue collapsed:** a large cover of the current track's album, the track's details, then lyrics, previous, play or pause, next and settings buttons, and a seek bar that seeks when released. The settings button shows or hides a row between the buttons and the seek bar, with Close Library, Rescan and a volume slider, whose icon reflects the volume.
+- **Queue collapsed:** a large cover of the current track's album, the track's details, then lyrics, previous, play or pause, next and settings buttons, and a seek bar that seeks when released. The settings button shows or hides a row between the buttons and the seek bar, with Close Library, Rescan, the video artwork toggle and a volume slider, whose icon reflects the volume.
 - Since 2026-12-31, there's no Stop button, though media keys and other media controls can still stop, and stopping twice through MPRIS quits.
 - The current track's cover is its album's cover file, else the one embedded in the track, else the placeholder, including for the tray icon and media controls. Until 2026-12-31, a toggle in the settings row could prefer the embedded one.
+- Since 2027-01-01, a toggle in the settings row, off at first, shows the album's `cover.mp4` in place of that cover, in the panel alone, if it has one. It repeats silently, whether or not the music is paused, and stops while the window is hidden.
 - The current track's artist and album are links, to its album artist's page and its album's, which on phones also switch to the content area. They do nothing in a window too narrow for the content area.
 - When nothing is current, the track's details keep their album and artist line, empty, so that the spacing stays the same.
 - **Queue expanded:** the queue grows upward, and the panel becomes a single row with a small cover, the track's details and the previous, play or pause and next buttons. Lyrics, settings and the seek bar are hidden.
