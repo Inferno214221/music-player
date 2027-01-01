@@ -1,6 +1,8 @@
+use std::sync::Arc;
+
 use diesel::prelude::*;
 
-use super::{AlbumDir, ArcStr, ArtistDir, Date, PathBuf};
+use super::{AlbumDir, ArtistDir, Date, PathBuf};
 use crate::library::schema;
 
 #[derive(Debug, Clone, PartialEq, Eq, HasQuery, Insertable)]
@@ -8,10 +10,10 @@ use crate::library::schema;
 pub struct Album {
     pub(crate) album_dir: AlbumDir,
     pub(crate) artist_dir: ArtistDir,
-    pub(crate) title: ArcStr,
+    pub(crate) title: Arc<str>,
     pub(crate) original_date: Option<Date>,
     pub(crate) date: Option<Date>,
-    pub(crate) media: Option<ArcStr>,
+    pub(crate) media: Option<Arc<str>>,
     pub(crate) cover: Option<PathBuf>,
     pub(crate) background: Option<PathBuf>,
     pub(crate) track_count: i32,
@@ -26,7 +28,7 @@ impl Album {
         &self.artist_dir
     }
 
-    pub fn title(&self) -> &ArcStr {
+    pub fn title(&self) -> &Arc<str> {
         &self.title
     }
 
@@ -40,7 +42,7 @@ impl Album {
         self.original_date.or(self.date)
     }
 
-    pub fn media(&self) -> Option<&ArcStr> {
+    pub fn media(&self) -> Option<&Arc<str>> {
         self.media.as_ref()
     }
 
@@ -64,5 +66,5 @@ impl Album {
 #[diesel(table_name = schema::album_type)]
 pub(crate) struct AlbumType<'a> {
     pub album_dir: &'a AlbumDir,
-    pub release_type: &'a ArcStr,
+    pub release_type: &'a Arc<str>,
 }

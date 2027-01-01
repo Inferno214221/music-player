@@ -479,7 +479,7 @@ The prototype was removed in milestone 2, along with the `metaflac` submodule an
 
 Reused, with changes:
 
-- **`ArcStr`, `PathBuf`, `Duration` and `OptionU16` newtypes**: the conversions to and from SQL. The existing `unsafe` code is fine to keep. `OptionU16` overrides `from_nullable_sql`, as otherwise Diesel rejects nulls before it sees them.
+- **`ArcStr`, `PathBuf`, `Duration` and `OptionU16` newtypes**: the conversions to and from SQL. The existing `unsafe` code is fine to keep. `OptionU16` overrides `from_nullable_sql`, as otherwise Diesel rejects nulls before it sees them. `ArcStr` was later replaced by `Arc<str>` (2027-01-01), which Diesel converts itself since 2.4.
 - **`Date`**: a year with an optional rest, ordered by its fields, and parsed with `ct-regex`. `YYYY-MM` and conversion to SQL were added. `ct-regex` was later removed (2026-12-07), with dates parsed by splitting on dashes.
 - **`slice_as_one` and `into_boxed_error`**: `slice_as_one` only for tags with a single value.
 - **Sort name falling back to name**, and original date falling back to date.

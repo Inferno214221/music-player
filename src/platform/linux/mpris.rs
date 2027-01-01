@@ -164,10 +164,10 @@ impl PlayerState {
         let mut metadata = Metadata::new();
         let Some(track) = self.current_track() else { return metadata };
         metadata.set_trackid(Some(self.track_id()));
-        metadata.set_title(Some(track.title().as_str()));
-        metadata.set_artist(Some([track.artist_text().as_str()]));
-        metadata.set_album(Some(track.album().title().as_str()));
-        metadata.set_album_artist(Some([track.artist().name().as_str()]));
+        metadata.set_title(Some(track.title().as_ref()));
+        metadata.set_artist(Some([track.artist_text().as_ref()]));
+        metadata.set_album(Some(track.album().title().as_ref()));
+        metadata.set_album_artist(Some([track.artist().name().as_ref()]));
         metadata.set_art_url(art_url);
         metadata.set_length(Some(as_time(*track.duration())));
         metadata.set_track_number(track.track_number().map(i32::from));

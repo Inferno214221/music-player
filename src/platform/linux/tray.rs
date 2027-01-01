@@ -1,12 +1,13 @@
 //! The tray icon, through the StatusNotifierItem D-Bus protocol.
 
+use std::sync::Arc;
+
 use image::{ImageResult, Rgba, imageops::FilterType};
 use ksni::{Handle, Icon, MenuItem, ToolTip, TrayMethods, menu::StandardItem};
 use tokio::sync::{mpsc, watch};
 
 use crate::{
     artwork::CurrentCover,
-    model::ArcStr,
     platform::{AppRequest, Tray},
     player::{Command, Commands, Player, PlayerState},
     util,
@@ -29,8 +30,8 @@ struct Playing {
 /// What the tray icon shows of the current track.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct TrackText {
-    title: ArcStr,
-    artist: ArcStr,
+    title: Arc<str>,
+    artist: Arc<str>,
 }
 
 impl Playing {

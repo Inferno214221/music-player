@@ -941,7 +941,7 @@ fn closing_the_library_saves_the_queue_then_empties_it() {
     player.send(Command::OpenLibrary(Box::new(open)));
     let state = player.core.state();
     assert_eq!(state.root.as_deref(), Some(player.library.root()));
-    assert_eq!(state.current_track().unwrap().title().as_str(), "X1");
+    assert_eq!(state.current_track().unwrap().title().as_ref(), "X1");
     assert_eq!(player.core.position(), Duration::from_millis(500));
     assert!(state.paused);
 }
@@ -960,7 +960,7 @@ fn opening_another_library_closes_the_first() {
 
     // The first library's queue was saved as it closed.
     let player = player.restart();
-    assert_eq!(player.core.state().current_track().unwrap().title().as_str(), "X1");
+    assert_eq!(player.core.state().current_track().unwrap().title().as_ref(), "X1");
 }
 
 #[test]
@@ -984,7 +984,7 @@ fn runs_on_its_own_thread() {
     // Shutting down waits for the core, which handles every command first.
     player.shutdown();
     assert!(!state.borrow().paused);
-    assert_eq!(state.borrow().current_track().unwrap().title().as_str(), "X1");
+    assert_eq!(state.borrow().current_track().unwrap().title().as_ref(), "X1");
     assert!(commands.send(Command::Pause).is_err());
     // Dropping after shutting down does nothing more.
     drop(player);

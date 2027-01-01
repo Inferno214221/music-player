@@ -1,5 +1,7 @@
 //! Pages for a single artist or album.
 
+use std::sync::Arc;
+
 use diesel::QueryResult;
 use dioxus::prelude::*;
 
@@ -18,7 +20,7 @@ use crate::gui::{
 };
 use crate::{
     library::Library,
-    model::{Album, AlbumDir, AlbumTracklists, ArcStr, Artist, ArtistDir, Track, TracklistPath},
+    model::{Album, AlbumDir, AlbumTracklists, Artist, ArtistDir, Track, TracklistPath},
     queue::Enqueue,
 };
 
@@ -143,7 +145,7 @@ pub(crate) fn ArtistPage(dir: ArtistDir) -> Element {
                             key: "{album.dir()}",
                             album: album.clone(),
                             detail: album.original_date()
-                                .map(|date| ArcStr::from(date.year().to_string()))
+                                .map(|date| date.year().to_string().into())
                                 .unwrap_or_else(|| "".into()),
                         }
                     }
@@ -331,7 +333,7 @@ pub(crate) fn AlbumPage(dir: AlbumDir) -> Element {
                                     class: if selected.read().is_none() { "tracklist-tab open" } else { "tracklist-tab" },
                                     onclick: move |_| selected.set(None),
                                     oncontextmenu: item_menu.opener(Enqueue::Album(dir.clone())),
-                                    {tracklists.default_name().map_or("Album", |name| name.as_str())}
+                                    {tracklists.default_name().map_or("Album", |name| name.as_ref())}
                                 }
                                 for alternate in tracklists.alternates() {
                                     button {
@@ -362,7 +364,7 @@ pub(crate) fn AlbumPage(dir: AlbumDir) -> Element {
 /// Tracks, each of which is added to the queue alone when selected. If `grouped`, they are beside
 /// their album's heading, as in a Set.
 #[component]
-fn TrackList(tracks: Vec<Track>, album_artist: ArcStr, #[props(default)] grouped: bool) -> Element {
+fn TrackList(tracks: Vec<Track>, album_artist: Arc<str>, #[props(default)] grouped: bool) -> Element {
     let enqueuer = use_context::<Enqueuer>();
     let item_menu = use_context::<ItemMenu>();
     let library_drag = use_context::<LibraryDrag>();

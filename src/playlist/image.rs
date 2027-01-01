@@ -1,11 +1,11 @@
 //! Images kept beside a playlist's or query's file, named after it.
 
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{fs, io, path::{Path, PathBuf}, sync::Arc};
 
 use image::ImageResult;
 
 use super::PlaylistError;
-use crate::{artwork::CoverGrid, model::ArcStr};
+use crate::artwork::CoverGrid;
 
 /// A generated image to make for a playlist or query, from its covers. Making one takes a while, so
 /// it's asked for while the library is in use, and made once it's free.
@@ -13,12 +13,12 @@ use crate::{artwork::CoverGrid, model::ArcStr};
 pub struct ImageRequest {
     /// The playlist's or query's file, which the image is beside.
     file: PathBuf,
-    stem: ArcStr,
+    stem: Arc<str>,
     grid: CoverGrid,
 }
 
 impl ImageRequest {
-    pub(crate) fn new(file: PathBuf, stem: ArcStr, grid: CoverGrid) -> Self {
+    pub(crate) fn new(file: PathBuf, stem: Arc<str>, grid: CoverGrid) -> Self {
         ImageRequest { file, stem, grid }
     }
 

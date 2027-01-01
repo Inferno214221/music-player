@@ -1,6 +1,8 @@
+use std::sync::Arc;
+
 use diesel::prelude::*;
 
-use super::{ArcStr, ArtistDir, PathBuf};
+use super::{ArtistDir, PathBuf};
 use crate::library::schema;
 
 /// An album artist.
@@ -8,8 +10,8 @@ use crate::library::schema;
 #[diesel(table_name = schema::artist)]
 pub struct Artist {
     pub(crate) artist_dir: ArtistDir,
-    pub(crate) name: ArcStr,
-    pub(crate) sort_name: ArcStr,
+    pub(crate) name: Arc<str>,
+    pub(crate) sort_name: Arc<str>,
     pub(crate) mug: Option<PathBuf>,
     pub(crate) background: Option<PathBuf>,
     pub(crate) stylised_name: Option<PathBuf>,
@@ -21,11 +23,11 @@ impl Artist {
         &self.artist_dir
     }
 
-    pub fn name(&self) -> &ArcStr {
+    pub fn name(&self) -> &Arc<str> {
         &self.name
     }
 
-    pub fn sort_name(&self) -> &ArcStr {
+    pub fn sort_name(&self) -> &Arc<str> {
         &self.sort_name
     }
 

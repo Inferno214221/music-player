@@ -1,9 +1,9 @@
-use std::{collections::BTreeSet, fs::File, io::BufReader, path::Path, str::FromStr};
+use std::{collections::BTreeSet, fs::File, io::BufReader, path::Path, str::FromStr, sync::Arc};
 
 use derive_more::{Display, Error, From};
 use lofty::{config::{GlobalOptions, ParseOptions}, error::{AllocationError, FileParseError}, file::{AudioFile, TaggedFile, TaggedFileExt}, flac::FlacFile, iff::wav::WavFile, mpeg::MpegFile, ogg::tag::VorbisComments, tag::{ItemKey, Tag}};
 
-use crate::{model::{ArcStr, Date, Duration, OptionU16}, util};
+use crate::{model::{Date, Duration, OptionU16}, util};
 
 /// A field that is read from tags.
 #[derive(Debug, Display, Clone, Copy, PartialEq, Eq)]
@@ -140,11 +140,11 @@ impl<'a, S: TagSource> TagReader<'a, S> {
             .collect()
     }
 
-    fn set(&self, field: Field) -> BTreeSet<ArcStr> {
-        self.values(field).into_iter().map(ArcStr::from).collect()
+    fn set(&self, field: Field) -> BTreeSet<Arc<str>> {
+        self.values(field).into_iter().map(Arc::from).collect()
     }
 
-    fn required(&self, field: Field) -> Result<ArcStr, TagError> {
+    fn required(&self, field: Field) -> Result<Arc<str>, TagError> {
         let values = self.values(field);
         match util::slice_as_one(&values) {
             Some(&value) => Ok(value.into()),
@@ -169,7 +169,7 @@ impl<'a, S: TagSource> TagReader<'a, S> {
         self.optional(field, |value| value.parse().ok())
     }
 
-    fn text(&mut self, field: Field) -> Option<ArcStr> {
+    fn text(&mut self, field: Field) -> Option<Arc<str>> {
         self.optional(field, |value| Some(value.into()))
     }
 }
@@ -177,10 +177,10 @@ impl<'a, S: TagSource> TagReader<'a, S> {
 /// Everything that is read from a single audio file.
 #[derive(Debug)]
 pub struct TrackTags {
-    pub title: ArcStr,
-    pub artist: ArcStr,
-    pub artists: BTreeSet<ArcStr>,
-    pub performers: BTreeSet<ArcStr>,
+    pub title: Arc<str>,
+    pub artist: Arc<str>,
+    pub artists: BTreeSet<Arc<str>>,
+    pub performers: BTreeSet<Arc<str>>,
     pub disc_number: OptionU16,
     pub track_number: OptionU16,
     pub duration: Duration,
@@ -192,11 +192,11 @@ pub struct TrackTags {
 /// The part of the tags that should be the same throughout an album.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AlbumTags {
-    pub title: ArcStr,
+    pub title: Arc<str>,
     pub original_date: Option<Date>,
     pub date: Option<Date>,
-    pub media: Option<ArcStr>,
-    pub release_types: BTreeSet<ArcStr>,
+    pub media: Option<Arc<str>>,
+    pub release_types: BTreeSet<Arc<str>>,
 }
 
 impl AlbumTags {
@@ -206,7 +206,7 @@ impl AlbumTags {
             value.as_ref().map_or_else(|| "none".to_owned(), ToString::to_string)
         }
 
-        let release_types: Vec<_> = self.release_types.iter().map(|value| value.as_str()).collect();
+        let release_types: Vec<_> = self.release_types.iter().map(|value| value.as_ref()).collect();
         [
             ("title", self.title.to_string()),
             ("original date", or_none(&self.original_date)),
@@ -220,8 +220,8 @@ impl AlbumTags {
 /// The part of the tags that should be the same throughout an artist.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AlbumArtistTags {
-    pub name: ArcStr,
-    pub sort_name: ArcStr,
+    pub name: Arc<str>,
+    pub sort_name: Arc<str>,
 }
 
 impl TrackTags {
@@ -277,7 +277,7 @@ impl TrackTags {
             performers: reader.values(Field::Performer)
                 .into_iter()
                 .flat_map(Self::performer_names)
-                .map(ArcStr::from)
+                .map(Arc::from)
                 .collect(),
             disc_number: reader.parsed(Field::DiscNumber).into(),
             track_number: reader.parsed(Field::TrackNumber).into(),

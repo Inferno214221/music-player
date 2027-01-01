@@ -5,7 +5,7 @@ use std::{path::{Path, PathBuf}, sync::Arc};
 use diesel::{dsl::sql, prelude::*, sql_types::Text};
 use diesel_migrations::{EmbeddedMigrations, embed_migrations};
 
-use crate::{library::Database, model::{ArcStr, TrackPath}, queue::{Play, PlayReader}, storage::{self, Error}};
+use crate::{library::Database, model::TrackPath, queue::{Play, PlayReader}, storage::{self, Error}};
 
 /// `history.sqlite`, a permanent record of what played.
 pub struct History(SqliteConnection);
@@ -26,7 +26,7 @@ pub struct Played {
     pub id: PlayId,
     pub track: Arc<Play>,
     /// In local time, as `YYYY-MM-DD HH:MM:SS`.
-    pub played_at: ArcStr,
+    pub played_at: Arc<str>,
 }
 
 /// Part of the history, newest first.
@@ -97,7 +97,7 @@ impl History {
     }
 
     /// Reads the tracks of plays, newest first, hiding those that aren't in the library.
-    fn page(rows: Vec<(i64, TrackPath, ArcStr)>, library: &mut Database) -> QueryResult<HistoryPage> {
+    fn page(rows: Vec<(i64, TrackPath, Arc<str>)>, library: &mut Database) -> QueryResult<HistoryPage> {
         let mut page = HistoryPage {
             newest: rows.first().map(|row| PlayId(row.0)),
             oldest: rows.last().map(|row| PlayId(row.0)),

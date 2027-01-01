@@ -12,7 +12,7 @@ use ::image::ImageResult;
 use derive_more::{Display, Error};
 use diesel::{OptionalExtension, QueryResult};
 
-use crate::{artwork::CoverGrid, library::{Database, Library, M3u},model::{AlbumDir, ArcStr, ArtistDir, Track, TrackPath}, query::QueryFile, queue::{Play, PlayReader, Resolved, Warning}, storage::Error};
+use crate::{artwork::CoverGrid, library::{Database, Library, M3u},model::{AlbumDir, ArtistDir, Track, TrackPath}, query::QueryFile, queue::{Play, PlayReader, Resolved, Warning}, storage::Error};
 
 pub(crate) use image::ImageBeside;
 pub use image::{ImageRequest, ImageRequests};
@@ -78,7 +78,7 @@ impl PlaylistKind {
 #[display("the type of the playlist {file}, {value}, isn't recognised, so it is read as a List")]
 pub struct UnknownType {
     pub file: PlaylistFile,
-    pub value: ArcStr,
+    pub value: Arc<str>,
 }
 
 /// A kind of playlist, which decides the order of its entries.
@@ -123,7 +123,7 @@ impl Kind for Set {
 
 /// A playlist's name, as shown in the interface. A single line, which isn't empty.
 #[derive(Debug, Display, Clone, Hash, PartialEq, Eq)]
-pub struct PlaylistName(ArcStr);
+pub struct PlaylistName(Arc<str>);
 
 #[derive(Debug, Display, Error, Clone, Copy, PartialEq, Eq)]
 pub enum NameError {
@@ -216,7 +216,7 @@ impl From<&QueryFile> for PlaylistName {
 /// The name of a playlist's file, without its extension. It also names the playlist's image. Lists
 /// and Sets are in the same directory, so they can't share a name.
 #[derive(Debug, Display, Clone, Hash, PartialEq, Eq)]
-pub struct PlaylistFile(ArcStr);
+pub struct PlaylistFile(Arc<str>);
 
 /// What adding tracks to a playlist did.
 #[derive(Debug, Clone, PartialEq, Eq)]

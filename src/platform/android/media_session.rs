@@ -1,14 +1,13 @@
 //! Media controls through Android's MediaSession, in the foreground service that keeps the app
 //! playing in the background, with its media notification.
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use tokio::sync::{mpsc, watch};
 
 use super::bridge::{self, MediaAction, NowPlaying};
 use crate::{
     artwork::{CoverCache, CurrentCover},
-    model::ArcStr,
     platform::{AppRequest, MediaControls},
     player::{Command, Commands, Player, PlayerState},
 };
@@ -33,9 +32,9 @@ struct Shown {
 
 #[derive(Debug, Clone, PartialEq)]
 struct TrackText {
-    title: ArcStr,
-    artist: ArcStr,
-    album: ArcStr,
+    title: Arc<str>,
+    artist: Arc<str>,
+    album: Arc<str>,
     duration: Duration,
 }
 

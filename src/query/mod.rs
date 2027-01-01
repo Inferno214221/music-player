@@ -5,7 +5,7 @@ mod connection;
 #[cfg(test)]
 mod tests;
 
-use std::{fs, io::{self, Write}, path::{Path, PathBuf}};
+use std::{fs, io::{self, Write}, path::{Path, PathBuf}, sync::Arc};
 
 use derive_more::{Display, Error};
 use diesel::{OptionalExtension, QueryResult};
@@ -14,7 +14,7 @@ use image::ImageResult;
 use crate::{
     artwork::CoverGrid,
     library::Library,
-    model::{AlbumDir, ArcStr, ArtistDir, TrackPath},
+    model::{AlbumDir, ArtistDir, TrackPath},
     playlist::{ImageBeside, ImageRequest, NameOwner, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, album_covers},
     queue::{Enqueue, PlayReader, Resolved, Warning},
     storage,
@@ -24,7 +24,7 @@ pub(crate) use connection::QueryConnection;
 
 /// The name of a query's file, without `.sql`, which is also the query's name.
 #[derive(Debug, Display, Clone, Hash, PartialEq, Eq)]
-pub struct QueryFile(ArcStr);
+pub struct QueryFile(Arc<str>);
 
 impl QueryFile {
     /// Characters that are replaced by `_` in file names, as in playlists'.

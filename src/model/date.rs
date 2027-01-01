@@ -3,7 +3,7 @@ use std::{fmt::{self, Display, Formatter}, num::NonZero, str::FromStr};
 use derive_more::{Display, Error};
 use diesel::{backend::Backend, deserialize::{self, FromSql, FromSqlRow}, expression::AsExpression, serialize::{self, IsNull, Output, ToSql}, sql_types::Text, sqlite::Sqlite};
 
-use super::{ArcStr, new_types::into_boxed_error};
+use super::new_types::into_boxed_error;
 
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, PartialOrd, Ord)]
 struct MonthAndDay {
@@ -88,7 +88,7 @@ impl FromStr for Date {
 
 impl FromSql<Text, Sqlite> for Date {
     fn from_sql(bytes: <Sqlite as Backend>::RawValue<'_>) -> deserialize::Result<Self> {
-        ArcStr::from_sql(bytes)?
+        <String as FromSql<Text, Sqlite>>::from_sql(bytes)?
             .parse()
             .map_err(into_boxed_error)
     }

@@ -1,7 +1,7 @@
-use std::{collections::{BTreeSet, HashMap, HashSet, hash_map::Entry}, fs, io, path::{Path, PathBuf}};
+use std::{collections::{BTreeSet, HashMap, HashSet, hash_map::Entry}, fs, io, path::{Path, PathBuf}, sync::Arc};
 
 use super::{m3u::M3u, report::{Problem, ScanReport}, tags::{AlbumArtistTags, AlbumTags, TrackTags}};
-use crate::model::{Album, AlbumDir, ArcStr, Artist, ArtistDir, Track, TrackPath, Tracklist, TracklistPath};
+use crate::model::{Album, AlbumDir, Artist, ArtistDir, Track, TrackPath, Tracklist, TracklistPath};
 
 /// The kinds of file that the scanner reads, by extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,14 +58,14 @@ impl Listing {
 #[derive(Debug)]
 pub struct ScannedTrack {
     pub track: Track,
-    pub artists: BTreeSet<ArcStr>,
-    pub performers: BTreeSet<ArcStr>,
+    pub artists: BTreeSet<Arc<str>>,
+    pub performers: BTreeSet<Arc<str>>,
 }
 
 #[derive(Debug)]
 pub struct ScannedAlbum {
     pub album: Album,
-    pub release_types: BTreeSet<ArcStr>,
+    pub release_types: BTreeSet<Arc<str>>,
 }
 
 #[derive(Debug)]

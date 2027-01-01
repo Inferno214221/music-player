@@ -1,9 +1,9 @@
-use std::{collections::HashSet, fs, io, path::{self as std_path, Path, PathBuf}};
+use std::{collections::HashSet, fs, io, path::{self as std_path, Path, PathBuf}, sync::Arc};
 
 use diesel::{connection::SimpleConnection, dsl::sql, prelude::*, sql_types::{Bool, Integer, Nullable, Text}};
 
 use super::{scanner::Scan, schema, sort::{AlbumKey, ArtistKey, Sorting}};
-use crate::{model::{Album, AlbumDir, AlbumType, ArcStr, Artist, ArtistDir, Track, TrackArtist, TrackPath, TrackPerformer, Tracklist, TracklistPath, TracklistTrack}, storage::{self, Error}, util};
+use crate::{model::{Album, AlbumDir, AlbumType, Artist, ArtistDir, Track, TrackArtist, TrackPath, TrackPerformer, Tracklist, TracklistPath, TracklistTrack}, storage::{self, Error}, util};
 
 #[diesel::declare_sql_function]
 extern "SQL" {
@@ -299,7 +299,7 @@ impl Database {
             .load(&mut self.0)
     }
 
-    pub fn release_types(&mut self, album: &AlbumDir) -> QueryResult<Vec<ArcStr>> {
+    pub fn release_types(&mut self, album: &AlbumDir) -> QueryResult<Vec<Arc<str>>> {
         use schema::album_type::dsl::*;
 
         album_type

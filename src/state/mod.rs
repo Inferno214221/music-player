@@ -1,11 +1,11 @@
 mod schema;
 
-use std::{path::{Path, PathBuf}, time};
+use std::{path::{Path, PathBuf}, sync::Arc, time};
 
 use diesel::prelude::*;
 use diesel_migrations::{EmbeddedMigrations, embed_migrations};
 
-use crate::{library::Database, model::{ArcStr, Duration, TrackPath}, playlist::{PlaylistFile, PlaylistName}, query::QueryFile, queue::{Enqueue, Entry, Modifier, PlayReader, Queue, Slot}, storage::{self, Error}};
+use crate::{library::Database, model::{Duration, TrackPath}, playlist::{PlaylistFile, PlaylistName}, query::QueryFile, queue::{Enqueue, Entry, Modifier, PlayReader, Queue, Slot}, storage::{self, Error}};
 
 /// How far playback is through the current track.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -31,11 +31,11 @@ pub struct State(SqliteConnection);
 #[diesel(table_name = schema::queue_entry)]
 struct EntryRow {
     entry: i32,
-    kind: ArcStr,
-    path: ArcStr,
+    kind: Arc<str>,
+    path: Arc<str>,
     cursor: i32,
     /// Only for playlists.
-    name: Option<ArcStr>,
+    name: Option<Arc<str>>,
 }
 
 impl EntryRow {
@@ -64,8 +64,8 @@ impl EntryRow {
     }
 
     fn item(&self) -> Result<Enqueue, Error> {
-        let path = self.path.as_str();
-        match self.kind.as_str() {
+        let path = self.path.as_ref();
+        match self.kind.as_ref() {
             "track" => Ok(Enqueue::Track(path.into())),
             "album" => Ok(Enqueue::Album(path.into())),
             "tracklist" => Ok(Enqueue::Tracklist(path.into())),
@@ -270,7 +270,7 @@ impl State {
     fn load_item(&mut self, row: &EntryRow) -> Result<Enqueue, Error> {
         use schema::queue_modifier::dsl::*;
 
-        let names: Vec<ArcStr> = queue_modifier
+        let names: Vec<Arc<str>> = queue_modifier
             .filter(entry.eq(row.entry))
             .order(depth)
             .select(modifier)

@@ -20,7 +20,7 @@ fn reads_track_details() {
     let (mut library, report) = fixture.scan();
     assert!(report.problems.is_empty(), "{report}");
     let track = library.track(&"A/X/1.flac".into()).unwrap().unwrap();
-    assert_eq!(track.title().as_str(), "Name");
+    assert_eq!(track.title().as_ref(), "Name");
     assert_eq!(track.duration().as_millis(), 2000);
     assert_eq!((track.disc_number(), track.track_number()), (None, Some(0)));
     let albums = library.albums(&ArtistDir::from("A")).unwrap();
@@ -175,7 +175,7 @@ fn loads_tracklists() {
     let (mut library, report) = fixture.scan();
     let dir = AlbumDir::from("A/X");
     let tracklists = library.tracklists(&dir).unwrap();
-    let names: Vec<_> = tracklists.iter().map(|t| (t.name().as_str(), t.is_default())).collect();
+    let names: Vec<_> = tracklists.iter().map(|t| (t.name().as_ref(), t.is_default())).collect();
     assert_eq!(names, [("X", true), ("Other", false)]);
     assert_eq!(library.default_tracklist(&dir).unwrap().as_ref(), Some(&tracklists[0]));
 
@@ -272,7 +272,7 @@ fn reads_wavs_from_their_id3v2_chunk_only() {
         "{report}",
     );
     let track = library.track(&"A/X/1.wav".into()).unwrap().unwrap();
-    assert_eq!(track.title().as_str(), "Name");
+    assert_eq!(track.title().as_ref(), "Name");
     assert_eq!(track.track_number(), Some(3));
     assert_eq!(track.duration().as_millis(), 1000);
 }
@@ -287,8 +287,8 @@ fn reports_disagreements_and_uses_the_first() {
     // Title, date, artist's name, and the sort name that falls back to it.
     assert_eq!(report.problems.len(), 4, "{report}");
     let albums = library.albums(&ArtistDir::from("A")).unwrap();
-    assert_eq!((albums.len(), albums[0].title().as_str()), (1, "Album"));
-    assert_eq!(library.artists().unwrap()[0].name().as_str(), "Artist");
+    assert_eq!((albums.len(), albums[0].title().as_ref()), (1, "Album"));
+    assert_eq!(library.artists().unwrap()[0].name().as_ref(), "Artist");
 }
 
 #[test]

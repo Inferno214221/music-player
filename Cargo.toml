@@ -4,7 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-arcstr = { version = "1.2.0", features = ["std"] }
 derive_more = { version = "2.1.1", features = ["deref", "deref_mut", "display", "error", "from", "into"] }
 diesel = { version = "2.4.0", features = ["sqlite"] }
 diesel_migrations = { version = "2.4.0", features = ["sqlite"] }

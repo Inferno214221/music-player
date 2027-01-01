@@ -1,6 +1,8 @@
+use std::sync::Arc;
+
 use diesel::prelude::*;
 
-use super::{AlbumDir, ArcStr, TrackPath, TracklistPath};
+use super::{AlbumDir, TrackPath, TracklistPath};
 use crate::library::schema;
 
 #[derive(Debug, Clone, PartialEq, Eq, HasQuery, Insertable)]
@@ -8,7 +10,7 @@ use crate::library::schema;
 pub struct Tracklist {
     pub(crate) tracklist_path: TracklistPath,
     pub(crate) album_dir: AlbumDir,
-    pub(crate) name: ArcStr,
+    pub(crate) name: Arc<str>,
     pub(crate) is_default: bool,
     pub(crate) same_as: Option<TracklistPath>,
 }
@@ -22,7 +24,7 @@ impl Tracklist {
         &self.album_dir
     }
 
-    pub fn name(&self) -> &ArcStr {
+    pub fn name(&self) -> &Arc<str> {
         &self.name
     }
 
@@ -40,7 +42,7 @@ impl Tracklist {
 /// it is the same as, if any, and the others, without that one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AlbumTracklists {
-    default_name: Option<ArcStr>,
+    default_name: Option<Arc<str>>,
     alternates: Vec<Tracklist>,
 }
 
@@ -56,7 +58,7 @@ impl AlbumTracklists {
     }
 
     /// The name of the tracklist that the default is the same as, if any.
-    pub fn default_name(&self) -> Option<&ArcStr> {
+    pub fn default_name(&self) -> Option<&Arc<str>> {
         self.default_name.as_ref()
     }
 
@@ -89,8 +91,8 @@ mod tests {
     }
 
     fn names(tracklists: &AlbumTracklists) -> (Option<&str>, Vec<&str>) {
-        let alternates = tracklists.alternates().iter().map(|t| t.name().as_str()).collect();
-        (tracklists.default_name().map(|name| name.as_str()), alternates)
+        let alternates = tracklists.alternates().iter().map(|t| t.name().as_ref()).collect();
+        (tracklists.default_name().map(|name| name.as_ref()), alternates)
     }
 
     #[test]

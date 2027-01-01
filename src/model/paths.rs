@@ -1,18 +1,16 @@
 //! Paths that identify rows. All are relative to the library's root, and UTF-8.
 
-use std::path::Path;
+use std::{path::Path, sync::Arc};
 
 use derive_more::Display;
 use diesel::{backend::Backend, deserialize::{self, FromSql, FromSqlRow}, expression::AsExpression, serialize::{self, Output, ToSql}, sql_types::Text, sqlite::Sqlite};
-
-use super::ArcStr;
 
 macro_rules! identifying_paths {
     ($($(#[$meta:meta])* $name:ident;)*) => {$(
         $(#[$meta])*
         #[derive(Debug, Display, Clone, Hash, PartialEq, Eq, PartialOrd, Ord, FromSqlRow, AsExpression)]
         #[diesel(sql_type = Text)]
-        pub struct $name(ArcStr);
+        pub struct $name(Arc<str>);
 
         impl $name {
             pub fn as_str(&self) -> &str {
@@ -38,13 +36,13 @@ macro_rules! identifying_paths {
 
         impl FromSql<Text, Sqlite> for $name {
             fn from_sql(bytes: <Sqlite as Backend>::RawValue<'_>) -> deserialize::Result<Self> {
-                ArcStr::from_sql(bytes).map($name)
+                Arc::<str>::from_sql(bytes).map($name)
             }
         }
 
         impl ToSql<Text, Sqlite> for $name {
             fn to_sql<'b>(&'b self, out: &mut Output<'b, '_, Sqlite>) -> serialize::Result {
-                <ArcStr as ToSql<Text, Sqlite>>::to_sql(&self.0, out)
+                <Arc<str> as ToSql<Text, Sqlite>>::to_sql(&self.0, out)
             }
         }
     )*};

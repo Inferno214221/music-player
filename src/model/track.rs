@@ -1,6 +1,8 @@
+use std::sync::Arc;
+
 use diesel::prelude::*;
 
-use super::{AlbumDir, ArcStr, ArtistDir, Duration, OptionU16, TrackPath};
+use super::{AlbumDir, ArtistDir, Duration, OptionU16, TrackPath};
 use crate::library::schema;
 
 #[derive(Debug, Clone, PartialEq, Eq, HasQuery, Insertable)]
@@ -9,8 +11,8 @@ pub struct Track {
     pub(crate) track_path: TrackPath,
     pub(crate) album_dir: AlbumDir,
     pub(crate) artist_dir: ArtistDir,
-    pub(crate) title: ArcStr,
-    pub(crate) artist_text: ArcStr,
+    pub(crate) title: Arc<str>,
+    pub(crate) artist_text: Arc<str>,
     pub(crate) disc_number: OptionU16,
     pub(crate) track_number: OptionU16,
     pub(crate) duration_ms: Duration,
@@ -29,12 +31,12 @@ impl Track {
         &self.artist_dir
     }
 
-    pub fn title(&self) -> &ArcStr {
+    pub fn title(&self) -> &Arc<str> {
         &self.title
     }
 
     /// The artist as displayed, which can differ from the album's.
-    pub fn artist_text(&self) -> &ArcStr {
+    pub fn artist_text(&self) -> &Arc<str> {
         &self.artist_text
     }
 
@@ -56,12 +58,12 @@ impl Track {
 #[diesel(table_name = schema::track_artist)]
 pub(crate) struct TrackArtist<'a> {
     pub track_path: &'a TrackPath,
-    pub name: &'a ArcStr,
+    pub name: &'a Arc<str>,
 }
 
 #[derive(Debug, Insertable)]
 #[diesel(table_name = schema::track_performer)]
 pub(crate) struct TrackPerformer<'a> {
     pub track_path: &'a TrackPath,
-    pub name: &'a ArcStr,
+    pub name: &'a Arc<str>,
 }

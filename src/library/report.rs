@@ -1,9 +1,9 @@
-use std::{collections::BTreeMap, fmt::{self, Display, Formatter}, io, path::PathBuf};
+use std::{collections::BTreeMap, fmt::{self, Display, Formatter}, io, path::PathBuf, sync::Arc};
 
 use derive_more::Display;
 
 use super::tags::{IgnoredTag, TagError};
-use crate::model::{AlbumDir, ArcStr, ArtistDir, TrackPath, TracklistPath};
+use crate::model::{AlbumDir, ArtistDir, TrackPath, TracklistPath};
 
 /// Something unusual that was found by a scan, which didn't stop it.
 #[derive(Debug, Display)]
@@ -34,11 +34,11 @@ pub enum Problem {
         artist: ArtistDir,
         track: TrackPath,
         what: &'static str,
-        used: ArcStr,
-        found: ArcStr,
+        used: Arc<str>,
+        found: Arc<str>,
     },
     #[display("{first} and {second}: both are {title} by {artist}, kept as separate albums")]
-    SameAlbum { first: AlbumDir, second: AlbumDir, title: ArcStr, artist: ArcStr },
+    SameAlbum { first: AlbumDir, second: AlbumDir, title: Arc<str>, artist: Arc<str> },
 
     #[display("{tracklist}: skipped an entry that is not a track: {entry}")]
     UnresolvedEntry { tracklist: TracklistPath, entry: String },

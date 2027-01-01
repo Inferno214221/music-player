@@ -63,7 +63,7 @@ fn tracks_share_the_details_of_their_album_and_artist() {
     assert_eq!(albums, ["A/Y", "A/X", "A/X"]);
     assert!(std::ptr::eq(tracks[1].album(), tracks[2].album()));
     assert!(std::ptr::eq(tracks[0].artist(), tracks[2].artist()));
-    assert_eq!(tracks[0].artist().name().as_str(), "Artist");
+    assert_eq!(tracks[0].artist().name().as_ref(), "Artist");
 }
 
 #[test]

@@ -1,5 +1,7 @@
 //! Grids of the library's artists and albums.
 
+use std::sync::Arc;
+
 use dioxus::prelude::*;
 
 use super::sorting::Sorts;
@@ -8,7 +10,7 @@ use crate::gui::{
     library::{LibraryDrag, loaded, use_query},
     navigation::{Navigator, Page, View},
 };
-use crate::{library::Library, model::{Album, ArcStr, Artist}, queue::Enqueue};
+use crate::{library::Library, model::{Album, Artist}, queue::Enqueue};
 
 /// Every album artist whose name matches the search, sorted as chosen.
 #[component]
@@ -102,7 +104,7 @@ pub(crate) fn AlbumGrid() -> Element {
 
 /// An album in a grid, which opens its page.
 #[component]
-pub(crate) fn AlbumTile(album: Album, detail: ArcStr) -> Element {
+pub(crate) fn AlbumTile(album: Album, detail: Arc<str>) -> Element {
     let navigator = use_context::<Navigator>();
     let item_menu = use_context::<ItemMenu>();
     let library_drag = use_context::<LibraryDrag>();
