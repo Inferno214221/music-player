@@ -291,7 +291,7 @@ fn Settings() -> Element {
                 class: if video_artwork().is_on() { "setting-action open" } else { "setting-action" },
                 title: "Toggle Video Artwork",
                 onclick: move |_| VideoArtwork::toggle(video_artwork, &settings, notices),
-                ThemeIcon { icon: Icon::Image }
+                ThemeIcon { icon: Icon::VideoArtwork }
             }
             span { class: "setting-label", title: "Volume", ThemeIcon { icon: volume_icon(volume) } }
             input {

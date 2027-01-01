@@ -95,8 +95,10 @@ icons! {
     Lyrics => "lyrics-on-symbolic", "❝";
     /// Synchronising the lyrics page with what is playing.
     Sync => "media-playback-playing-symbolic", "⇄";
-    /// Showing the song's booklet page in place of its lyrics, and video artwork.
-    Image => "image-x-generic-symbolic", "▣";
+    /// Showing the song's booklet page in place of its lyrics.
+    BookletPage => "image-x-generic-symbolic", "▣";
+    /// Showing albums' video covers.
+    VideoArtwork => "multimedia-video-player-symbolic", "▷";
 }
 
 impl Icon {
