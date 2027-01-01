@@ -1,0 +1,84 @@
+/* The library selection screen, in place of the sidebar and the content area. */
+
+.library-selection {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(720px, 100% - 48px);
+    margin: 0 auto;
+    padding: 24px 0;
+    overflow-y: auto;
+}
+
+/* The title, with Add Library just to its right, like a page's actions beside its details. */
+.library-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 8px;
+}
+
+.library-header h1 {
+    margin: 0;
+}
+
+.library-selection .status {
+    padding: 0;
+}
+
+.library-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.library-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background-color: var(--inf-grey3);
+    cursor: pointer;
+}
+
+.library-row:hover {
+    background-color: var(--inf-grey5);
+}
+
+.library-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.library-name {
+    font-weight: bold;
+}
+
+/* The name wraps, and its path is cut short. */
+.library-text .detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Remove and Delete, only shown while the row is hovered. */
+.library-actions {
+    display: flex;
+    gap: 4px;
+    visibility: hidden;
+}
+
+.library-row:hover .library-actions {
+    visibility: visible;
+}
+
+.add-library {
+    cursor: pointer;
+}
+
+/* The picker opens from its label, which is styled as the button. */
+.add-library input {
+    display: none;
+}

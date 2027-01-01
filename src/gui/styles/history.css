@@ -1,0 +1,51 @@
+/* History */
+
+.history {
+    padding: 0 20px 20px;
+}
+
+.day {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 16px 8px 8px;
+    font-size: 1.1em;
+    background-color: var(--inf-grey4);
+}
+
+.history-row {
+    display: grid;
+    grid-template-columns: 3em 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.history-row:hover {
+    background-color: var(--inf-grey5);
+}
+
+/* Also beside each track of a List. */
+.history-cover,
+.list-cover {
+    display: flex;
+    width: 40px;
+    aspect-ratio: 1;
+    object-fit: cover;
+    font-size: 20px;
+}
+
+/* The title wraps, with the track's artist, and the album artist and album are cut short. */
+.history-row .link {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.history-row .link {
+    color: var(--inf-white2);
+    font-size: 0.95em;
+}

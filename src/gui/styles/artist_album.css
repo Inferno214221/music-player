@@ -1,0 +1,328 @@
+/* Artist and album pages */
+
+.backdrop {
+    position: relative;
+}
+
+.backdrop-image {
+    display: block;
+    width: 100%;
+}
+
+.backdrop-image.missing {
+    height: 240px;
+}
+
+.fade {
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(#0000, var(--inf-grey4));
+}
+
+.back {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 1;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background-color: #0008;
+    font-size: 1.2em;
+}
+
+.action {
+    padding: 8px 18px;
+    border-radius: 8px;
+    background-color: #0000;
+    color: var(--inf-white3);
+    font-weight: bold;
+}
+
+.action:hover {
+    background-color: var(--inf-grey5-hover);
+}
+
+/* An action shown as its icon alone, styled like the Back button. It's wider when it shows its name
+   instead, without its icon. */
+.action.icon-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    height: 36px;
+    padding: 0 8px;
+    background-color: #0008;
+    font-size: 1.2em;
+}
+
+/* About the size of the text, but in whole pixels, as is the space around it. Otherwise, the edge of
+   an icon that fills its box, such as the lyrics page's sync toggle, is cut off. */
+.action.icon-action .icon,
+.back .icon {
+    width: 20px;
+    height: 20px;
+}
+
+.action.icon-action:hover:not(:disabled) {
+    background-color: var(--inf-grey5);
+}
+
+.action.icon-action:disabled {
+    background-color: #0008;
+    color: var(--inf-white1);
+    cursor: default;
+}
+
+.hero {
+    position: relative;
+}
+
+/* On a wide window, the background would be taller than the page, pushing the stylised name and
+   the albums out of sight. The hero, whose bottom holds the name and buttons, stops short to
+   leave room for a row of albums, of about 260 px, but stays tall enough for the name, of up to
+   300 px, its padding and the buttons. The background carries on below it, behind the albums. */
+.hero {
+    max-height: max(360px, calc(100cqh - 260px));
+}
+
+/* The background, and its fade, stop at the bottom of the page, so that they never make it scroll.
+   Only its bottom is cut off. */
+.hero .backdrop-image,
+.album-page .backdrop-image,
+.lyrics-page .backdrop-image {
+    max-height: 100cqh;
+    object-fit: cover;
+    object-position: top;
+}
+
+/* Over the background, where it carries on below the hero. */
+.artist-page .grid {
+    position: relative;
+}
+
+/* The stylised name, with the actions just to its right, along the bottom of the hero. */
+.hero-foot {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: flex-end;
+}
+
+.hero-name {
+    max-width: 60%;
+    padding: 30px;
+    text-align: left;
+}
+
+/* Opens the artist's songs page. Brightens rather than gaining a background. */
+.hero-name:hover {
+    background: none;
+    filter: brightness(0.85);
+}
+
+.hero-name h1 {
+    margin: 0;
+    font-size: 50px;
+}
+
+.stylised-name {
+    display: block;
+    max-width: min(100%, 700px);
+    max-height: 300px;
+}
+
+/* Level with the bottom of the name, inside its padding. */
+.hero-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+    margin-bottom: 30px;
+}
+
+/* At least as tall as the page, so that the background, which is behind it, fits within it. */
+.album-page {
+    position: relative;
+    min-height: 100cqh;
+}
+
+.album-page > .backdrop,
+.lyrics-page > .backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+}
+
+/* Darker sooner than the artist page's, so that the tracks over it are easy to read. */
+.album-page .fade {
+    background-image: linear-gradient(#0000, #272a3460 20%, #272a34c0 50%, var(--inf-grey4) 100%);
+}
+
+.album-header,
+.tracklist-tabs,
+.tracks {
+    position: relative;
+}
+
+.album-header {
+    display: flex;
+    align-items: flex-end;
+    gap: 32px;
+    /* The same inset from the bottom left as the artist page's name. */
+    padding: 80px 30px 30px;
+}
+
+/* On a narrow page, such as on a phone, the details of album, artist songs, List, Set and query
+   pages are below the image, rather than beside it, which would leave them too little room. About
+   the cover, its gap and the page's padding, with room for the details. */
+@container page (max-width: 600px) {
+    .album-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 20px;
+    }
+}
+
+/* One row, below the page's details. */
+.album-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.album-cover {
+    display: flex;
+    flex-shrink: 0;
+    width: 240px;
+    aspect-ratio: 1;
+    object-fit: cover;
+    box-shadow: 0 4px 24px #000c;
+}
+
+.album-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+}
+
+.album-info h1 {
+    margin: 0;
+    font-size: 2.2em;
+}
+
+/* A playlist's kind, as a menu that converts it. Looks like the details below it, with a small
+   arrow, as the sort menus have. */
+.playlist-kind {
+    -webkit-appearance: none;
+    appearance: none;
+    padding: 0 16px 0 0;
+    border: none;
+    background-color: var(--inf-grey4);
+    background-image: linear-gradient(45deg, transparent 50%, var(--inf-white2) 50%),
+        linear-gradient(135deg, var(--inf-white2) 50%, transparent 50%);
+    background-position: right 5px center, right 0 center;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+    color: var(--inf-white2);
+    font: inherit;
+    cursor: pointer;
+}
+
+.playlist-kind:hover {
+    color: var(--inf-white3);
+}
+
+.link {
+    padding: 0;
+    font-size: 1.1em;
+}
+
+.link:hover {
+    background: none;
+    text-decoration: underline;
+}
+
+/* An album's tracklists, below its details, with the default first. */
+.tracklist-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0 30px 12px;
+    padding-bottom: 6px;
+}
+
+.tracklist-tab {
+    padding: 8px 16px;
+    border: 2px solid transparent;
+    border-radius: 4px 4px 0px 0px;
+    color: var(--inf-white3);
+}
+
+.tracklist-tab:hover,
+.tracklist-tab.open {
+    background-color: var(--inf-grey5-hover);
+}
+
+.tracklist-tab.open {
+    border-bottom-color: var(--inf-blue1);
+}
+
+/* A list of tracks is one grid, whose rows share its columns through subgrid, so that the number's
+   and duration's columns fit the widest in the list. Its columns are the number, the title and the
+   duration. */
+.tracks {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    column-gap: 12px;
+    margin: 0;
+    padding: 0 30px 30px;
+    list-style: none;
+}
+
+/* Then the button that removes tracks, in a Set. */
+.tracks:has(.remove) {
+    grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+}
+
+/* A List's and a query's tracks also have their covers, album artists and albums, between the
+   title and the duration, as in the History tab. */
+.list-tracks {
+    grid-template-columns: max-content 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) max-content;
+}
+
+/* Then the button that removes tracks, in a List. */
+.list-tracks:has(.remove) {
+    grid-template-columns: max-content 40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) max-content max-content;
+}
+
+/* So that the rows are the grid's items. */
+.tracks > li {
+    display: contents;
+}
+
+.track {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    /* As buttons already are, so that rows that aren't buttons, such as a playlist's, don't
+       overflow by their padding. */
+    box-sizing: border-box;
+    padding: 8px;
+    text-align: left;
+}
+
+.track:hover {
+    background-color: var(--inf-grey5-hover);
+}
+
+.track .number {
+    color: var(--inf-white2);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}

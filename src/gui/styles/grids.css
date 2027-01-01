@@ -1,0 +1,45 @@
+/* Grids of artists and albums */
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 24px 20px;
+    padding: 20px;
+}
+
+.tile {
+    min-width: 0;
+}
+
+.tile-image {
+    display: flex;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.tile-title,
+.tile-detail {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tile-title {
+    margin-top: 6px;
+}
+
+.tile-detail {
+    color: var(--inf-white2);
+    font-size: 0.9em;
+}
+
+.tile {
+    padding: 6px;
+    text-align: left;
+}
+
+.detail {
+    color: var(--inf-white2);
+}

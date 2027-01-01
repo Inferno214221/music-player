@@ -1,0 +1,308 @@
+/* Phones: the sidebar and the content area side by side, each filling the screen, scrolled between
+   by swiping and snapping to whichever is more than half shown. Overlays, such as menus and
+   popups, are fixed, so they aren't scrolled. */
+.app.phone {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    overscroll-behavior-x: none;
+}
+
+/* Chromium uses the custom scrollbars above, rather than scrollbar-width, while they're styled. */
+.app.phone::-webkit-scrollbar {
+    display: none;
+}
+
+.app.phone > * {
+    flex: 0 0 100%;
+    min-width: 0;
+    scroll-snap-align: start;
+    /* One pane per swipe, however fast. */
+    scroll-snap-stop: always;
+}
+
+/* Swiping replaces resizing the sidebar and the queue's toggle. */
+.app.phone .sidebar-edge {
+    display: none;
+}
+
+/* The toggle takes no width and can't be seen or tapped, but stays as tall as the other actions, so
+   that the queue's header keeps its height without them, such as while the queue is empty. Its
+   negative margin takes back the gap before it. */
+.app.phone .toggle {
+    visibility: hidden;
+    width: 0;
+    /* As tall as the actions on phones, further on. */
+    padding: 8px 0;
+    margin-left: -4px;
+    overflow: hidden;
+}
+
+/* Takes no space, so that the panel and the queue's header stay children of the sidebar and the
+   queue for their layout. */
+.queue-swipe {
+    display: contents;
+}
+
+/* Swiping the queue's header, or the space after its entries, up or down expands or collapses it,
+   rather than scrolling it. */
+.app.phone .queue-header,
+.app.phone .queue-end {
+    touch-action: pan-x;
+}
+
+/* Larger, as the tabs are, to be easier to tap and to swipe. */
+.app.phone .queue-header {
+    padding: 10px 10px 10px 14px;
+    font-size: 1.1em;
+}
+
+.app.phone .queue-action {
+    padding: 8px 10px;
+}
+
+/* The space after the entries stretches to the bottom, if they leave any. */
+.app.phone .queue {
+    display: flex;
+    flex-direction: column;
+}
+
+.app.phone .queue > * {
+    flex-shrink: 0;
+}
+
+.app.phone .queue-end {
+    flex-grow: 1;
+}
+
+/* The cover shrinks into the single row as the queue expands, and grows back as it collapses. */
+.app.phone .cover-frame {
+    transition: width 0.2s ease;
+}
+
+/* The seek bar's sizes, registered so that they can be animated. */
+@property --ball {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 12px;
+}
+
+@property --bar {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 4px;
+}
+
+/* As the queue is hidden or shown again, the panel and the queue grow and shrink, and what's larger
+   while it's hidden grows or shrinks, at the cover's pace. The queue's height is animated to and
+   from its header's, which is a keyword. */
+.app.phone .sidebar {
+    interpolate-size: allow-keywords;
+}
+
+.app.phone .now-playing,
+.app.phone .queue {
+    transition: flex-grow 0.2s ease, flex-basis 0.2s ease, gap 0.2s ease;
+}
+
+.app.phone .track-info > div,
+.app.phone .seek .time {
+    transition: font-size 0.2s ease;
+}
+
+.app.phone .buttons button {
+    transition: font-size 0.2s ease, padding 0.2s ease;
+}
+
+.app.phone .seek input[type="range"] {
+    transition: --ball 0.2s ease, --bar 0.2s ease;
+}
+
+/* Hidden: only the queue's header, at the bottom, with the full panel centred in the space above
+   it, larger and further apart, as it's all that's shown. If it's taller than the space, it
+   scrolls from its top. */
+.app.phone .queue-hidden .now-playing {
+    flex-grow: 1;
+    min-height: 0;
+    overflow-y: auto;
+    justify-content: safe center;
+    gap: 20px;
+}
+
+.app.phone .queue-hidden .now-playing > * {
+    flex-shrink: 0;
+}
+
+/* As tall as its header, the only part shown. */
+.app.phone .queue-hidden .queue {
+    flex-grow: 0;
+    flex-basis: auto;
+    overflow: hidden;
+}
+
+.app.phone .queue-hidden .entry,
+.app.phone .queue-hidden .queue-end {
+    display: none;
+}
+
+.app.phone .queue-hidden .track-info .title {
+    font-size: 1.5em;
+}
+
+.app.phone .queue-hidden .track-info .detail {
+    font-size: 1.15em;
+}
+
+/* Lyrics and the settings toggle stay as they are when collapsed, centred beside the others. */
+.app.phone .queue-hidden .buttons {
+    align-items: center;
+}
+
+.app.phone .queue-hidden .buttons button:not(.side) {
+    font-size: 2.2em;
+    padding: 10px 16px;
+}
+
+.app.phone .queue-hidden .seek input[type="range"] {
+    --ball: 18px;
+    --bar: 6px;
+}
+
+.app.phone .queue-hidden .seek .time {
+    font-size: 1em;
+}
+
+/* The tabs are at the bottom, within reach, with the sort menus on their own row just above. */
+.app.phone .tabs {
+    order: 1;
+    border-bottom: none;
+    border-top: 1px solid #000;
+}
+
+.app.phone .sort {
+    order: -1;
+    flex-basis: 100%;
+    justify-content: flex-end;
+}
+
+/* Narrower tiles, so that three fit across a phone held upright, with less space around them so
+   that they aren't too small. */
+.app.phone .grid {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 12px 8px;
+    padding: 10px;
+}
+
+.app.phone .tile {
+    padding: 4px;
+}
+
+/* Album, List and query pages' tracks, and an album's tracklists, are closer to the edges, leaving
+   the tracks more room. A Set's tracks are already within its groups' padding. */
+.app.phone .tracks:not(.set-tracks) {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+/* The images beside albums' tracks, in a Set and on an artist songs page, are smaller, leaving the
+   tracks more room. An artist's image is above their albums instead. */
+.app.phone .set-group:not(.artist-group) {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 12px;
+}
+
+.app.phone .tracklist-tabs {
+    margin-left: 8px;
+    margin-right: 8px;
+}
+
+/* Taller, to be easier to tap. */
+.app.phone .tab,
+.app.phone .tracklist-tab {
+    padding: 12px 16px;
+    border-radius: 6px;
+}
+
+.app.phone .sort select,
+.app.phone .sort .search {
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+/* As tall as the other tabs' sort menus. */
+.app.phone .filter .choice {
+    padding: 8px 12px;
+    border-radius: 6px;
+}
+
+.app.phone .sort .direction,
+.app.phone .sort .search-toggle,
+.app.phone .filter .new {
+    width: 2.4em;
+    padding: 8px 0;
+}
+
+/* Shows and hides the search's row, at the start of the sort menus or playlist filter. */
+.app.phone .sort .search-toggle {
+    flex-shrink: 0;
+}
+
+.app.phone .sort .search-toggle.open {
+    background-color: var(--inf-grey4);
+}
+
+/* There is no Back button to keep clear of. */
+.app.phone .lyrics-header,
+.app.phone .lyrics-message {
+    padding-left: 12px;
+}
+
+.app.phone .booklet,
+.app.phone .lines {
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
+/* Browsers let any image be dragged, which holding one would do. */
+.app.phone img {
+    -webkit-user-drag: none;
+}
+
+/* Across the bottom of the screen, rather than at the finger, with the rest dimmed, as behind a
+   popup. */
+.app.phone .menu-backdrop {
+    background-color: #0008;
+}
+
+.app.phone .menu {
+    /* The first entries are the nearest to the thumb. */
+    flex-direction: column-reverse;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 80vh;
+    padding: 8px;
+    border-width: 1px 0 0;
+    border-radius: 12px 12px 0 0;
+    overflow-y: auto;
+}
+
+.app.phone .menu button {
+    flex: none;
+    padding: 14px 16px;
+}
+
+/* Filling the screen, as the panes do, which takes the place of its narrower width, so its padding
+   leaves the space at the sides instead. */
+.app.phone .library-selection {
+    box-sizing: border-box;
+    padding: 24px;
+}
+
+.app.phone .set-heading .link,
+.app.phone .artist-heading {
+    max-width: min(100%, 700px);
+}

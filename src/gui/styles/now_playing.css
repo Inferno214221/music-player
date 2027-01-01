@@ -1,0 +1,219 @@
+/* Now playing, expanded */
+
+.now-playing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 16px;
+}
+
+.cover-frame {
+    width: 100%;
+    flex-shrink: 0;
+}
+
+.cover {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+}
+
+.placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--inf-grey1);
+    color: var(--inf-white2);
+    font-size: 48px;
+}
+
+.cover.placeholder {
+    font-size: 96px;
+}
+
+.track-info {
+    width: 100%;
+    min-width: 0;
+    text-align: center;
+}
+
+.track-info > div {
+    /* Keeps an empty line's height, when nothing is current. */
+    min-height: 1lh;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.track-info .title {
+    font-size: 1.2em;
+}
+
+.track-info .detail {
+    color: var(--inf-white2);
+    font-size: 1em;
+}
+
+.track-info .link {
+    font-size: inherit;
+    cursor: pointer;
+}
+
+/* An icon from the system's theme, drawn in the text colour at the size of the text. */
+.icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+    background-color: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat;
+    mask: var(--icon) center / contain no-repeat;
+}
+
+.buttons {
+    display: flex;
+}
+
+.buttons button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4em;
+    padding: 6px 10px;
+}
+
+/* The settings toggle, while the settings are shown. */
+.buttons button.open {
+    background-color: var(--inf-grey4);
+}
+
+.seek,
+.settings {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.seek input,
+.settings input {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Drawn here, rather than by the webview, so that its ball can be hidden until it is hovered, or
+   dragged where nothing hovers. The fill is the part played, which differs from where the ball's
+   centre is by less than its radius, so the ball covers its end when shown. */
+.seek input[type="range"] {
+    --ball: 12px;
+    --bar: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+    height: var(--ball);
+    background: transparent;
+}
+
+.seek input[type="range"]::-webkit-slider-runnable-track {
+    height: var(--bar);
+    border-radius: calc(var(--bar) / 2);
+    background: linear-gradient(
+        to right,
+        var(--inf-white3) calc(100% * var(--progress, 0)),
+        var(--inf-grey5) 0
+    );
+}
+
+.seek input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: var(--ball);
+    height: var(--ball);
+    /* Centred on the track. */
+    margin-top: calc((var(--bar) - var(--ball)) / 2);
+    border-radius: 50%;
+    background-color: var(--inf-white3);
+    opacity: 0;
+}
+
+.seek input[type="range"]:enabled:active::-webkit-slider-thumb {
+    opacity: 1;
+}
+
+@media (hover: hover) {
+    .seek input[type="range"]:enabled:hover::-webkit-slider-thumb {
+        opacity: 1;
+    }
+}
+
+.seek input[type="range"]:disabled::-webkit-slider-runnable-track {
+    opacity: 0.5;
+}
+
+/* An icon naming the setting beside it, such as the volume's. */
+.setting-label {
+    display: flex;
+    color: var(--inf-white3);
+    font-size: 1.1em;
+}
+
+/* An action beside the settings, such as Close Library. */
+.setting-action {
+    display: flex;
+    padding: 4px;
+    color: var(--inf-white3);
+    font-size: 1.1em;
+}
+
+/* Such as Rescan, while one is running. */
+.setting-action:disabled {
+    color: var(--inf-white1);
+    background: none;
+    cursor: default;
+}
+
+.time,
+.percent {
+    color: var(--inf-white3);
+    font-size: 0.85em;
+    font-variant-numeric: tabular-nums;
+}
+
+.percent {
+    width: 3em;
+    text-align: right;
+}
+
+/* Now playing, as one row while the queue is expanded */
+
+.queue-expanded .now-playing {
+    flex-direction: row;
+    padding: 8px;
+}
+
+.queue-expanded .now-playing .cover-frame {
+    width: 40px;
+}
+
+.queue-expanded .now-playing .cover.placeholder {
+    font-size: 24px;
+}
+
+.queue-expanded .now-playing .track-info {
+    text-align: left;
+}
+
+.queue-expanded .now-playing .track-info .title  {
+    font-size: 1em;
+}
+
+.queue-expanded .now-playing .track-info .detail {
+    font-size: 0.9em;
+}
+
+/* Icons are a line shorter than text, so the padding makes up the difference. */
+.queue-expanded .now-playing .buttons button {
+    font-size: 1.1em;
+    padding: 4px 6px;
+}

@@ -1,0 +1,39 @@
+/* Without hovering, such as on phones, what is otherwise only shown while hovered is always shown. */
+@media (hover: none) {
+    .entry-actions,
+    .remove-image,
+    .remove,
+    .library-actions {
+        visibility: visible;
+    }
+
+    /* In the entry's flow rather than over it, so that they don't cover its title or duration. */
+    .entry-actions {
+        position: static;
+        background-color: transparent;
+    }
+
+    /* In the track's row, for the same reason, and spaced like a single track's. */
+    .queue-track .remove {
+        position: static;
+        align-self: stretch;
+        margin: -3px 0;
+        background-color: transparent;
+    }
+
+    /* Before a single track's duration, so that durations line up, as are a playlist's rows' remove
+       buttons. Their columns fit their content, so they don't change with the order. */
+    .entry-item.single .time,
+    .list-track .time,
+    .set-track .time,
+    .queue-track .time {
+        order: 1;
+    }
+
+    /* At the right of an item's title and details, before its tracks. */
+    .entry-item:not(.single) {
+        display: flex;
+        align-items: flex-start;
+        gap: 4px;
+    }
+}

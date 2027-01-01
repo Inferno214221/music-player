@@ -58,7 +58,25 @@ use self::window::geometry::{WindowGeometry, WindowTracker};
 #[cfg(not(desktop))]
 use self::window::{back, panes};
 
-const STYLE: &str = include_str!("style.css");
+/// The stylesheet, whose parts are in order, as later rules override earlier ones. Those for smaller
+/// windows, touch screens and phones come last, to override the rest.
+const STYLE: &str = concat!(
+    include_str!("styles/base.css"),
+    include_str!("styles/queue.css"),
+    include_str!("styles/now_playing.css"),
+    include_str!("styles/tabs.css"),
+    include_str!("styles/grids.css"),
+    include_str!("styles/artist_album.css"),
+    include_str!("styles/playlists.css"),
+    include_str!("styles/queries.css"),
+    include_str!("styles/history.css"),
+    include_str!("styles/lyrics.css"),
+    include_str!("styles/popups.css"),
+    include_str!("styles/library_selection.css"),
+    include_str!("styles/small_windows.css"),
+    include_str!("styles/touch.css"),
+    include_str!("styles/phone.css"),
+);
 
 /// Added to the page's head, before anything else runs. The webview's own menu is never shown, as
 /// the app's menu replaces it.

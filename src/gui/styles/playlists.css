@@ -1,0 +1,213 @@
+/* Playlists */
+
+/* Which playlists are shown, at the right of the tabs, in place of the sort menus. */
+.filter .choice {
+    padding: 4px 12px;
+    color: var(--inf-white3);
+}
+
+.filter .choice.open {
+    background-color: var(--inf-grey4);
+}
+
+/* An icon, like the sort direction's, set apart from the filter, which it isn't part of. */
+.filter .new {
+    width: 1.8em;
+    padding: 4px 0;
+}
+
+/* A playlist's image, which picks another when selected. */
+.image-picker {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.image-picker label {
+    display: block;
+    cursor: pointer;
+}
+
+/* The system's file picker opens instead. */
+.image-picker input[type="file"] {
+    display: none;
+}
+
+.image-picker:hover label .album-cover {
+    filter: brightness(0.85);
+}
+
+/* Only shown while the image is hovered. */
+.remove-image {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    background-color: #0008;
+    visibility: hidden;
+}
+
+.image-picker:hover .remove-image {
+    visibility: visible;
+}
+
+/* A playlist's rows aren't buttons, so that they can be dragged and hold their own buttons. */
+.list-track,
+.set-track {
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.list-track {
+    align-items: center;
+    padding: 4px 8px;
+}
+
+.list-track .time {
+    text-align: right;
+}
+
+/* Where a track being dragged would go, as in the queue. Shadows don't move the rows around. */
+.list-track.drop-before {
+    box-shadow: inset 0 2px 0 var(--inf-blue1);
+}
+
+.list-track.drop-after {
+    box-shadow: inset 0 -2px 0 var(--inf-blue1);
+}
+
+/* Removes a track, or a Set's artist or album, and is only shown while it is hovered. */
+.remove {
+    width: 1.6em;
+    padding: 0;
+    visibility: hidden;
+}
+
+.track:hover .remove,
+.set-heading:hover .remove {
+    visibility: visible;
+}
+
+.set-heading {
+    position: relative;
+}
+
+/* Over the corner of the heading's image, like the button that removes a playlist's image. */
+.set-heading .remove {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 26px;
+    height: 26px;
+    border-radius: 13px;
+    background-color: #0008;
+}
+
+.missing-entries {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.list-track .link {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.95em;
+}
+
+/* A Set's tracks, grouped by album artist and then by album, each heading on the left as in the
+   queue. */
+.set-groups,
+.set-albums {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.set-groups {
+    padding: 0 30px 30px;
+    /* So that artists' and albums' headings are sized from the same width. */
+    container-type: inline-size;
+}
+
+/* Headings grow with the window, from 120 px, which a content area of 1000 px has, up to 180 px. */
+.set-group {
+    display: grid;
+    grid-template-columns: clamp(120px, 12.75cqw, 180px) minmax(0, 1fr);
+    gap: 20px;
+}
+
+.set-heading {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+}
+
+.set-heading .link {
+    max-width: min(100%, 500px);
+    text-align: left;
+}
+
+.set-image {
+    display: flex;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 4px;
+    margin-bottom: 4px;
+}
+
+/* An artist's heading is their stylised name, above their albums, rather than beside them, leaving
+   the albums and their tracks the whole width. */
+.artist-group {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Only as wide as the name, so that the button that removes the artist is over the name's corner,
+   as an album's is over its image's. It takes the name's width limit, which the name can't pass
+   on to it, being sized from the name. */
+.artist-heading {
+    position: relative;
+    max-width: min(100%, 500px);
+}
+
+.artist-heading .link {
+    max-width: 100%;
+}
+
+/* Without a stylised name, their name, larger than an album's. */
+.set-heading .artist-name {
+    min-width: 0;
+    font-size: 1.4em;
+    font-weight: bold;
+    text-align: center;
+}
+
+/* Brightens rather than being underlined, as the stylised name on their page does. */
+.artist-name:hover {
+    text-decoration: none;
+    filter: brightness(0.85);
+}
+
+/* Shorter than on their page, as it heads only some of a Set. */
+.set-stylised-name {
+    display: block;
+    max-width: 100%;
+    max-height: 150px;
+}
+
+.set-tracks {
+    padding: 0;
+}
+
+/* The rows stretch when there are too few to be as tall as the album's image, so their contents
+   are centred in them. */
+.set-tracks .track {
+    align-items: center;
+}

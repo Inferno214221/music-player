@@ -1,0 +1,256 @@
+/* Sidebar */
+
+.sidebar {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-right: 1px solid #000;
+    background-color: var(--inf-grey2);
+}
+
+/* Dragged to resize the sidebar. It straddles the border, so it is easy to grab. */
+.sidebar-edge {
+    position: absolute;
+    top: 0;
+    right: -4px;
+    z-index: 2;
+    width: 8px;
+    height: 100%;
+    cursor: col-resize;
+}
+
+.queue {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    border-top: 1px solid #000;
+    font-size: 0.9em;
+}
+
+.queue-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px 6px 12px;
+    background-color: var(--inf-grey3);
+    border-bottom: 1px solid #000;
+    color: var(--inf-white2);
+}
+
+.queue-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* A playlist's name can be long. */
+.queue-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The queue's actions, such as Clear, and the toggle that expands or collapses it. */
+.queue-action,
+.toggle {
+    padding: 4px 6px;
+    font-size: 0.9em;
+    color: var(--inf-white3);
+}
+
+/* Each entry is a row: its item on the left, and its tracks on the right. */
+.entry {
+    display: flex;
+    border-bottom: 1px solid #000;
+    border-top: 2px solid transparent;
+}
+
+.entry.played {
+    color: var(--inf-white1);
+}
+
+.entry.drop-before {
+    border-top-color: var(--inf-blue1);
+}
+
+.entry.drop-after {
+    border-bottom: 2px solid var(--inf-blue1);
+}
+
+/* An item from the content area would go at the start, before the first entry. */
+.queue-header.drop-start {
+    border-bottom: 2px solid var(--inf-blue1);
+}
+
+/* An item from the content area would go at the end, after the last entry. */
+.queue.drop-end > :last-child {
+    border-bottom: 2px solid var(--inf-blue1);
+}
+
+.entry-item {
+    position: relative;
+    width: 35%;
+    flex-shrink: 0;
+    min-width: 0;
+    padding: 6px 8px 6px 12px;
+    border-right: 1px solid #000;
+    cursor: grab;
+    /* Otherwise WebKit drags the text, rather than the entry. */
+    -webkit-user-drag: element;
+}
+
+/* An open Set's entries, which keep its order. */
+.entry-item.fixed {
+    cursor: default;
+    -webkit-user-drag: none;
+}
+
+.entry.current .entry-item {
+    border-left: 3px solid var(--inf-blue1);
+    padding-left: 9px;
+}
+
+/* A track queued on its own, across both columns. */
+.entry-item.single {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    width: auto;
+    border-right: none;
+}
+
+.entry-item.single:hover {
+    background-color: var(--inf-grey5-hover);
+}
+
+.entry.current .entry-item.single {
+    background-color: var(--inf-grey5-hover);
+    font-weight: bold;
+}
+
+.entry-text {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Titles that wrap break a word that is too long for the line anywhere, rather than overflowing. */
+.entry-title,
+.queue-track-title,
+.history-title,
+.track-title,
+.popup-row-name,
+.library-name {
+    overflow-wrap: anywhere;
+}
+
+.entry-title,
+.entry-detail {
+    overflow: hidden;
+}
+
+/* The title wraps, and its details are cut short. */
+.entry-detail {
+    color: var(--inf-white2);
+    font-size: 0.9em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.entry.played .entry-detail,
+.entry.played .time,
+.queue-track.played .time {
+    color: var(--inf-white1);
+}
+
+/* Over the item's top right, so that they don't make single tracks taller. */
+.entry-actions {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: flex;
+    gap: 2px;
+    background-color: var(--inf-grey2);
+    visibility: hidden;
+}
+
+.entry-item:hover .entry-actions {
+    visibility: visible;
+}
+
+.entry-actions button {
+    padding: 0 6px;
+}
+
+.entry-tracks {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Not a button, so that it can hold the button that removes it, but looks like one. */
+.queue-track {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 3px 8px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.queue-track:hover {
+    color: var(--inf-white3);
+    background-color: var(--inf-grey5);
+}
+
+/* Over the duration, like a single track's actions, so that durations line up, and only shown while
+   the track is hovered. */
+.queue-track .remove {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    bottom: 3px;
+    width: auto;
+    padding: 0 6px;
+    background-color: var(--inf-grey2);
+}
+
+.queue-track .remove:hover {
+    background-color: var(--inf-grey5);
+}
+
+.queue-track:hover .remove {
+    visibility: visible;
+}
+
+.queue-track.played {
+    color: var(--inf-white1);
+}
+
+.queue-track.current {
+    background-color: var(--inf-grey4);
+    font-weight: bold;
+}
+
+.queue-track-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.content {
+    min-width: 0;
+    min-height: 0;
+}

@@ -1,0 +1,183 @@
+/* Lyrics */
+
+/* The song's details, with the lyrics filling the rest, which scroll by themselves. */
+.lyrics-page {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    /* So that the background can be sized from its height, as on other pages. */
+    container: page / size;
+}
+
+/* Separate from the album page's, so that each can be changed alone. */
+.lyrics-page .fade {
+    background-image: linear-gradient(#272a3460 00%, #272a34c0 40%, var(--inf-grey4) 100%);
+}
+
+/* Over the background, which stays still as the lyrics scroll. */
+.lyrics-header,
+.lyrics-page > .page,
+.lyrics-page > .booklet,
+.lyrics-page > .status {
+    position: relative;
+}
+
+.lyrics-page > .loading {
+    flex: 1;
+}
+
+.lyrics-header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    /* Clear of the Back button, on the left. */
+    padding: 12px 30px 12px 64px;
+}
+
+/* The actions carry on in a row from the Back button, as far from it as from each other. */
+.lyrics-header.actions-only {
+    padding-left: 56px;
+}
+
+.lyrics-header.actions-only .album-actions {
+    margin-top: 0;
+}
+
+/* In place of the song's details and lyrics. */
+.lyrics-message {
+    padding: 20px 30px 20px 64px;
+    color: var(--inf-white2);
+}
+
+/* Syncing, and showing booklet pages. */
+.action.page-toggle.open {
+    background-color: var(--inf-grey5);
+    color: var(--inf-blue1);
+}
+
+/* Still on, but the song has no booklet page. */
+.action.page-toggle.open:disabled {
+    color: var(--inf-white1);
+}
+
+/* The lyrics follow the song, so they can't be scrolled by hand. Their overflow isn't hidden instead,
+   as they returned to the top once it was shown again. */
+.page.following {
+    pointer-events: none;
+}
+
+.lyrics-header h1 {
+    font-size: 1.5em;
+    overflow-wrap: anywhere;
+}
+
+.lyrics-header h1 .detail {
+    font-weight: normal;
+}
+
+.lyrics-header .link {
+    text-align: left;
+}
+
+.lyrics-cover {
+    display: flex;
+    flex-shrink: 0;
+    /* About as tall as the details beside it. */
+    width: 120px;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.lines {
+    margin: 0;
+    /* Room for the first and last lines to be scrolled to the centre, less half of a line. */
+    padding: calc(50cqh - 1.5em) 30px;
+    list-style: none;
+    text-align: center;
+}
+
+/* Every line is laid out at the largest size, and the others are scaled down from it, so that lines
+   never move or wrap differently as another becomes the largest. */
+.lines > li {
+    padding: 0.2em 0;
+    font-size: 2em;
+    font-weight: bold;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+    color: var(--inf-white1);
+    transform: scale(0.6);
+    transition: transform 0.2s, color 0.2s;
+}
+
+/* The lines on either side of the centred one. */
+.lines > li:has(+ [data-centred]),
+.lines > [data-centred] + li {
+    transform: scale(0.75);
+    color: var(--inf-white2);
+}
+
+/* Set by carousel.js. */
+.lines > li[data-centred] {
+    transform: none;
+    color: var(--inf-white3);
+}
+
+/* Before the first line is sung, it looks like the line after the current one, and the line after it
+   like the rest. */
+.lines.waiting > li[data-centred] {
+    transform: scale(0.75);
+    color: var(--inf-white2);
+}
+
+.lines.waiting > [data-centred] + li {
+    transform: scale(0.6);
+    color: var(--inf-white1);
+}
+
+/* A song's booklet page, in place of its lyrics. */
+.booklet {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    padding: 8px 30px 20px;
+    overflow: hidden;
+    /* So that the image can be fitted within it, without its padding. */
+    container: booklet / size;
+    /* Pinching is left to booklet.js, rather than zooming the whole interface. */
+    touch-action: pan-x pan-y;
+}
+
+/* The image, or the message without it. Centred by its margins, which leave all of it in reach when
+   it's larger than the page. */
+.booklet > * {
+    flex-shrink: 0;
+    margin: auto;
+}
+
+.booklet-image {
+    max-width: 100cqw;
+    max-height: 100cqh;
+}
+
+/* Set by booklet.js, which also sets the image's width, and moves it from the page's top left. */
+.booklet[data-zoomed] {
+    cursor: grab;
+    /* Moves the image, rather than scrolling between a phone's panes. */
+    touch-action: none;
+}
+
+.booklet[data-zoomed]:active {
+    cursor: grabbing;
+}
+
+.booklet[data-zoomed] .booklet-image {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+}

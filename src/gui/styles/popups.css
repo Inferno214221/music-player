@@ -1,0 +1,149 @@
+/* Popups, which ask for something over the dimmed window */
+
+.popup-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #0008;
+}
+
+.popup {
+    width: min(400px, calc(100vw - 40px));
+    padding: 20px;
+    border: 1px solid #000;
+    border-radius: 8px;
+    background-color: var(--inf-grey3);
+    box-shadow: 0 4px 24px #000c;
+}
+
+/* It is only focused so that Escape reaches it. */
+.popup:focus {
+    outline: none;
+}
+
+.popup h2 {
+    margin: 0 0 16px;
+    font-size: 1.2em;
+}
+
+.popup p {
+    margin: 0;
+    color: var(--inf-white2);
+}
+
+.popup-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.popup input[type="text"] {
+    padding: 8px;
+    border: 1px solid #000;
+    border-radius: 4px;
+    background-color: var(--inf-grey1);
+    color: inherit;
+    font: inherit;
+    /* Names can be selected and edited, unlike the rest of the interface. */
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.popup input[type="text"]:focus {
+    outline: 1px solid var(--inf-blue1);
+}
+
+.popup-choice {
+    display: flex;
+    gap: 20px;
+}
+
+.popup-choice label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.popup-choice input {
+    accent-color: var(--inf-blue1);
+}
+
+.popup-error {
+    color: #f0a060;
+}
+
+.popup-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.action.primary {
+    background-color: var(--inf-blue2);
+}
+
+.action.primary:hover {
+    background-color: var(--inf-blue1);
+}
+
+/* The playlists to add to, which scroll if there are many. */
+.popup-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 50vh;
+    margin-bottom: 12px;
+    overflow-y: auto;
+}
+
+.popup-row {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 8px;
+    text-align: left;
+}
+
+.popup-image {
+    display: flex;
+    width: 40px;
+    aspect-ratio: 1;
+    object-fit: cover;
+    font-size: 20px;
+}
+
+/* The menu of an item, at the pointer. Its size keeps it within the window. */
+
+.menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+}
+
+.menu {
+    --menu-width: 180px;
+    --menu-height: 110px;
+    position: fixed;
+    display: flex;
+    flex-direction: column;
+    width: var(--menu-width);
+    padding: 4px;
+    border: 1px solid #000;
+    border-radius: 6px;
+    background-color: var(--inf-grey3);
+    box-shadow: 0 4px 16px #000a;
+}
+
+/* It is only focused so that Escape reaches it. */
+.menu:focus {
+    outline: none;
+}
+
+.menu button {
+    padding: 6px 10px;
+    text-align: left;
+}
