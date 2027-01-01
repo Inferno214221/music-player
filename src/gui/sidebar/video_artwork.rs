@@ -38,8 +38,8 @@ impl VideoArtwork {
 }
 
 /// The video cover at `path`, relative to the library's root, over the still cover, which pauses while
-/// the music is `paused`. It's only seen once it has first played, so the still cover is left until
-/// then, or if there is no video, or it can't be played.
+/// the music is `paused`. It's only seen once its first frame has loaded, even if it's paused, so the
+/// still cover is left until then, or if there is no video, or it can't be played.
 #[component]
 pub(super) fn VideoCover(path: ArcPath, paused: bool) -> Element {
     let scans = use_context::<LibrarySwitch>().scans();

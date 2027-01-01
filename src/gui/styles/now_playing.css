@@ -22,7 +22,7 @@
     object-fit: cover;
 }
 
-/* Over the still cover, at the same size, once it plays. */
+/* Over the still cover, at the same size, once its first frame has loaded. */
 .video-cover {
     position: absolute;
     inset: 0;
@@ -30,7 +30,7 @@
     opacity: 0;
 }
 
-.video-cover[data-playing] {
+.video-cover[data-ready] {
     opacity: 1;
 }
 
