@@ -46,6 +46,14 @@
           libsoup_3
           webkitgtk_4_1
           xdotool
+
+          # What WebKitGTK plays albums' video covers with, which are H.264 in MP4. Without them, its
+          # web process stops working once there is a video on the page. bad has the H.264 parser.
+          gst_all_1.gstreamer
+          gst_all_1.gst-plugins-base
+          gst_all_1.gst-plugins-good
+          gst_all_1.gst-plugins-bad
+          gst_all_1.gst-libav
         ];
         inputsCompile = with pkgs; [
           toolchain
