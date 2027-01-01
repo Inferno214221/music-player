@@ -133,7 +133,7 @@ impl Artwork {
     /// The URL of an image as it was after the library's latest scan, the `scans`th, and at its own
     /// `version`, if it has one, from the image's URL. Neither is used to find the file, but the
     /// webview would otherwise show the image that it has cached.
-    fn versioned_url(url: &str, scans: u64, version: Option<u64>) -> String {
+    pub(crate) fn versioned_url(url: &str, scans: u64, version: Option<u64>) -> String {
         match version {
             Some(version) => format!("{url}?scan={scans}&v={version}"),
             None => format!("{url}?scan={scans}"),
@@ -152,6 +152,8 @@ impl Artwork {
             "png" => Some("image/png"),
             "webp" => Some("image/webp"),
             "svg" => Some("image/svg+xml"),
+            // Albums' video covers.
+            "mp4" => Some("video/mp4"),
             _ => None,
         }
     }
@@ -419,6 +421,14 @@ mod tests {
         assert_eq!(embedded.resolve(&Artwork::url(Source::Embedded, Path::new("A/X/cover.jpg"))), None);
         assert_eq!(artwork().resolve(&Artwork::url(Source::Library, track)), None);
         assert_eq!(embedded.resolve("/embedded-cover/../x.flac"), None);
+    }
+
+    #[test]
+    fn video_covers_are_served_from_the_library() {
+        let video = Path::new("A/X/cover.mp4");
+        let resolved = artwork().resolve(&Artwork::url(Source::Library, video));
+        assert_eq!(resolved, Some(Path::new("/library").join(video)));
+        assert_eq!(Artwork::mime(video), Some("video/mp4"));
     }
 
     #[test]

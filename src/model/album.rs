@@ -50,6 +50,11 @@ impl Album {
         self.cover.as_ref()
     }
 
+    /// Where the album's video cover is, if it has one, which isn't known until it's read.
+    pub fn video_cover(&self) -> ArcPath {
+        self.album_dir.as_path().join("cover.mp4").into()
+    }
+
     /// The album's own background, which its page shows in place of the artist's.
     pub fn background(&self) -> Option<&ArcPath> {
         self.background.as_ref()

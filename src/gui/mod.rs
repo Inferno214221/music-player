@@ -50,6 +50,7 @@ use self::{
         now_playing::NowPlaying,
         playlist::SidebarPlaylist,
         queue_list::QueueList,
+        video_artwork::VideoArtwork,
     },
     window::{desktop, layout::{QueueMode, SavedLayout, SidebarWidth, WindowFit}},
 };
@@ -183,6 +184,7 @@ pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), 
     let geometry = WindowGeometry::load(&mut settings);
     #[cfg(not(desktop))]
     let pane = panes::Pane::load(&mut settings);
+    let video_artwork = VideoArtwork::load(&mut settings);
     let covers = CoverCache::new(app_dir);
     let settings = SharedSettings::new(settings);
     let player = Arc::new(player);
@@ -217,6 +219,7 @@ pub fn launch(player: Player, startup: Startup, app_dir: &AppDir) -> Result<(), 
         .with_cfg(config)
         .with_context(Session { player, covers, libraries, library, problems, error })
         .with_context(settings)
+        .with_context(video_artwork)
         .with_context(layout);
     #[cfg(desktop)]
     let builder = builder.with_context(tracker);
@@ -313,6 +316,9 @@ fn App() -> Element {
         LibrarySwitch::new(session.library.clone(), libraries, remote, notices)
     });
     use_effect(move || window().set_title(&window_title(switch.current().as_ref())));
+    // Kept here so that it stays as it was chosen when another library is opened.
+    let video_artwork = use_context::<VideoArtwork>();
+    use_context_provider(|| Signal::new(video_artwork));
     let library_drag = use_context_provider(LibraryDrag::new);
     let layout = use_context::<SavedLayout>();
     // How much of the sidebar the user chose for the queue, such as expanding it to take space from

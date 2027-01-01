@@ -2,12 +2,13 @@ use std::time::Duration;
 
 use dioxus::prelude::*;
 
+use super::video_artwork::{VideoArtwork, VideoCover};
 use crate::gui::{
     Live,
     Remote,
-    components::{artwork::{ArtworkImage, Source}, icons::{Icon, ThemeIcon}},
+    components::{artwork::{ArtworkImage, Source}, icons::{Icon, ThemeIcon}, notices::NoticeList},
     format_time,
-    library::LibrarySwitch,
+    library::{LibrarySwitch, SharedSettings},
     navigation::{LyricsSong, Navigator, View},
 };
 use crate::{audio::Volume, model::ArcPath, player::{Command, PlayerState}};
@@ -58,12 +59,14 @@ pub(crate) fn NowPlaying(queue_expanded: bool) -> Element {
 }
 
 /// The current track's cover: its album directory's, or else its embedded one, or else a
-/// placeholder.
+/// placeholder. While video artwork is on, its album's video cover is over that, if it has one.
 #[component]
 fn Cover() -> Element {
     let Live { state, .. } = use_context();
+    let video_artwork = use_context::<Signal<VideoArtwork>>();
     let state = state.read();
     let track = state.current_track();
+    let video = track.filter(|_| video_artwork().is_on()).map(|track| track.album().video_cover());
     let directory = track.and_then(|track| track.album().cover()).cloned();
     let embedded = track.map(|track| ArcPath::from(track.path().as_path()));
 
@@ -77,6 +80,9 @@ fn Cover() -> Element {
                 fallback: rsx! {
                     ArtworkImage { path: embedded, class: "cover", source: Source::Embedded }
                 },
+            }
+            if let Some(path) = video {
+                VideoCover { path }
             }
         }
     }
@@ -251,12 +257,16 @@ fn SeekBar() -> Element {
     }
 }
 
-/// Close Library, Rescan, and the volume slider, labelled by an icon that reflects the volume.
+/// Close Library, Rescan, the video artwork toggle, and the volume slider, labelled by an icon that
+/// reflects the volume.
 #[component]
 fn Settings() -> Element {
     let remote = use_context::<Remote>();
     let Live { state, .. } = use_context();
     let switch = use_context::<LibrarySwitch>();
+    let video_artwork = use_context::<Signal<VideoArtwork>>();
+    let settings = use_context::<SharedSettings>();
+    let notices = use_context::<NoticeList>();
     let volume = state.read().volume;
     let percent = (volume.position() * 100.0).round();
 
@@ -275,6 +285,13 @@ fn Settings() -> Element {
                 disabled: switch.rescanning(),
                 onclick: move |_| switch.rescan(),
                 ThemeIcon { icon: Icon::Reload }
+            }
+            // Highlighted while it's on.
+            button {
+                class: if video_artwork().is_on() { "setting-action open" } else { "setting-action" },
+                title: "Toggle Video Artwork",
+                onclick: move |_| VideoArtwork::toggle(video_artwork, &settings, notices),
+                ThemeIcon { icon: Icon::Image }
             }
             span { class: "setting-label", title: "Volume", ThemeIcon { icon: volume_icon(volume) } }
             input {
