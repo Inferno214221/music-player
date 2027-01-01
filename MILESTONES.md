@@ -298,7 +298,7 @@ Milestones 1 to 8 and 10 to 22 have been approved so far, and all but 22 are don
     Video artwork (added 2027-01-01):
     - An album's video cover is `cover.mp4`, in its directory. The collection's are square H.264 videos without sound, of up to 30 MB. Their first frames are at about 10 seconds, rather than 0, which repeating them has to allow for.
     - A "Toggle Video Artwork" button, after Rescan, with the icon that the embedded cover toggle had, highlighted while it's on. It's off at first, and is saved in `app.sqlite`, shared between libraries.
-    - While it's on, the video is shown in place of the current track's cover in the now-playing panel, silently and repeatedly, whether or not the music is paused. It carries on between tracks of the same album, and stops while the window is hidden. An album without one keeps its still cover, as do the tray icon, media controls and the rest of the interface.
+    - While it's on, the video is shown in place of the current track's cover in the now-playing panel, silently and repeatedly. It carries on between tracks of the same album, and pauses while the music is paused or the window is hidden. The still cover is shown until the video first plays, such as when the app opens, paused. An album without one keeps its still cover, as do the tray icon, media controls and the rest of the interface.
     - The video is found when it's needed, not by the scanner.
     - On Linux, WebKitGTK plays it through GStreamer, whose plugins the flake now has.
 
