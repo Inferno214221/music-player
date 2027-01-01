@@ -37,10 +37,11 @@ impl VideoArtwork {
     }
 }
 
-/// The video cover at `path`, relative to the library's root, over the still cover. It's only seen
-/// once it plays, so the still cover is left if there is no video, or it can't be played.
+/// The video cover at `path`, relative to the library's root, over the still cover, which pauses while
+/// the music is `paused`. It's only seen once it has first played, so the still cover is left until
+/// then, or if there is no video, or it can't be played.
 #[component]
-pub(super) fn VideoCover(path: ArcPath) -> Element {
+pub(super) fn VideoCover(path: ArcPath, paused: bool) -> Element {
     let scans = use_context::<LibrarySwitch>().scans();
     let url = Artwork::versioned_url(&Artwork::url(Source::Library, &path), scans, None);
 
@@ -52,6 +53,7 @@ pub(super) fn VideoCover(path: ArcPath) -> Element {
                 class: "cover video-cover",
                 // Read by video_artwork.js.
                 "data-url": "{url}",
+                "data-paused": paused.then_some("true"),
                 onmounted: |_| {
                     document::eval(PLAY);
                 },

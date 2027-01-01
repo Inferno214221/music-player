@@ -1,6 +1,6 @@
 // Loads the now-playing panel's video cover from its `data-url`, if there is one there, and plays it,
-// silently and repeatedly, until it's removed. It has `data-playing` once it plays, which the
-// stylesheet shows it by. Dioxus doesn't know of that or `data-started`, so it never removes them.
+// silently and repeatedly, until it's removed. It's paused while it has `data-paused`, as the music
+// is. It has `data-playing` once it has first played, which the stylesheet shows it by. Dioxus doesn't know of that or `data-started`, so it never removes them.
 // Run each time a video cover is added.
 //
 // The video is read whole, into a `data:` URL. WebKitGTK can't play one from the app's own URLs, and
@@ -14,9 +14,9 @@ for (const video of document.querySelectorAll(".video-cover:not([data-started])"
   // Shows the still cover again.
   video.addEventListener("error", () => video.removeAttribute("data-playing"));
 
-  // Nothing is decoded while the window is hidden.
+  // Nothing is decoded while the music is paused or the window is hidden.
   const follow = () => {
-    if (document.hidden) {
+    if (document.hidden || video.hasAttribute("data-paused")) {
       video.pause();
     } else if (video.hasAttribute("src")) {
       // Fails if it's removed or paused first, or can't be played, which the error event handles.
@@ -38,6 +38,7 @@ for (const video of document.querySelectorAll(".video-cover:not([data-started])"
 
   const abort = new AbortController();
   document.addEventListener("visibilitychange", follow, { signal: abort.signal });
+  new MutationObserver(follow).observe(video, { attributes: true, attributeFilter: ["data-paused"] });
   // Frees the video once it's removed, rather than whenever it's next collected.
   const observer = new MutationObserver(() => {
     if (!video.isConnected) {

@@ -82,7 +82,7 @@ fn Cover() -> Element {
                 },
             }
             if let Some(path) = video {
-                VideoCover { path }
+                VideoCover { path, paused: state.paused }
             }
         }
     }
