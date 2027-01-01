@@ -172,7 +172,15 @@
           let
             suffix = if profile == "release" then "-release" else "";
             # Builds the APK, with the crates from `androidCrates`.
+            #
+            # libsqlite3-sys's build script copies its bindings from there, and the copy is read-only,
+            # as everything in Nix's store is. It fails if it runs again, such as once `Cargo.lock`
+            # has changed, unless it can write over its copy.
             build = androidCommand "android-build${suffix}" ''
+              if [ -d target/aarch64-linux-android ]; then
+                ${pkgs.findutils}/bin/find target/aarch64-linux-android \
+                  -path '*/libsqlite3-sys/*/out/bindgen.rs' -exec chmod u+w {} +
+              fi
               dx build --platform android --target aarch64-linux-android ${
                 if profile == "release" then "--release" else ""} \
                 --cargo-args='--config source.crates-io.replace-with=\"android-crates\" --config source.android-crates.directory=\"${androidCrates}\"' \
