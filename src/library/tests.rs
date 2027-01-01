@@ -3,7 +3,7 @@ use std::{fs, path::Path};
 use lofty::tag::ItemKey;
 
 use super::{AlbumKey, ArtistKey, Library, Problem, SortBy, Sorting, TagError};
-use crate::{fixture::{Fixture, Wav}, history::History, model::{AlbumDir, ArtistDir}};
+use crate::{fixture::{Fixture, Wav}, history::History, model::{AlbumDir, ArcPath, ArtistDir}};
 
 fn album(library: &mut Library, dir: &str) -> Vec<String> {
     library.tracks(&AlbumDir::from(dir)).unwrap()
@@ -348,13 +348,13 @@ fn finds_artwork_with_fallbacks() {
     let artist = &library.artists().unwrap()[0];
     let text = Path::new("A/text.png");
     for image in [artist.stylised_name(), artist.icon()] {
-        assert_eq!(image.unwrap().as_path(), text);
+        assert_eq!(&**image.unwrap(), text);
     }
     // A mug doesn't fall back to the icon, but to the placeholder.
     assert_eq!(artist.mug(), None);
     assert_eq!(artist.background(), None);
     let album = &library.albums(artist.dir()).unwrap()[0];
-    assert_eq!(album.cover().unwrap().as_path(), Path::new("A/X/cover.jpg"));
+    assert_eq!(&**album.cover().unwrap(), Path::new("A/X/cover.jpg"));
     assert_eq!(album.background(), None);
 }
 
@@ -372,7 +372,7 @@ fn photos_may_be_pngs_but_jpegs_are_preferred() {
         .write("B/icon.jpg", "");
     let (mut library, _) = fixture.scan();
     let artists = library.artists().unwrap();
-    let path = |image: Option<&crate::model::PathBuf>| image.map(|image| image.as_path().to_owned());
+    let path = |image: Option<&ArcPath>| image.map(|image| image.to_path_buf());
     let a = &artists[0];
     assert_eq!(path(a.mug()), Some("A/mug.png".into()));
     assert_eq!(path(a.background()), Some("A/bg.jpg".into()));

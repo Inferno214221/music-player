@@ -112,9 +112,7 @@ pub(crate) fn LyricsPage(song: ReadSignal<LyricsSong>) -> Element {
                 Some(SongLyrics { track, song: Some(song), file, lyrics, version, booklet_page }) => rsx! {
                     // The album's own background, else the artist's, as on the album's page.
                     Backdrop {
-                        path: song.album().background()
-                            .or(song.artist().background())
-                            .map(|background| background.to_path_buf()),
+                        path: song.album().background().or(song.artist().background()).cloned(),
                     }
                     SongHeader {
                         song: Arc::clone(song),
@@ -248,7 +246,7 @@ fn SongHeader(
         header { class: if actions_only { "lyrics-header actions-only" } else { "lyrics-header" },
             if !actions_only {
                 ArtworkImage {
-                    path: song.album().cover().map(|cover| cover.to_path_buf()),
+                    path: song.album().cover().cloned(),
                     class: "lyrics-cover",
                 }
             }

@@ -10,7 +10,7 @@ use crate::gui::{
     library::LibrarySwitch,
     navigation::{LyricsSong, Navigator, View},
 };
-use crate::{audio::Volume, player::{Command, PlayerState}};
+use crate::{audio::Volume, model::ArcPath, player::{Command, PlayerState}};
 
 /// Opens views from the panel. On phones, that also shows the content area's pane. Cheap to copy.
 #[derive(Clone, Copy)]
@@ -64,8 +64,8 @@ fn Cover() -> Element {
     let Live { state, .. } = use_context();
     let state = state.read();
     let track = state.current_track();
-    let directory = track.and_then(|track| track.album().cover()).map(|cover| cover.to_path_buf());
-    let embedded = track.map(|track| track.path().as_path().to_path_buf());
+    let directory = track.and_then(|track| track.album().cover()).cloned();
+    let embedded = track.map(|track| ArcPath::from(track.path().as_path()));
 
     // As a direct flex item, WebKit makes the cover as tall as the whole panel is wide, ignoring
     // its padding. Within a block, it is square.

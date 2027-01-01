@@ -9,7 +9,7 @@ mod tracklist;
 pub use album::Album;
 pub use artist::Artist;
 pub use date::{Date, DateParseError};
-pub use new_types::{Duration, OptionU16, PathBuf, PathToStrError};
+pub use new_types::{ArcPath, Duration, OptionU16, PathToStrError};
 pub use paths::{AlbumDir, ArtistDir, TrackPath, TracklistPath};
 pub use track::Track;
 pub use tracklist::{AlbumTracklists, Tracklist};

@@ -146,7 +146,7 @@ pub(crate) fn HistoryTab() -> Element {
                             ondragend: library_drag.ender(),
                             span { class: "time", {played.played_at.get(11..16).unwrap_or_default()} }
                             ArtworkImage {
-                                path: played.track.album().cover().map(|cover| cover.to_path_buf()),
+                                path: played.track.album().cover().cloned(),
                                 class: "history-cover",
                             }
                             // The track's artist only where it differs from the album's, as on

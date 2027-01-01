@@ -11,7 +11,7 @@ use std::{
 
 use lofty::{file::TaggedFileExt, picture::{Picture, PictureType}};
 
-use crate::{app_data::AppDir, model::{self, TrackPath}, player::PlayerState, util};
+use crate::{app_data::AppDir, model::{ArcPath, TrackPath}, player::PlayerState, util};
 
 /// Where the current track's cover is, in the library that it's in. Two libraries can have files at
 /// the same paths, so the root is compared too.
@@ -26,7 +26,7 @@ pub struct CurrentCover {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum CoverFile {
     /// The cover in the album's directory, relative to the library's root.
-    Directory(model::PathBuf),
+    Directory(ArcPath),
     /// The cover embedded in the track, if it has one.
     Embedded(TrackPath),
 }
@@ -35,7 +35,7 @@ impl CoverFile {
     /// The cover of the track at `track`, whose album's directory has the cover at `directory`. If
     /// there is one, the track doesn't matter, so that it doesn't change with each track of the
     /// album.
-    fn new(directory: Option<&model::PathBuf>, track: &TrackPath) -> Self {
+    fn new(directory: Option<&ArcPath>, track: &TrackPath) -> Self {
         match directory {
             Some(path) => CoverFile::Directory(path.clone()),
             None => CoverFile::Embedded(track.clone()),

@@ -1,14 +1,14 @@
 //! Finds images of songs' pages in their albums' booklets.
 
-use std::{fs, path::{Path, PathBuf}, time::UNIX_EPOCH};
+use std::{fs, path::Path, time::UNIX_EPOCH};
 
-use crate::model::TrackPath;
+use crate::model::{ArcPath, TrackPath};
 
 /// The image of a song's page in the booklet, which is beside the song, with the same name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BookletPage {
     /// Relative to the library's root.
-    pub path: PathBuf,
+    pub path: ArcPath,
     /// Differs once the image is changed.
     pub version: u64,
 }
@@ -26,19 +26,19 @@ impl BookletPage {
             let version = metadata.modified().ok()
                 .and_then(|modified| modified.duration_since(UNIX_EPOCH).ok())
                 .map_or(0, |modified| modified.as_nanos() as u64);
-            Some(BookletPage { path, version })
+            Some(BookletPage { path: path.into(), version })
         })
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::{fs::{self, File}, path::{Path, PathBuf}, time::{Duration, UNIX_EPOCH}};
+    use std::{fs::{self, File}, path::Path, time::{Duration, UNIX_EPOCH}};
 
     use super::BookletPage;
-    use crate::fixture::Fixture;
+    use crate::{fixture::Fixture, model::ArcPath};
 
-    fn find(fixture: &Fixture, track: &str) -> Option<PathBuf> {
+    fn find(fixture: &Fixture, track: &str) -> Option<ArcPath> {
         BookletPage::find(fixture.music.path(), &track.into()).map(|page| page.path)
     }
 

@@ -59,7 +59,7 @@ pub(crate) fn ArtistTile(artist: Artist) -> Element {
             ondragstart: library_drag.starter(Enqueue::Artist(artist.dir().clone())),
             ondragend: library_drag.ender(),
             ArtworkImage {
-                path: artist.mug().map(|mug| mug.to_path_buf()),
+                path: artist.mug().cloned(),
                 class: "tile-image",
             }
             div { class: "tile-title", "{artist.name()}" }
@@ -118,7 +118,7 @@ pub(crate) fn AlbumTile(album: Album, detail: Arc<str>) -> Element {
             ondragstart: library_drag.starter(Enqueue::Album(album.dir().clone())),
             ondragend: library_drag.ender(),
             ArtworkImage {
-                path: album.cover().map(|cover| cover.to_path_buf()),
+                path: album.cover().cloned(),
                 class: "tile-image",
             }
             div { class: "tile-title", "{album.title()}" }

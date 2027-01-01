@@ -25,6 +25,7 @@ use super::{
 use crate::{
     app_data::Settings,
     library::Library,
+    model::ArcPath,
     playlist::{EntryRef, Listed, PlaylistError, PlaylistFile, PlaylistKind, PlaylistName, Removal},
     query::QueryFile,
     queue::Enqueue,
@@ -287,7 +288,7 @@ impl PlaylistEditor {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Image {
     source: Source,
-    name: PathBuf,
+    name: ArcPath,
     version: u64,
     /// Whether it was generated from the covers, rather than chosen.
     generated: bool,
@@ -303,7 +304,8 @@ impl Image {
         };
         let modified = fs::metadata(&path).ok()?.modified().ok()?;
         let version = modified.duration_since(UNIX_EPOCH).ok()?.as_nanos();
-        Some(Image { source: file.source(), name: path.file_name()?.into(), version: version as u64, generated })
+        let name = Path::new(path.file_name()?).into();
+        Some(Image { source: file.source(), name, version: version as u64, generated })
     }
 
     /// Whether it was chosen, so that it can be removed.

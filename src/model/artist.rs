@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use diesel::prelude::*;
 
-use super::{ArtistDir, PathBuf};
+use super::{ArcPath, ArtistDir};
 use crate::library::schema;
 
 /// An album artist.
@@ -12,10 +12,10 @@ pub struct Artist {
     pub(crate) artist_dir: ArtistDir,
     pub(crate) name: Arc<str>,
     pub(crate) sort_name: Arc<str>,
-    pub(crate) mug: Option<PathBuf>,
-    pub(crate) background: Option<PathBuf>,
-    pub(crate) stylised_name: Option<PathBuf>,
-    pub(crate) icon: Option<PathBuf>,
+    pub(crate) mug: Option<ArcPath>,
+    pub(crate) background: Option<ArcPath>,
+    pub(crate) stylised_name: Option<ArcPath>,
+    pub(crate) icon: Option<ArcPath>,
 }
 
 impl Artist {
@@ -31,19 +31,19 @@ impl Artist {
         &self.sort_name
     }
 
-    pub fn mug(&self) -> Option<&PathBuf> {
+    pub fn mug(&self) -> Option<&ArcPath> {
         self.mug.as_ref()
     }
 
-    pub fn background(&self) -> Option<&PathBuf> {
+    pub fn background(&self) -> Option<&ArcPath> {
         self.background.as_ref()
     }
 
-    pub fn stylised_name(&self) -> Option<&PathBuf> {
+    pub fn stylised_name(&self) -> Option<&ArcPath> {
         self.stylised_name.as_ref().or(self.icon.as_ref())
     }
 
-    pub fn icon(&self) -> Option<&PathBuf> {
+    pub fn icon(&self) -> Option<&ArcPath> {
         self.icon.as_ref().or(self.stylised_name.as_ref())
     }
 }

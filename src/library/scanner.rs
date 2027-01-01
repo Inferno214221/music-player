@@ -1,7 +1,7 @@
 use std::{collections::{BTreeSet, HashMap, HashSet, hash_map::Entry}, fs, io, path::{Path, PathBuf}, sync::Arc};
 
 use super::{m3u::M3u, report::{Problem, ScanReport}, tags::{AlbumArtistTags, AlbumTags, TrackTags}};
-use crate::model::{Album, AlbumDir, Artist, ArtistDir, Track, TrackPath, Tracklist, TracklistPath};
+use crate::model::{Album, AlbumDir, ArcPath, Artist, ArtistDir, Track, TrackPath, Tracklist, TracklistPath};
 
 /// The kinds of file that the scanner reads, by extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,7 +49,7 @@ impl ArtworkNames {
 
 impl Listing {
     /// The path of the first of `names` that is in the directory, if any.
-    fn artwork(&self, dir: &str, names: &[&str]) -> Option<crate::model::PathBuf> {
+    fn artwork(&self, dir: &str, names: &[&str]) -> Option<ArcPath> {
         let name = names.iter().find(|name| self.files.contains(**name))?;
         Some(PathBuf::from(format!("{dir}/{name}")).into())
     }

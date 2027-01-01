@@ -3,13 +3,13 @@ use std::{borrow::Cow, path::{Path, PathBuf}};
 use diesel::prelude::*;
 
 use super::{AppDir, schema::library};
-use crate::{model, storage::Error};
+use crate::{model::ArcPath, storage::Error};
 
 /// A library that the app knows, by its root, with the name that the user chose, if any.
 #[derive(Debug, Clone, PartialEq, Eq, HasQuery)]
 #[diesel(table_name = library)]
 pub struct KnownLibrary {
-    root: model::PathBuf,
+    root: ArcPath,
     name: Option<String>,
 }
 
@@ -49,14 +49,14 @@ impl Libraries {
 
     /// The library at `root`, if the app knows it.
     pub fn get(&mut self, root: &Path) -> QueryResult<Option<KnownLibrary>> {
-        let root = model::PathBuf::from(root.to_owned());
+        let root = ArcPath::from(root);
         KnownLibrary::query().filter(library::root.eq(&root)).first(&mut self.0).optional()
     }
 
     /// Names the library at `root`, or without a name, calls it by its directory's name again. An
     /// empty name counts as none.
     pub fn rename(&mut self, root: &Path, name: Option<&str>) -> QueryResult<()> {
-        let root = model::PathBuf::from(root.to_owned());
+        let root = ArcPath::from(root);
         let name = name.map(str::trim).filter(|name| !name.is_empty());
         diesel::update(library::table.find(&root)).set(library::name.eq(name)).execute(&mut self.0)?;
         Ok(())
@@ -64,17 +64,17 @@ impl Libraries {
 
     /// The library that is open, or was when the app last closed, if any.
     pub fn last_open(&mut self) -> QueryResult<Option<PathBuf>> {
-        let root: Option<model::PathBuf> = library::table
+        let root: Option<ArcPath> = library::table
             .filter(library::is_open)
             .select(library::root)
             .first(&mut self.0)
             .optional()?;
-        Ok(root.map(PathBuf::from))
+        Ok(root.map(|root| root.to_path_buf()))
     }
 
     /// Forgets the library at `root`, leaving its files.
     pub fn remove(&mut self, root: &Path) -> QueryResult<()> {
-        let root = model::PathBuf::from(root.to_owned());
+        let root = ArcPath::from(root);
         diesel::delete(library::table.find(&root)).execute(&mut self.0)?;
         Ok(())
     }
@@ -88,7 +88,7 @@ impl Libraries {
     /// Records the library at `root` as the one open, adding it if it's new, and keeping its name
     /// if it isn't.
     pub fn set_open(&mut self, root: &Path) -> QueryResult<()> {
-        let root = model::PathBuf::from(root.to_owned());
+        let root = ArcPath::from(root);
         self.0.transaction(|conn| {
             diesel::update(library::table).set(library::is_open.eq(false)).execute(conn)?;
             diesel::insert_into(library::table)

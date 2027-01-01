@@ -363,7 +363,7 @@ fn list_tracks(tracks: &[(EntryRef, Arc<Play>)], mut rows: Rows) -> Element {
                         },
                         span { class: "number", "{row + 1}" }
                         ArtworkImage {
-                            path: track.album().cover().map(|cover| cover.to_path_buf()),
+                            path: track.album().cover().cloned(),
                             class: "list-cover",
                         }
                         span { class: "track-title",
@@ -425,7 +425,7 @@ fn artist_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
                         title: "{artist.name()}",
                         onclick: rows.open(View::Artist(artist.dir().clone())),
                         ArtworkImage {
-                            path: artist.stylised_name().map(|name| name.to_path_buf()),
+                            path: artist.stylised_name().cloned(),
                             class: "set-stylised-name",
                             sized_by_image: true,
                             fallback: rsx! { "{artist.name()}" },
@@ -459,7 +459,7 @@ fn album_group(group: &[(EntryRef, Arc<Play>)], rows: Rows) -> Element {
                 ondragstart: rows.library_drag.starter(Enqueue::Album(album.dir().clone())),
                 ondragend: rows.library_drag.ender(),
                 ArtworkImage {
-                    path: album.cover().map(|cover| cover.to_path_buf()),
+                    path: album.cover().cloned(),
                     class: "set-image",
                 }
                 button {

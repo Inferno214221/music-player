@@ -20,7 +20,7 @@ use crate::gui::{
 };
 use crate::{
     library::Library,
-    model::{Album, AlbumDir, AlbumTracklists, Artist, ArtistDir, Track, TracklistPath},
+    model::{Album, AlbumDir, AlbumTracklists, ArcPath, Artist, ArtistDir, Track, TracklistPath},
     queue::Enqueue,
 };
 
@@ -72,7 +72,7 @@ pub(crate) fn EnqueueButtons(item: Enqueue) -> Element {
 
 /// A background, such as the artist's, fading into the page's colour, without a placeholder.
 #[component]
-pub(crate) fn Backdrop(path: Option<std::path::PathBuf>) -> Element {
+pub(crate) fn Backdrop(path: Option<ArcPath>) -> Element {
     rsx! {
         div { class: "backdrop",
             ArtworkImage {
@@ -116,7 +116,7 @@ pub(crate) fn ArtistPage(dir: ArtistDir) -> Element {
                 div {
                     class: "hero",
                     oncontextmenu: item_menu.opener(Enqueue::Artist(dir.clone())),
-                    Backdrop { path: artist.background().map(|background| background.to_path_buf()) }
+                    Backdrop { path: artist.background().cloned() }
                     BackButton {}
                     // The actions are just to the right of the name.
                     div { class: "hero-foot",
@@ -128,7 +128,7 @@ pub(crate) fn ArtistPage(dir: ArtistDir) -> Element {
                                 move |_| navigator.open(view.clone())
                             },
                             ArtworkImage {
-                                path: artist.icon().map(|name| name.to_path_buf()),
+                                path: artist.icon().cloned(),
                                 class: "stylised-name",
                                 sized_by_image: true,
                                 fallback: rsx! { h1 { "{artist.name()}" } },
@@ -200,11 +200,11 @@ pub(crate) fn ArtistSongsPage(dir: ArtistDir) -> Element {
                     div {
                         class: "album-page",
                         oncontextmenu: item_menu.opener(Enqueue::Artist(dir.clone())),
-                        Backdrop { path: artist.background().map(|background| background.to_path_buf()) }
+                        Backdrop { path: artist.background().cloned() }
                         BackButton {}
                         div { class: "album-header",
                             ArtworkImage {
-                                path: artist.mug().map(|mug| mug.to_path_buf()),
+                                path: artist.mug().cloned(),
                                 class: "album-cover",
                             }
                             div { class: "album-info",
@@ -225,7 +225,7 @@ pub(crate) fn ArtistSongsPage(dir: ArtistDir) -> Element {
                                         ondragstart: library_drag.starter(Enqueue::Album(album.dir().clone())),
                                         ondragend: library_drag.ender(),
                                         ArtworkImage {
-                                            path: album.cover().map(|cover| cover.to_path_buf()),
+                                            path: album.cover().cloned(),
                                             class: "set-image",
                                         }
                                         button {
@@ -299,14 +299,12 @@ pub(crate) fn AlbumPage(dir: AlbumDir) -> Element {
                         oncontextmenu: item_menu.opener(item.clone()),
                         // The album's own background, else the artist's.
                         Backdrop {
-                            path: album.background()
-                                .or(artist.background())
-                                .map(|background| background.to_path_buf()),
+                            path: album.background().or(artist.background()).cloned(),
                         }
                         BackButton {}
                         div { class: "album-header",
                             ArtworkImage {
-                                path: album.cover().map(|cover| cover.to_path_buf()),
+                                path: album.cover().cloned(),
                                 class: "album-cover",
                             }
                             div { class: "album-info",

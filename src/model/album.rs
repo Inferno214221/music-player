@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use diesel::prelude::*;
 
-use super::{AlbumDir, ArtistDir, Date, PathBuf};
+use super::{AlbumDir, ArcPath, ArtistDir, Date};
 use crate::library::schema;
 
 #[derive(Debug, Clone, PartialEq, Eq, HasQuery, Insertable)]
@@ -14,8 +14,8 @@ pub struct Album {
     pub(crate) original_date: Option<Date>,
     pub(crate) date: Option<Date>,
     pub(crate) media: Option<Arc<str>>,
-    pub(crate) cover: Option<PathBuf>,
-    pub(crate) background: Option<PathBuf>,
+    pub(crate) cover: Option<ArcPath>,
+    pub(crate) background: Option<ArcPath>,
     pub(crate) track_count: i32,
 }
 
@@ -46,12 +46,12 @@ impl Album {
         self.media.as_ref()
     }
 
-    pub fn cover(&self) -> Option<&PathBuf> {
+    pub fn cover(&self) -> Option<&ArcPath> {
         self.cover.as_ref()
     }
 
     /// The album's own background, which its page shows in place of the artist's.
-    pub fn background(&self) -> Option<&PathBuf> {
+    pub fn background(&self) -> Option<&ArcPath> {
         self.background.as_ref()
     }
 

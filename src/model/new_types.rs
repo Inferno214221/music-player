@@ -1,4 +1,4 @@
-use std::{error::Error, path, time};
+use std::{error::Error, path::{Path, PathBuf}, sync::Arc, time};
 
 use derive_more::{Deref, Display, Error, From, Into};
 use diesel::{backend::Backend, deserialize::{self, FromSql, FromSqlRow}, expression::AsExpression, serialize::{self, IsNull, Output, ToSql}, sql_types::{BigInt, Integer, Nullable, Text}, sqlite::Sqlite};
@@ -7,17 +7,29 @@ pub(super) fn into_boxed_error(err: impl Error + Send + Sync + 'static) -> Box<d
     Box::new(err) as Box<dyn Error + Send + Sync>
 }
 
-/// A path that doesn't identify a row, such as artwork.
-#[derive(Debug, Clone, Deref, Hash, PartialEq, Eq, PartialOrd, Ord, From, Into, FromSqlRow, AsExpression)]
+/// A path that doesn't identify a row, such as artwork. Cheap to clone.
+#[derive(Debug, Clone, Deref, Hash, PartialEq, Eq, PartialOrd, Ord, FromSqlRow, AsExpression)]
 #[diesel(sql_type = Text)]
-pub struct PathBuf(path::PathBuf);
+pub struct ArcPath(#[deref(forward)] Arc<Path>);
 
-impl FromSql<Text, Sqlite> for PathBuf {
+impl From<PathBuf> for ArcPath {
+    fn from(value: PathBuf) -> Self {
+        ArcPath(value.into())
+    }
+}
+
+impl From<&Path> for ArcPath {
+    fn from(value: &Path) -> Self {
+        ArcPath(value.into())
+    }
+}
+
+impl FromSql<Text, Sqlite> for ArcPath {
     fn from_sql(bytes: <Sqlite as Backend>::RawValue<'_>) -> deserialize::Result<Self> {
         let ptr = <*const str as FromSql<_, _>>::from_sql(bytes)?;
         // SAFETY: The pointer is non-null and valid for the lifetime of bytes.
         let slice = unsafe { ptr.as_ref_unchecked() };
-        Ok(PathBuf(slice.into()))
+        Ok(Path::new(slice).into())
     }
 }
 
@@ -25,7 +37,7 @@ impl FromSql<Text, Sqlite> for PathBuf {
 #[display("path is not UTF-8")]
 pub struct PathToStrError;
 
-impl ToSql<Text, Sqlite> for PathBuf {
+impl ToSql<Text, Sqlite> for ArcPath {
     fn to_sql<'b>(&'b self, out: &mut Output<'b, '_, Sqlite>) -> serialize::Result {
         let slice = self.0.to_str().ok_or_else(|| into_boxed_error(PathToStrError))?;
         <str as ToSql<Text, _>>::to_sql(slice, out)

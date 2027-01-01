@@ -397,7 +397,7 @@ fn QueryTracks(tracks: Vec<Arc<Play>>) -> Element {
                         ondragend: library_drag.ender(),
                         span { class: "number", "{row + 1}" }
                         ArtworkImage {
-                            path: track.album().cover().map(|cover| cover.to_path_buf()),
+                            path: track.album().cover().cloned(),
                             class: "list-cover",
                         }
                         span { class: "track-title",

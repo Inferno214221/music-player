@@ -19,6 +19,7 @@ use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_perc
 use super::icons::{Icon, ThemeIcon};
 use crate::gui::library::LibrarySwitch;
 use crate::artwork::{EmbeddedCover, ThumbnailError, ThumbnailSize, Thumbnails};
+use crate::model::ArcPath;
 
 /// A directory that images are served from, each by its own asset handler.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -251,7 +252,7 @@ impl Fit {
 /// would otherwise show the old image from its cache until then.
 #[component]
 pub(crate) fn ArtworkImage(
-    path: Option<PathBuf>,
+    path: Option<ArcPath>,
     class: &'static str,
     fallback: Option<Element>,
     #[props(default)] source: Source,
